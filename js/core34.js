@@ -66,7 +66,9 @@ function load(){ let parsed=null;
   if(parsed&&+parsed.schemaVersion>2){ S=Object.assign(fresh(),parsed); S.readOnly=true; return; }
   S=parsed?Object.assign(fresh(),parsed):fresh();
   S.res=Object.assign(fresh().res,S.res); S.lv=Object.assign(fresh().lv,S.lv);
-  if(!Array.isArray(S.placed)) S.placed=[]; if(typeof S.built!=="number") S.built=S.placed.length;
+  if(!Array.isArray(S.placed)) S.placed=[];
+  S.placed=S.placed.filter(pl=>pl&&BUILDINGS.some(b=>b.id===pl.type)&&Number.isFinite(+pl.x)&&Number.isFinite(+pl.z));
+  if(S.research&&(!TECHS.some(t=>t.id===S.research.id)||!Number.isFinite(+S.research.doneAt))) S.research=null; if(typeof S.built!=="number") S.built=S.placed.length;
   if(!S.tech||typeof S.tech!=="object") S.tech={fire:true}; S.tech.fire=true;
   if(!S.assistant||typeof S.assistant!=="object") S.assistant=fresh().assistant;
   S.assistant=Object.assign(fresh().assistant,S.assistant);
@@ -87,12 +89,14 @@ function load(){ let parsed=null;
     S.testPts=0; S.testPtsMerged=true; }
   S.workers=4+Math.max(0,(S.lv.house||2)-2)*2;
   if(!S.assistant.order||typeof S.assistant.order!=="object") S.assistant.order=null;
+  { const o=S.assistant.order;
+    if(o&&(!Number.isFinite(+o.budget)||!Number.isFinite(+o.expiresAt)||Date.now()>=o.expiresAt)){ S.assistant.order=null; } }
   if(!S.assistant.order) S.assistant.mode="stop"; // 舊全自動遷移：冇主人工作單就停，唔亂使錢
   checkResearchSilent();
   // 離線冪等：lastSettledAt 唯一結算點，先推進＋存檔先派，reload/多分頁/改時間唔重複領；上限24小時
   const now=Date.now(), from=Number.isFinite(+S.lastSettledAt)?+S.lastSettledAt:(Number.isFinite(+S.lastTick)?+S.lastTick:now);
   const mins=Math.max(0,Math.min((now-from)/60000,24*60));
-  S.lastSettledAt=now; S.settlementId=(S.settlementId||0)+1; S.lastTick=now; save();
+  S.lastSettledAt=Math.max(from,now); S.settlementId=(S.settlementId||0)+1; S.lastTick=now; save();
   if(mins>1){ produce(mins); assistantOffline(mins); save(); } }
 function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return; /* lastSettledAt 只喺離線結算推進，save 唔郁佢防重複領 */ try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
 const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
@@ -231,6 +235,7 @@ function assistantWorkInner(){
 }
 function assistantOffline(mins){
   if(!orderActive()||mins<10) return;
+  mins=Math.min(mins,Math.max(0,(S.assistant.order.expiresAt-(Date.now()-mins*60000))/60000)); if(mins<10) return;
   const before={trips:S.assistant.trips,built:S.assistant.built,up:S.assistant.upgraded,
     col:{...S.assistant.collected}};
   const collectRounds=Math.min(48,Math.floor(mins/30));
@@ -255,7 +260,7 @@ function assistantOffline(mins){
 function assistantTick(){
   const now=Date.now(), mode=assistMode(); if(!orderActive()) return;
   let acted=null;
-  if(now-(S.assistant.lastCollect||0)>=60000){ S.assistant.lastCollect=now; acted=assistantCollect(1); }
+  if((mode==="auto"||mode==="collect")&&now-(S.assistant.lastCollect||0)>=60000){ S.assistant.lastCollect=now; acted=assistantCollect(1); }
   if(now-(S.assistant.lastWork||0)>=45000){ S.assistant.lastWork=now;
     const done=assistantWork(); if(done){ acted=done; rebuildPlaced(true); } }
   if(acted){ assistLog(acted); save(); if(panel&&panel.classList.contains("open")) render();
@@ -642,11 +647,11 @@ function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
   save(); render(); }
 
 load(); buildUI(); render(); waitBridge(); bindPlacementInput();
-setInterval(()=>{ produce(1/60); S.lastSettledAt=Date.now(); checkResearch(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
+setInterval(()=>{ produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
 window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv},placed:S.placed.length,built:S.built,
   assistant:{mode:assistMode(),trips:S.assistant.trips,built:S.assistant.built,upgraded:S.assistant.upgraded,log:[...S.assistant.log]}});
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
-window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
+if(new URLSearchParams(location.search).get("test")==="1") window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
   state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0})};

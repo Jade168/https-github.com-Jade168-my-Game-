@@ -36,7 +36,7 @@ export function loadState() {
   const elapsed=Math.max(0,Math.min(now-from,24*3600*1000));
   const gained=elapsed>60000?Math.floor((elapsed/1000)*0.02*state.civ):0;
   state.testPts+=gained;
-  state.lastSettledAt=now; state.lastTick=now;
+  state.lastSettledAt=Math.max(from,now); state.lastTick=now;
   state.settlementId=(state.settlementId||0)+1;
   saveState();
   return gained;
