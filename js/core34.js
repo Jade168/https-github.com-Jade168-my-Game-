@@ -1,4 +1,4 @@
-// js/core34.js — v39 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
+// js/core34.js — v41 領土擴張/變異DNA/機器人派遣（v40 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
 // v38：助手永遠自動收資源、半自動建造/升級/研究；玩家唔使每分鐘上線，離線助手照做（上限24小時），返嚟有工作報告。
 // v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
 // v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
@@ -56,7 +56,7 @@ function fresh(){ return {
   lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
   tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
   workers:4, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
-  placed:[], built:0, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
+  placed:[], built:0, territory:{r:12,expansions:0}, dna:{points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9),lastAt:Date.now()}, robots:{missions:{},daily:{day:"",got:0}}, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
   assistant:{mode:"stop",order:null,log:[],trips:0,built:0,upgraded:0,researched:0,collected:{},lastCollect:0,lastWork:0,report:"等主人交低工作單先開工"}, // v38 大綱第6條動物助手
   lastTick:Date.now(), createdAt:Date.now()
 };}
@@ -92,6 +92,12 @@ function load(){ let parsed=null;
   { const o=S.assistant.order;
     if(o&&(!Number.isFinite(+o.budget)||!Number.isFinite(+o.expiresAt)||Date.now()>=o.expiresAt)){ S.assistant.order=null; } }
   if(!S.assistant.order) S.assistant.mode="stop"; // 舊全自動遷移：冇主人工作單就停，唔亂使錢
+  if(!S.territory||typeof S.territory!=="object") S.territory={r:12,expansions:0};
+  S.territory.r=Math.max(12,Math.min(20,+S.territory.r||12)); S.territory.expansions=Math.max(0,Math.floor(+S.territory.expansions||0));
+  if(!S.dna||typeof S.dna!=="object") S.dna={points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9)};
+  if(!Array.isArray(S.dna.traits)) S.dna.traits=[];
+  if(!S.robots||typeof S.robots!=="object") S.robots={missions:{},daily:{day:"",got:0}};
+  if(!S.robots.missions) S.robots.missions={}; if(!S.robots.daily) S.robots.daily={day:"",got:0};
   checkResearchSilent();
   // 離線冪等：lastSettledAt 唯一結算點，先推進＋存檔先派，reload/多分頁/改時間唔重複領；上限24小時
   const now=Date.now(), from=Number.isFinite(+S.lastSettledAt)?+S.lastSettledAt:(Number.isFinite(+S.lastTick)?+S.lastTick:now);
@@ -175,7 +181,7 @@ function assistantCollect(scale=1){
   const rn=RES.find(r=>r[0]===k);
   return `助手收集咗 ${rn[2]}${rn[1]} +${amt}`;
 }
-function findFreeSpot(){ for(let r=5;r<=18;r+=1.8) for(let i=0;i<16;i++){
+function findFreeSpot(){ for(let r=5;r<=(S.territory.r-2);r+=1.8) for(let i=0;i<16;i++){
     const a=i/16*Math.PI*2+r*0.7, x=Math.cos(a)*r, z=Math.sin(a)*r;
     if(!validSpot(x,z)) return {x:+x.toFixed(2),z:+z.toFixed(2)}; } return null; }
 function assistantBuildOne(b){
@@ -377,7 +383,7 @@ function renderBuildSheet(){ if(!buildSheet) return;
   buildSheet.querySelectorAll("[data-build]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.build));
   buildSheet.querySelectorAll("[data-locked]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.locked));
 }
-function validSpot(x,z){ if(Math.hypot(x,z)>20) return "太近島邊，揀返領地入面";
+function validSpot(x,z){ if(Math.hypot(x,z)>(S.territory?S.territory.r:12)) return `領地外（半徑${S.territory.r}），先擴土開拓`;
   if(Math.hypot(x,z-7)<3.4) return "唔好擋住出生點";
   if(S.placed.some(p=>Math.hypot(p.x-x,p.z-z)<3.6)) return "太近其他建築";
   return ""; }
@@ -442,6 +448,35 @@ function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacem
   br.renderer.domElement.addEventListener("pointermove",e=>{ if(!placing||!e.buttons) return;
     const p=groundPoint(e); if(p) moveGhost(p.x,p.z); });
 }
+
+
+// ---------- v41 領土/變異/機器人 ----------
+const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.6,n);return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(80*m)};};
+function expandTerritory(){ if(S.territory.r>=20){toast34("領土已到島邊上限");return;}
+  if(!hasTech("masonry")){toast34("🔒 先研究砌石工程先擴土");return;}
+  const c=expandCost(); if(!canAfford(c)){toast34("擴土資源唔夠，要 "+costText(c));return;}
+  pay(c); S.territory.r=Math.min(20,S.territory.r+2); S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
+  toast34(`🗺️ 開拓成功！領土半徑 ${S.territory.r}，新地可建造`); }
+const DNA_TRAITS=[["厚甲","獸潮獸HP+15%"],["疾風","獸速+15%"],["利爪","獸傷+20%"],["再生","獸王HP+30%"],["夜眼","戰吼增傷改+65%"],["巨體","獸體型+20%"]];
+function dnaRng(){ S.dna.seed=(S.dna.seed*1103515245+12345)%2147483648; return S.dna.seed/2147483648; }
+function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，唔係每日變`);return;}
+  S.dna.points-=3; S.dna.gen++;
+  const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
+  const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+["狼","豬","豹","蟲","魘","狐"][Math.floor(dnaRng()*6)]+"·第"+S.dna.gen+"代";
+  S.dna.traits.push({gen:S.dna.gen,name,trait:t[0],effect:t[1],at:Date.now()});
+  save(); render(); toast34(`🧬 變異第${S.dna.gen}代：${name}【${t[0]}】${t[1]}（隨機生成，開發者都唔知）`); }
+const PLANETS20=Array.from({length:20},(_,i)=>"星球"+(i+1));
+function robotDispatch(i){ if(!hasTech("robotics")){toast34("🔒 先研究機器人科技");return;}
+  if(S.robots.missions[i]){toast34("機器人已派遣緊");return;}
+  const c={iron:30,gold:100}; if(!canAfford(c)){toast34("派遣要 "+costText(c));return;}
+  pay(c); S.robots.missions[i]={doneAt:Date.now()+10*60*1000}; save(); render(); toast34(`🤖 機器人去${PLANETS20[i]}探索，10分鐘後回報抽20%`); }
+function robotCollect(){ const now=Date.now(),today=new Date().toDateString();
+  if(S.robots.daily.day!==today) S.robots.daily={day:today,got:0};
+  let got=0; for(const i in S.robots.missions){ if(now>=S.robots.missions[i].doneAt){
+    const base=400, amt=Math.min(Math.round(base*0.2),Math.max(0,400-S.robots.daily.got)); // 抽20%，每日上限400防刷
+    if(amt>0){ const k=["wood","stone","iron","food"][i%4]; S.res[k]=Math.min(cap(),S.res[k]+amt); S.robots.daily.got+=amt; got+=amt; }
+    delete S.robots.missions[i]; } }
+  if(got){save();render();toast34(`🤖 機器人回報：抽20%資源 +${got}（每日上限400）`);} return got; }
 
 // ---------- 面板（≤1/4畫面，可收起） ----------
 let panel, bodyEl, resEl, mapCv, techSheet=null;
@@ -508,8 +543,8 @@ function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
 }
 function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ S.tech[S.research.id]=true; S.research=null; save(); } }
 function drawMap(){ const x=mapCv.getContext("2d"); x.fillStyle="#0a0f22"; x.fillRect(0,0,120,84);
-  x.fillStyle="#2f6b33"; x.beginPath(); x.ellipse(60,42,34+S.lv.house*2,24+S.lv.house,0,0,7); x.fill();
-  x.strokeStyle="#ffd76a"; x.lineWidth=3; x.beginPath(); x.ellipse(60,42,34+S.lv.house*2,24+S.lv.house,0,0,7); x.stroke();
+  x.fillStyle="rgba(0,0,0,.75)"; x.fillRect(0,0,120,84); const rr=20+S.territory.r*1.6; x.fillStyle="#2f6b33"; x.beginPath(); x.ellipse(60,42,rr,rr*0.7,0,0,7); x.fill();
+  x.strokeStyle="#ffd76a"; x.lineWidth=3; x.beginPath(); x.ellipse(60,42,rr,rr*0.7,0,0,7); x.stroke();
   x.font="14px sans-serif"; x.fillText("🏠",52,40); x.fillText("🧱",52,72); x.fillText("👧🏻",64,52);
   x.fillStyle="#fff"; x.font="9px sans-serif"; x.fillText(`城牆${Math.floor(S.wallPct)}%`,40,12); }
 function render(){ if(!panel) return;
@@ -542,6 +577,15 @@ function render(){ if(!panel) return;
   const rep=bodyEl.querySelector("#coreRepair");
   if(rep) rep.onclick=()=>{ if(!hasTech("masonry")||S.res.stone<40) return; S.res.stone-=40; S.wallPct=Math.min(100,S.wallPct+20); save(); render();
     if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
+  bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/20<small>探索開拓相鄰地，擴土先建得遠；非領土黑影</small></span>
+    <button id="coreExpand" ${S.territory.r>=20||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${costText(expandCost())}</button></div>
+   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${S.dna.traits.slice(-1).map(t=>t.name+"【"+t.trait+"】"+t.effect).join("")||"守城/擴土攞DNA點，隨機變異唔寫死"}</small></span>
+    <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異</button></div>
+   <div class="core-b"><span>🤖 機器人派遣 ${Object.keys(S.robots.missions).length}/20星<small>${hasTech("robotics")?"抽20%資源，每日上限400":"先研究機器人科技"}</small></span>
+    <button id="coreRobot" ${!hasTech("robotics")?"disabled":""}>派遣下一星</button></div>`;
+  const ex=bodyEl.querySelector("#coreExpand"); if(ex) ex.onclick=expandTerritory;
+  const mu=bodyEl.querySelector("#coreMutate"); if(mu) mu.onclick=mutateDNA;
+  const rb=bodyEl.querySelector("#coreRobot"); if(rb) rb.onclick=()=>{const i=PLANETS20.findIndex((_,j)=>!S.robots.missions[j]); if(i>=0) robotDispatch(i);};
   const tideBtn=panel.querySelector("#coreTide");
   const cd=Math.ceil((S.tideCooldownUntil-Date.now())/1000);
   tideBtn.disabled=S.wallPct<100||cd>0;
@@ -598,7 +642,7 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
 }
 function spawnBeast(){ const king=tide.spawned===tide.total-1;
   const t=king?BEASTS[4]:BEASTS[Math.floor(Math.random()*4)];
-  const scale=1+S.tideWins*0.15;
+  const scale=(1+S.tideWins*0.15)*(S.dna.traits.some(t=>t.trait==="厚甲")?1.15:1);
   tide.beasts.push({...t,hp:Math.round(t.hp*scale),maxhp:Math.round(t.hp*scale),
     x:40+Math.random()*(innerWidth-80),y:-30,r:king?44:30+Math.random()*10,flash:0});
   tide.spawned++; }
@@ -641,19 +685,19 @@ function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)
 function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
   const kills=tide.kills; removeEventListener("resize",tide.resize); tide.wrap.remove(); tide=null;
   S.wallPct=win?70:35; S.tideCooldownUntil=Date.now()+120000; // 冷卻防刷
-  if(win&&!quit){ S.tideWins++; addMainTestPts(20+kills); S.res.gold+=100; S.res.food+=60;
+  if(win&&!quit){ S.tideWins++; S.dna.points+=2; addMainTestPts(20+kills); S.res.gold+=100; S.res.food+=60;
     toast34(`🏆 守城成功！測試分+${20+kills} 金幣+100 糧+60`); }
   else toast34(quit?"撤退，城牆受損要修復":"💥 城牆失守，修復再戰");
   save(); render(); }
 
 load(); buildUI(); render(); waitBridge(); bindPlacementInput();
-setInterval(()=>{ produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
+setInterval(()=>{ produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); robotCollect(); if(Date.now()-(S.dna.lastAt||0)>=86400000){S.dna.lastAt+=86400000;S.dna.points++;save();toast34("🧬 DNA周期到：+1點（每日周期，唔係即變）");} assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
 window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv},placed:S.placed.length,built:S.built,
   assistant:{mode:assistMode(),trips:S.assistant.trips,built:S.assistant.built,upgraded:S.assistant.upgraded,log:[...S.assistant.log]}});
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 if(new URLSearchParams(location.search).get("test")==="1") window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
   state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
-    inScene:placedGroup?placedGroup.children.length:0})};
+    inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots})};
 setTimeout(()=>{ if(S.assistant.report) toast34("🐾 "+S.assistant.report);
   else if(!S.assistant.order) toast34("🐾 助手等主人工作單：開領地面板揀模式交低，佢先開工"); },2500);
