@@ -1,4 +1,4 @@
-// js/core34.js — v41 領土擴張/變異DNA/機器人派遣（v40 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
+// js/core34.js — v42 機器人抽20%成本修正（v41 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
 // v38：助手永遠自動收資源、半自動建造/升級/研究；玩家唔使每分鐘上線，離線助手照做（上限24小時），返嚟有工作報告。
 // v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
 // v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
@@ -465,19 +465,20 @@ function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3�
   const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+["狼","豬","豹","蟲","魘","狐"][Math.floor(dnaRng()*6)]+"·第"+S.dna.gen+"代";
   S.dna.traits.push({gen:S.dna.gen,name,trait:t[0],effect:t[1],at:Date.now()});
   save(); render(); toast34(`🧬 變異第${S.dna.gen}代：${name}【${t[0]}】${t[1]}（隨機生成，開發者都唔知）`); }
-const PLANETS20=Array.from({length:20},(_,i)=>"星球"+(i+1));
-function robotDispatch(i){ if(!hasTech("robotics")){toast34("🔒 先研究機器人科技");return;}
-  if(S.robots.missions[i]){toast34("機器人已派遣緊");return;}
-  const c={iron:30,gold:100}; if(!canAfford(c)){toast34("派遣要 "+costText(c));return;}
-  pay(c); S.robots.missions[i]={doneAt:Date.now()+10*60*1000}; save(); render(); toast34(`🤖 機器人去${PLANETS20[i]}探索，10分鐘後回報抽20%`); }
-function robotCollect(){ const now=Date.now(),today=new Date().toDateString();
-  if(S.robots.daily.day!==today) S.robots.daily={day:today,got:0};
-  let got=0; for(const i in S.robots.missions){ if(now>=S.robots.missions[i].doneAt){
-    const base=400, amt=Math.min(Math.round(base*0.2),Math.max(0,400-S.robots.daily.got)); // 抽20%，每日上限400防刷
-    if(amt>0){ const k=["wood","stone","iron","food"][i%4]; S.res[k]=Math.min(cap(),S.res[k]+amt); S.robots.daily.got+=amt; got+=amt; }
-    delete S.robots.missions[i]; } }
-  if(got){save();render();toast34(`🤖 機器人回報：抽20%資源 +${got}（每日上限400）`);} return got; }
-
+const PLANETS20=Array.from({length:20},(_,i)=>({name:"星球"+(i+1),res:["wood","stone","iron","food"][i%4]}));
+function robotDispatch(){ if(!hasTech("robotics")){toast34("🔒 先研究機器人科技");return;}
+  if(Object.keys(S.robots.missions).length){toast34("機器人已派遣緊，一隊一次");return;}
+  const cost={}; let total=0; for(const k of ["wood","stone","iron","food"]){cost[k]=Math.floor(S.res[k]*0.2);total+=cost[k];}
+  if(total<100){toast34("抽取20%總量不足100，唔出發");return;}
+  const i=Math.floor(Math.random()*20), loot=Math.round(total*(0.7+Math.random()*0.6));
+  pay(cost); S.robots.missions[i]={doneAt:Date.now()+10*60*1000,cost,loot,res:PLANETS20[i].res};
+  save(); render(); toast34(`🤖 機器人去${PLANETS20[i].name}，抽領地資源20%作運作成本，10分鐘回報`); }
+function robotCollect(){ const now=Date.now(); let got=0;
+  for(const i in S.robots.missions){ const m=S.robots.missions[i]; if(now>=m.doneAt){
+    const k=m.res||"wood", amt=m.loot||80, lim=cap();
+    if(S.res[k]+amt>lim) S.overflow[k]=(S.overflow[k]||0)+(S.res[k]+amt-lim);
+    S.res[k]=Math.min(lim,S.res[k]+amt); got+=amt; delete S.robots.missions[i]; } }
+  if(got){save();render();toast34(`🤖 機器人回報資源 +${got}`);} return got; }
 // ---------- 面板（≤1/4畫面，可收起） ----------
 let panel, bodyEl, resEl, mapCv, techSheet=null;
 function buildUI(){
@@ -581,11 +582,11 @@ function render(){ if(!panel) return;
     <button id="coreExpand" ${S.territory.r>=20||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${costText(expandCost())}</button></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${S.dna.traits.slice(-1).map(t=>t.name+"【"+t.trait+"】"+t.effect).join("")||"守城/擴土攞DNA點，隨機變異唔寫死"}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異</button></div>
-   <div class="core-b"><span>🤖 機器人派遣 ${Object.keys(S.robots.missions).length}/20星<small>${hasTech("robotics")?"抽20%資源，每日上限400":"先研究機器人科技"}</small></span>
+   <div class="core-b"><span>🤖 機器人派遣 ${Object.keys(S.robots.missions).length}/20星<small>${hasTech("robotics")?"抽領地資源20%作運作成本，帶回70-130%":"先研究機器人科技"}</small></span>
     <button id="coreRobot" ${!hasTech("robotics")?"disabled":""}>派遣下一星</button></div>`;
   const ex=bodyEl.querySelector("#coreExpand"); if(ex) ex.onclick=expandTerritory;
   const mu=bodyEl.querySelector("#coreMutate"); if(mu) mu.onclick=mutateDNA;
-  const rb=bodyEl.querySelector("#coreRobot"); if(rb) rb.onclick=()=>{const i=PLANETS20.findIndex((_,j)=>!S.robots.missions[j]); if(i>=0) robotDispatch(i);};
+  const rb=bodyEl.querySelector("#coreRobot"); if(rb) rb.onclick=()=>{robotDispatch();};
   const tideBtn=panel.querySelector("#coreTide");
   const cd=Math.ceil((S.tideCooldownUntil-Date.now())/1000);
   tideBtn.disabled=S.wallPct<100||cd>0;
