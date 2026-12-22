@@ -72,6 +72,7 @@ function onAction(action) {
 function afterAction() {
   if (tryLevelUp()) {
     toast(`✨ 文明升級！Lv.${state.civ}`, "ok");
+    window.dispatchEvent(new CustomEvent("aeno:shot", { detail: "levelUp" }));
     const next = unlockNext();
     if (next) { renderPlanets(); showUnlock(next); }
     setDialog(`文明升到 Lv.${state.civ}！${next ? "新星球已解鎖！" : ""}`);

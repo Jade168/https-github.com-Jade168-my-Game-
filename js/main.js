@@ -9,6 +9,8 @@ import { assistantFor } from "./data.js";
 import { loadState, saveState, state, currentPlanet } from "./state.js";
 import { initUI, showGame, hideLoading, refreshStats, refreshAssistant, renderPlanets } from "./ui.js";
 import { handlers, startTicking } from "./game.js";
+import { createPostFX } from "./postfx.js";
+import { createDirector } from "./cinematic.js";
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xffe3bb, 35, 130); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
@@ -25,6 +27,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.72; // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
 document.body.appendChild(renderer.domElement);
+const fx = createPostFX(renderer, scene, camera);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -79,6 +82,7 @@ const _petPrev = new THREE.Vector3();
 let playerCtl = null;      // 真・GLB 公仔（載入失敗 = null，改用寵物做可操控角色）
 let avatar = null;         // 被操控移動嘅 Object3D（優先玩家公仔）
 let clock = new THREE.Clock();
+const director = createDirector({ camera, controls, getAvatar: () => avatar });
 
 const ISLAND_R = 23;       // 可行走半徑（浮島頂半徑 26，留邊）
 // 行走 2.6 m/s：舊 3.4 m/s 係競步速度，步頻要 4.2 步/秒先跟得上地面，
@@ -300,7 +304,7 @@ function animate() {
   updateMovement(dt);
   if (playerCtl) playerCtl.update(dt);
   updatePetFollow(dt, t);
-  updateCameraFollow(dt);
+  if (!director.active) updateCameraFollow(dt);
   // 第 8 輪 v27：NaN 看門狗——avatar／鏡頭目標／鏡頭任何一個數值爛咗（NaN／Infinity），
   // 即刻重置返出生點＋預設鏡頭，唔好等佢永久傳播變黑畫面（要 reload 先救得返）
   if (avatar) {
@@ -316,14 +320,17 @@ function animate() {
   }
   if (world && world.stars) world.stars.rotation.y = t * 0.012;
   if (world && world.clouds && world.clouds.userData.update) world.clouds.userData.update(dt, t, camera); // 新第 3 步：積雲漂移＋billboard（舊成組旋轉已換走）
-  controls.update();
+  director.beforeControls();
+  if (!director.active) controls.update();
+  director.update(dt, t);
   // 第 8 輪 v27：鏡頭唔可以攝入地形／跌穿地面——企喺鏡頭腳下地形之上 0.4（山丘最高約 2.5，鏡頭最低 0.6）
   if (world && world.heightAt) {
     const g = world.heightAt(camera.position.x, camera.position.z);
     if (camera.position.y < g + 0.4) camera.position.y = g + 0.4;
   }
   if (camera.position.y < 0.6) camera.position.y = 0.6;
-  renderer.render(scene, camera);
+  fx.setFocus(camera.position.distanceTo(controls.target));
+  fx.render(dt);
 }
 
 function onResize() {
@@ -333,6 +340,7 @@ function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  fx.resize();
 }
 window.addEventListener("resize", onResize);
 
