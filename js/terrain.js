@@ -110,9 +110,9 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const base = new THREE.Color(planet.ground);
-  base.lerp(new THREE.Color(0xe8c96a), 0.10); // 輕推暖色（v25 冷綠灰問題）
+  base.lerp(new THREE.Color(0x2e7d32), 0.22); // Phase2 加深草綠，唔好淡黃灰 // 輕推暖色（v25 冷綠灰問題）
   const deep = base.clone().lerp(new THREE.Color(0x000000), 0.25);
-  const light = base.clone().lerp(new THREE.Color(0xffffff), 0.38);
+  const light = base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
   const rock = base.clone().lerp(new THREE.Color(0x8a7f70), 0.6).lerp(new THREE.Color(0x000000), 0.15);
   const dirt = new THREE.Color(0xc9a06b);
   const sand = new THREE.Color(0xd9c08a);

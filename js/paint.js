@@ -118,7 +118,7 @@ function paintBlotch(base, rng, light = 0.25, dark = -0.18, n = 10) {
 }
 // 櫻花：粉漸變＋深粉色斑＋白色花瓣碎點
 function paintSakura(base, rng) {
-  const cv = paintBlotch(base, rng, 0.22, -0.12, 9);
+  const cv = paintLeaf(base, rng); // Phase2：櫻花同樣用葉簇畫法（粉色版）
   const ctx = cv.getContext("2d");
   for (let i = 0; i < 46; i++) {
     ctx.globalAlpha = 0.35 + rng() * 0.35;
@@ -133,7 +133,7 @@ function paintSakura(base, rng) {
 // 屋頂：垂直漸變＋橫向瓦片紋（深線＋亮線一對）＋簷底陰影＋頂脊亮邊
 function paintRoof(base, rng) {
   const [cv, ctx] = mkCanvas();
-  vGrad(ctx, shade(base, 0.22), base, shade(base, -0.32));
+  vGrad(ctx, shade(base, 0.42), shade(base, 0.18), shade(base, -0.10));
   // 頂脊亮邊
   ctx.globalAlpha = 0.25; ctx.fillStyle = shade(base, 0.45);
   ctx.fillRect(0, 0, SIZE, 10); ctx.globalAlpha = 1;
@@ -278,9 +278,81 @@ export function cloudPuffTexture() {
   return tex;
 }
 
+// Phase2 動漫葉團：重疊圓形葉簇＋深色簇邊弧＋左上高光月牙——
+// 唔再係柔和色斑，遠睇讀得出「一團團畫出嚟嘅葉」
+function paintLeaf(base, rng) {
+  const [cv, ctx] = mkCanvas();
+  vGrad(ctx, shade(base, 0.30), base, shade(base, -0.38));
+  for (let i = 0; i < 42; i++) {
+    const x = rng() * SIZE, y = rng() * SIZE, r = 16 + rng() * 30;
+    const tone = rng();
+    ctx.globalAlpha = 0.55 + rng() * 0.4;
+    ctx.fillStyle = tone > 0.66 ? shade(base, 0.28 + rng() * 0.18)
+      : tone > 0.33 ? shade(base, 0.05) : shade(base, -(0.22 + rng() * 0.18));
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    // 簇邊深弧（下半圈）：手繪描邊感
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = shade(base, -0.55);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r - 2, Math.PI * 0.15, Math.PI * 0.95); ctx.stroke();
+    // 左上高光月牙
+    ctx.globalAlpha = 0.32;
+    ctx.strokeStyle = shade(base, 0.5);
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, r - 5, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke();
+  }
+  // 葉尖碎點
+  for (let i = 0; i < 130; i++) {
+    ctx.globalAlpha = 0.25 + rng() * 0.4;
+    ctx.fillStyle = rng() > 0.5 ? shade(base, 0.45) : shade(base, -0.4);
+    ctx.beginPath(); ctx.arc(rng() * SIZE, rng() * SIZE, 1.5 + rng() * 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 底暗頂光：葉團下半截沉落陰影
+  const g = ctx.createLinearGradient(0, SIZE * 0.45, 0, SIZE);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,30,20,0.35)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, SIZE, SIZE);
+  return cv;
+}
+// Phase2 動漫牆身：橫向木板紋＋板縫深線＋底部石基＋簷下陰影帶
+function paintWall(base, rng) {
+  const [cv, ctx] = mkCanvas();
+  vGrad(ctx, shade(base, 0.10), base, shade(base, -0.16));
+  for (let y = 0; y < SIZE; y += 32) {
+    ctx.globalAlpha = 0.30; ctx.fillStyle = shade(base, -0.45);
+    ctx.fillRect(0, y + 29, SIZE, 3); // 板縫
+    ctx.globalAlpha = 0.35; ctx.fillStyle = shade(base, 0.35);
+    ctx.fillRect(0, y, SIZE, 3); // 板頂受光邊
+    // 木紋短筆觸
+    for (let i = 0; i < 5; i++) {
+      ctx.globalAlpha = 0.10 + rng() * 0.10;
+      ctx.strokeStyle = shade(base, -0.35);
+      ctx.lineWidth = 2;
+      const x = rng() * SIZE, yy = y + 8 + rng() * 16;
+      ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + 24 + rng() * 40, yy + (rng() - 0.5) * 4); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // 簷下陰影帶（頂部）
+  const gt = ctx.createLinearGradient(0, 0, 0, 40);
+  gt.addColorStop(0, "rgba(40,25,40,0.38)"); gt.addColorStop(1, "rgba(40,25,40,0)");
+  ctx.fillStyle = gt; ctx.fillRect(0, 0, SIZE, 40);
+  // 底部石基：灰紫石塊錯縫
+  ctx.fillStyle = "#8d8296"; ctx.fillRect(0, SIZE - 42, SIZE, 42);
+  for (let x = -20; x < SIZE; x += 52) {
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = "#5d5468"; ctx.lineWidth = 3;
+    ctx.strokeRect(x + ((SIZE / 52) % 2) * 10, SIZE - 42, 52, 21);
+    ctx.strokeRect(x + 26, SIZE - 21, 52, 21);
+    ctx.globalAlpha = 0.25; ctx.fillStyle = "#cfc4d8";
+    ctx.fillRect(x + 3, SIZE - 39, 46, 5);
+  }
+  ctx.globalAlpha = 1;
+  return cv;
+}
+
 const PAINTERS = {
-  ground: paintGround, groundSide: paintGroundSide, leaf: paintBlotch,
-  sakura: paintSakura, wall: paintBlotch, roof: paintRoof,
+  ground: paintGround, groundSide: paintGroundSide, leaf: paintLeaf,
+  sakura: paintSakura, wall: paintWall, roof: paintRoof,
   trunk: paintTrunk, rock: paintRock
 };
 // （舊 "cloud" 畫法已刪：v23 實色底＋藍灰碟底雲由新第 3 步嘅 cloudPuffTexture() 取代，

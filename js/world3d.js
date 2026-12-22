@@ -28,9 +28,20 @@ void main() {
   // 地平線附近加暖色帶：太陽嗰邊最暖，對面地平線都有 0.30 底色，唔會得一邊暖
   // （第 6 輪微調：v24 驗收話暖色只喺太陽嗰邊，對面地平線係冷灰）
   float band = (1.0 - smoothstep(0.0, 0.35, h)) * (0.30 + 0.70 * smoothstep(0.2, 0.9, sunAmt));
-  col = mix(col, horizonWarm, band * 0.55);
+  col = mix(col, horizonWarm, band * 0.38);
   // 柔和太陽光暈——唔要硬圓盤
   col += sunColor * (pow(sunAmt, 24.0) * 0.9 + pow(sunAmt, 6.0) * 0.22);
+  // Phase2 手繪雲帶：地平線上幾條扁長雲紋（動漫背景常見），按方位角拉長
+  float az = atan(dir.z, dir.x);
+  float streak = sin(az * 7.0 + h * 22.0) * sin(az * 3.0 - h * 9.0);
+  float cloudBand = smoothstep(0.62, 0.95, streak) * smoothstep(0.42, 0.16, h) * smoothstep(0.015, 0.07, h);
+  col = mix(col, vec3(1.0, 0.96, 0.90), cloudBand * 0.55);
+  float streak2 = sin(az * 11.0 - h * 30.0 + 2.0);
+  float cloudBand2 = smoothstep(0.75, 0.98, streak2) * smoothstep(0.65, 0.35, h) * smoothstep(0.10, 0.22, h);
+  col = mix(col, vec3(1.0, 0.98, 0.94), cloudBand2 * 0.35);
+  // 飽和提升：霧＋分級會將天空沖到灰白，推返出動漫藍
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(lum), col, 1.85);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -82,7 +93,7 @@ function ball(r, mat, seg = 14) {
 function makeSky(top, bottom) {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      topColor: { value: hex(top).multiplyScalar(0.82) }, // 天頂加深少少，漸變層次出嚟（第 5 輪）
+      topColor: { value: hex(top).multiplyScalar(0.68) }, // 天頂加深少少，漸變層次出嚟（第 5 輪）
       bottomColor: { value: hex(bottom) },
       sunDir: { value: SUN_DIR },
       sunColor: { value: hex(PALETTE.sun) },
@@ -101,7 +112,7 @@ function makeSky(top, bottom) {
 // （Forest Stroll 做法：錐體放 62–90 單位外，溶入霧；呢度 66–94，一個 InstancedMesh 一個 draw call）
 function makeTreeline() {
   const geo = new THREE.ConeGeometry(1, 1, 6);
-  const mat = toon(0x39543f); // 深藍綠，霧會再將佢沖淡
+  const mat = toon(0x2e5d46); // Phase2 深藍綠剪影，霧沖淡後仍讀得出樹影
   const count = 64;
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   const m = new THREE.Matrix4();
@@ -167,7 +178,7 @@ function decorateIsland(group, planet) {
   const rockMat = painted(0x8a7f95, "rock");
   const rockDark = painted(0x6b5f7a, "rock");
   const wallMats = [painted(0xfff6e8, "wall"), painted(0xffe9f2, "wall"), painted(0xe8f4ff, "wall"), painted(0xfff3d6, "wall")];
-  const roofMats = [painted(planet.accent, "roof"), painted(0xef6a7a, "roof"), painted(0x5aa9e6, "roof"), painted(0xf2a65a, "roof")];
+  const roofMats = [painted(0xe4572e, "roof"), painted(0xef6a7a, "roof"), painted(0x4a90d9, "roof"), painted(0xf2a65a, "roof"), painted(0x7a5ea8, "roof")]; // Phase2 暖色屋頂，唔用深 accent 變黑
   const trunkMat = painted(0x8a5a3b, "trunk");
   const leafMats = [painted(0x3fae5a, "leaf"), painted(0x57c46a, "leaf"), painted(0x2f9e4f, "leaf")];
   const sakuraMat = painted(0xffb7d5, "sakura");
@@ -216,81 +227,274 @@ function decorateIsland(group, planet) {
   const decor = new THREE.Group();
   group.add(decor);
 
-  // 小屋（唔再係方盒塔）：牆身＋三角屋頂＋門＋發光窗＋煙囪
+  // Phase2 動漫小屋：雙坡屋頂（唔再係金字塔）＋屋簷出挑＋屋脊＋三角山牆＋
+  // 窗框十字格＋窗台＋百葉＋門框拱頂＋門階＋角柱——建築要讀得出係畫出嚟嘅屋
+  const trimMat = toon(0x6b4a35);        // 深木框
+  const trimLight = toon(0xfff3df);      // 奶白窗框
+  const stoneMat = painted(0x8d8296, "rock");
+  function gableRoof(w, h, d, mat) {
+    // 三角柱雙坡頂：手砌 BufferGeometry，屋脊沿 z、尖頂向上、底面 y=0
+    const hw = w / 2, hd = d / 2;
+    const A = [-hw, 0, -hd], B = [hw, 0, -hd], C = [0, h, -hd];
+    const D = [-hw, 0, hd], E = [hw, 0, hd], F = [0, h, hd];
+    const tris = [
+      A, D, F, A, F, C,   // 左坡（法線向 -x 上）
+      B, C, F, B, F, E,   // 右坡（法線向 +x 上）
+      A, B, E, A, E, D,   // 底
+      D, E, F,            // 前山牆面
+      B, A, C             // 後山牆面
+    ];
+    const pos = [], uv = [];
+    for (const v of tris) { pos.push(...v); uv.push((v[0] / w) + 0.5, (v[1] / h) * 0.9 + (v[2] / d + 0.5) * 0.1); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return outlined(m, 1.03);
+  }
+  function windowUnit(wd = 0.62, ht = 0.72) {
+    const g = new THREE.Group();
+    const frame = box(wd + 0.14, ht + 0.14, 0.07, trimLight, true);
+    g.add(frame);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(wd, ht),
+      new THREE.MeshBasicMaterial({ color: 0xffdf8e }));
+    glass.position.z = 0.045; g.add(glass);
+    // 玻璃斜高光（動漫窗反光）
+    const shine = new THREE.Mesh(new THREE.PlaneGeometry(wd * 0.34, ht * 0.9),
+      new THREE.MeshBasicMaterial({ color: 0xfffbe8, transparent: true, opacity: 0.75 }));
+    shine.position.set(-wd * 0.18, 0, 0.05); shine.rotation.z = 0.5; g.add(shine);
+    const barV = box(0.05, ht, 0.03, trimMat); barV.position.z = 0.055; g.add(barV);
+    const barH = box(wd, 0.05, 0.03, trimMat); barH.position.z = 0.055; g.add(barH);
+    const sill = box(wd + 0.26, 0.09, 0.16, trimMat, true);
+    sill.position.set(0, -ht / 2 - 0.1, 0.03); g.add(sill);
+    for (const sx of [-1, 1]) { // 百葉窗
+      const sh = box(0.3, ht + 0.06, 0.04, toon(0x5aa9e6), true);
+      sh.position.set(sx * (wd / 2 + 0.24), 0, 0.01); g.add(sh);
+    }
+    return g;
+  }
   function house(x, z, s, rotY) {
     const h = new THREE.Group();
     const wall = pick(wallMats), roof = pick(roofMats);
+    const found = box(3.5, 0.42, 3.1, stoneMat, true); // 石基座
+    found.position.y = 0.21; h.add(found);
     const body = box(3.2, 2.2, 2.8, wall, true);
-    body.position.y = 1.1;
-    h.add(body);
-    const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.7, 4), roof);
-    roofMesh.position.y = 3.05;
-    roofMesh.rotation.y = Math.PI / 4;
-    roofMesh.castShadow = true;
-    h.add(outlined(roofMesh, 1.05));
-    const door = box(0.7, 1.2, 0.08, doorMat);
-    door.position.set(0, 0.6, 1.44);
-    h.add(door);
-    for (const sx of [-1, 1]) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), winMat);
-      win.position.set(sx * 0.95, 1.35, 1.42);
-      h.add(win);
-      const winSide = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), winMat);
-      winSide.position.set(sx * 1.62, 1.35, 0);
-      winSide.rotation.y = sx * Math.PI / 2;
-      h.add(winSide);
+    body.position.y = 1.42; h.add(body);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // 角柱
+      const post = box(0.2, 2.2, 0.2, trimMat, true);
+      post.position.set(sx * 1.56, 1.42, sz * 1.36); h.add(post);
     }
-    const chimney = box(0.45, 1.0, 0.45, rockMat);
-    chimney.position.set(0.9, 3.4, -0.5);
-    h.add(chimney);
-    h.position.set(x, heightAt(x, z), z); // 新第 2 步：屋企喺地台高度（pad 內完全平）
+    const beam = box(3.45, 0.2, 3.05, trimMat, true); // 簷口橫樑
+    beam.position.y = 2.58; h.add(beam);
+    const roofMesh = gableRoof(4.15, 1.75, 3.75, roof); // 出挑屋簷
+    roofMesh.position.y = 2.60; h.add(roofMesh);
+    const ridge = box(0.22, 0.18, 3.9, trimMat, true); // 屋脊
+    ridge.position.y = 4.38; h.add(ridge);
+    for (const sz of [-1, 1]) { // 山牆三角（牆色，屋頂前後面）
+      const tri = new THREE.Shape();
+      tri.moveTo(-1.6, 0); tri.lineTo(1.6, 0); tri.lineTo(0, 1.55); tri.closePath();
+      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri), wall);
+      gable.position.set(0, 2.62, sz * 1.41);
+      if (sz < 0) gable.rotation.y = Math.PI;
+      h.add(gable);
+      const gw = windowUnit(0.4, 0.46); // 山牆小圓窗位（方窗簡化）
+      gw.position.set(0, 3.25, sz * 1.45);
+      if (sz < 0) gw.rotation.y = Math.PI;
+      gw.scale.setScalar(0.8); h.add(gw);
+    }
+    // 門：門框＋拱頂＋門板豎紋＋門把＋門階＋門前小簷
+    const doorFrame = box(0.92, 1.5, 0.1, trimLight, true);
+    doorFrame.position.set(0, 1.05, 1.42); h.add(doorFrame);
+    const door = box(0.72, 1.34, 0.08, doorMat, true);
+    door.position.set(0, 1.0, 1.47); h.add(door);
+    for (const dx of [-0.18, 0.18]) {
+      const groove = box(0.045, 1.2, 0.02, trimMat);
+      groove.position.set(dx, 1.0, 1.52); h.add(groove);
+    }
+    const knob = ball(0.06, toon(0xffd166), 8);
+    knob.position.set(0.24, 1.0, 1.55); h.add(knob);
+    const step = box(1.15, 0.16, 0.55, stoneMat, true);
+    step.position.set(0, 0.36, 1.68); h.add(step);
+    const porch = gableRoof(1.5, 0.5, 0.85, roof);
+    porch.position.set(0, 1.92, 1.72); h.add(porch);
+    for (const sx of [-1, 1]) {
+      const win = windowUnit();
+      win.position.set(sx * 1.02, 1.62, 1.43); h.add(win);
+      const winSide = windowUnit();
+      winSide.position.set(sx * 1.63, 1.62, 0);
+      winSide.rotation.y = sx * Math.PI / 2; h.add(winSide);
+      const winBack = windowUnit();
+      winBack.position.set(sx * 1.02, 1.62, -1.43);
+      winBack.rotation.y = Math.PI; h.add(winBack);
+    }
+    const chimney = box(0.45, 1.15, 0.45, stoneMat, true);
+    chimney.position.set(0.95, 4.05, -0.55); h.add(chimney);
+    const chimCap = box(0.62, 0.14, 0.62, trimMat, true);
+    chimCap.position.set(0.95, 4.66, -0.55); h.add(chimCap);
+    h.position.set(x, heightAt(x, z), z);
     h.rotation.y = rotY;
     h.scale.setScalar(s);
     decor.add(h);
   }
   for (const hs of houseSpots) house(hs.x, hs.z, hs.s, hs.rotY);
 
-  // 樹：綠樹（多球樹冠）＋櫻花樹（粉紅）＋松樹（錐層）
+  // Phase2 動漫樹：彎樹幹＋分枝＋層疊扁葉團（icosahedron 切面、每團描邊、
+  // 底層深色、頂層左上高光團）——唔再係光滑圓球／淨色錐體
+  const leafDark = [painted(0x2c7a3f, "leaf"), painted(0x35794a, "leaf")];
+  const leafLight = [painted(0x7ed957, "leaf"), painted(0x9be15d, "leaf")];
+  const sakuraDark = painted(0xf28bb4, "sakura");
+  const sakuraLight = painted(0xffd3e6, "sakura");
+  const blobGeo = new THREE.IcosahedronGeometry(1, 1);
+  function leafBlob(r, mat, sx = 1.25, sy = 0.72) {
+    const b = new THREE.Mesh(blobGeo, mat);
+    b.scale.set(r * sx, r * sy, r * sx);
+    b.rotation.set(rng(-0.4, 0.4), rng(0, Math.PI * 2), rng(-0.4, 0.4));
+    b.castShadow = true;
+    return outlined(b, 1.045);
+  }
+  function branch(x, y, z, len, ang, tilt) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, len, 7), trunkMat);
+    br.position.set(x, y, z);
+    br.rotation.set(Math.cos(ang) * tilt, 0, Math.sin(ang) * tilt);
+    br.castShadow = true;
+    return br;
+  }
   function tree(x, z, kindT) {
     const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.5, 8), trunkMat);
-    trunk.position.y = 0.75;
-    trunk.castShadow = true;
-    t.add(trunk);
+    // 彎樹幹：兩段錯位圓柱＋樹根喇叭口
+    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.48, 0.5, 8), trunkMat);
+    root.position.y = 0.22; root.castShadow = true; t.add(outlined(root, 1.05));
+    const lean = rng(-0.14, 0.14);
+    const trunk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.30, 1.15, 8), trunkMat);
+    trunk1.position.set(lean * 0.4, 0.85, 0); trunk1.rotation.z = lean;
+    trunk1.castShadow = true; t.add(outlined(trunk1, 1.05));
+    const trunk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.17, 0.95, 8), trunkMat);
+    trunk2.position.set(lean * 1.5, 1.72, 0); trunk2.rotation.z = lean * 1.7;
+    trunk2.castShadow = true; t.add(trunk2);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rng(0, 1);
+      t.add(branch(Math.cos(a) * 0.42 + lean * 1.5, 2.05, Math.sin(a) * 0.42, 1.15, a, 0.85));
+    }
+    const cx = lean * 1.5;
     if (kindT === "pine") {
-      for (let j = 0; j < 3; j++) {
-        const c = new THREE.Mesh(new THREE.ConeGeometry(1.25 - j * 0.3, 1.3, 10), pick(leafMats));
-        c.position.y = 1.7 + j * 0.8;
-        c.castShadow = true;
-        t.add(c);
+      // 松樹：四層垂邊扁錐（每層描邊、層間深色影層）＋頂尖
+      for (let j = 0; j < 4; j++) {
+        const r = 1.45 - j * 0.30, y = 1.95 + j * 0.62;
+        const shadow = new THREE.Mesh(new THREE.ConeGeometry(r * 1.02, 0.34, 11), pick(leafDark));
+        shadow.position.set(cx, y - 0.16, 0); shadow.castShadow = true; t.add(shadow);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(r, 0.78, 11), pick(leafMats));
+        c.position.set(cx, y, 0); c.rotation.y = rng(0, 3);
+        c.castShadow = true; t.add(outlined(c, 1.04));
+        const hi = leafBlob(r * 0.34, pick(leafLight), 1.3, 0.5);
+        hi.position.set(cx - r * 0.42, y + 0.30, r * 0.30); t.add(hi);
       }
+      const tipC = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.85, 9), pick(leafLight));
+      tipC.position.set(cx, 4.55, 0); tipC.castShadow = true; t.add(outlined(tipC, 1.05));
     } else {
-      const mat = kindT === "sakura" ? (rand() > 0.5 ? sakuraMat : sakuraMat2) : pick(leafMats);
-      const blobs = 3 + Math.floor(rand() * 2);
-      for (let j = 0; j < blobs; j++) {
-        const b = ball(rng(0.75, 1.15), mat, 12);
-        b.position.set(rng(-0.55, 0.55), 1.9 + rng(0, 0.7), rng(-0.55, 0.55));
-        t.add(b);
+      const sakura = kindT === "sakura";
+      const mid = sakura ? (rand() > 0.5 ? sakuraMat : sakuraMat2) : pick(leafMats);
+      const dark = sakura ? sakuraDark : pick(leafDark);
+      const light = sakura ? sakuraLight : pick(leafLight);
+      // 底層深色大團（陰影面）→ 中層主團 → 頂層高光團，層疊出動漫樹冠
+      const layers = [
+        { y: 2.35, r: 1.12, mat: dark, n: 3, spread: 0.62 },
+        { y: 2.85, r: 1.02, mat: mid, n: 4, spread: 0.72 },
+        { y: 3.38, r: 0.80, mat: mid, n: 3, spread: 0.5 },
+        { y: 3.82, r: 0.55, mat: light, n: 2, spread: 0.3 }
+      ];
+      for (const L of layers) {
+        for (let j = 0; j < L.n; j++) {
+          const a = (j / L.n) * Math.PI * 2 + rng(0, 1.2);
+          const rr = j === 0 ? 0 : L.spread * rng(0.7, 1.1);
+          const b = leafBlob(L.r * rng(0.85, 1.12), L.mat);
+          b.position.set(cx + Math.cos(a) * rr, L.y + rng(-0.14, 0.14), Math.sin(a) * rr);
+          t.add(b);
+        }
+      }
+      // 左上受光高光小團（太陽喺 +X 高處，畫面高光放頂側）
+      const hi = leafBlob(0.42, light, 1.35, 0.55);
+      hi.position.set(cx + 0.55, 3.95, 0.35); t.add(hi);
+      if (sakura) { // 櫻花垂枝花簇
+        for (let j = 0; j < 4; j++) {
+          const a = rng(0, Math.PI * 2);
+          const b = leafBlob(rng(0.3, 0.45), sakuraLight, 1.1, 0.85);
+          b.position.set(cx + Math.cos(a) * 1.15, rng(2.0, 2.5), Math.sin(a) * 1.15);
+          t.add(b);
+        }
       }
     }
-    t.position.set(x, heightAt(x, z), z); // 新第 2 步：跟地形，唔浮空唔沉底
-    t.scale.setScalar(rng(0.85, 1.35));
+    t.position.set(x, heightAt(x, z), z);
+    t.scale.setScalar(rng(0.9, 1.4));
+    t.rotation.y = rng(0, Math.PI * 2);
     decor.add(t);
   }
 
-  // 花草：細莖＋彩色花頭
+  // Phase2 花草：五瓣花（花瓣扁球圍黃心）＋葉片；草叢用 InstancedMesh 一個 draw call
   const flowerMats = [toon(0xff6b9d), toon(0xffd166), toon(0xc39bff), toon(0xff8c69), toon(0xffffff)];
-  const stemMat = toon(0x3fae5a);
+  const stemMat = toon(0x2f9e4f);
+  const centerMat = toon(0xffb703);
   function flower(x, z) {
     const f = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5), stemMat);
-    stem.position.y = 0.25;
-    f.add(stem);
-    const head = ball(0.13, pick(flowerMats), 8);
-    head.position.y = 0.55;
-    f.add(head);
-    f.position.set(x, heightAt(x, z), z); // 新第 2 步：跟地形
+    const hgt = rng(0.42, 0.66);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, hgt, 5), stemMat);
+    stem.position.y = hgt / 2; stem.rotation.z = rng(-0.12, 0.12); f.add(stem);
+    const leaf = new THREE.Mesh(blobGeo, stemMat);
+    leaf.scale.set(0.16, 0.045, 0.08);
+    leaf.position.set(0.1, hgt * 0.45, 0); leaf.rotation.z = -0.5; f.add(leaf);
+    const mat = pick(flowerMats);
+    for (let j = 0; j < 5; j++) {
+      const a = (j / 5) * Math.PI * 2;
+      const petal = new THREE.Mesh(blobGeo, mat);
+      petal.scale.set(0.11, 0.045, 0.085);
+      petal.position.set(Math.cos(a) * 0.11, hgt + 0.03, Math.sin(a) * 0.11);
+      petal.rotation.y = -a; petal.rotation.z = Math.cos(a) * 0.35;
+      f.add(petal);
+    }
+    const center = ball(0.065, centerMat, 8);
+    center.position.y = hgt + 0.06; f.add(center);
+    f.position.set(x, heightAt(x, z), z);
+    f.scale.setScalar(rng(0.9, 1.5));
     decor.add(f);
+  }
+  // 草叢：三片尖葉交叉嘅錐體 instanced，成島散佈（動漫草地唔係一塊平綠）
+  function grassTufts() {
+    const geo = new THREE.ConeGeometry(0.13, 0.34, 5);
+    geo.translate(0, 0.16, 0);
+    const mat = painted(0x46b45e, "leaf");
+    const count = 300;
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2, r = 2.5 + Math.pow(rand(), 0.7) * 21;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      e.set(rng(-0.22, 0.22), rng(0, Math.PI * 2), rng(-0.22, 0.22));
+      q.setFromEuler(e);
+      const k = rng(0.55, 1.05);
+      sc.set(k, k * rng(0.8, 1.5), k);
+      v.set(x, heightAt(x, z) - 0.03, z);
+      m.compose(v, q, sc);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = false; mesh.receiveShadow = true;
+    decor.add(mesh);
+  }
+  // 灌木：屋邊／路邊深淺葉團
+  function bush(x, z) {
+    const b = new THREE.Group();
+    const n = 3 + Math.floor(rand() * 2);
+    for (let j = 0; j < n; j++) {
+      const blob = leafBlob(rng(0.42, 0.68), j === 0 ? pick(leafDark) : pick(leafMats));
+      blob.position.set(rng(-0.45, 0.45), rng(0.32, 0.62), rng(-0.45, 0.45));
+      b.add(blob);
+    }
+    const hi = leafBlob(0.3, pick(leafLight), 1.3, 0.55);
+    hi.position.set(0.3, 0.78, 0.2); b.add(hi);
+    b.position.set(x, heightAt(x, z), z);
+    decor.add(b);
   }
 
   for (let i = 0; i < 16; i++) {
@@ -306,10 +510,18 @@ function decorateIsland(group, planet) {
     const kindT = rand() < 0.3 ? "sakura" : (rand() < 0.35 ? "pine" : "leaf");
     tree(x, z, kindT);
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 44; i++) {
     const a = rand() * Math.PI * 2;
     const r = rng(3.5, 22.5);
     flower(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  grassTufts();
+  for (let i = 0; i < 12; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = rng(5, 21);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x, z) < 5) continue;
+    bush(x, z);
   }
   // 水晶簇
   for (let i = 0; i < 7; i++) {
@@ -351,7 +563,7 @@ export function rebuildIsland(world, planet) {
   world.decor = decor;
   world.heightAt = heightAt;
   world.horizon = planetHorizon(planet);
-  world.sky.material.uniforms.topColor.value = hex(planet.sky).multiplyScalar(0.82);
+  world.sky.material.uniforms.topColor.value = hex(planet.sky).multiplyScalar(0.68);
   world.sky.material.uniforms.bottomColor.value = world.horizon;
   return world.decor;
 }
