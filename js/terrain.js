@@ -110,12 +110,12 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const nrm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   const base = new THREE.Color(planet.ground);
-  base.lerp(new THREE.Color(0x2e7d32), 0.22); // Phase2 加深草綠，唔好淡黃灰 // 輕推暖色（v25 冷綠灰問題）
+  if (planet.season !== "winter") base.lerp(new THREE.Color(0x2e7d32), 0.22); // 冬天保持雪白，唔好染綠
   const deep = base.clone().lerp(new THREE.Color(0x000000), 0.25);
   const light = base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
   const rock = base.clone().lerp(new THREE.Color(0x8a7f70), 0.6).lerp(new THREE.Color(0x000000), 0.15);
-  const dirt = new THREE.Color(0xc9a06b);
-  const sand = new THREE.Color(0xd9c08a);
+  const dirt = new THREE.Color(planet.season === "winter" ? 0xbcd6e8 : planet.season === "autumn" ? 0xa66a36 : 0xc9a06b);
+  const sand = new THREE.Color(planet.season === "winter" ? 0xe8f3fb : 0xd9c08a);
   const flowerCols = [
     new THREE.Color(0xe89bb8), new THREE.Color(0xf2d06b),
     new THREE.Color(0xf5f0e6), new THREE.Color(0xb9a7e6)
@@ -131,7 +131,7 @@ function paintVertexColors(geo, planet, heightAt, seed) {
     c.multiplyScalar(0.92 + 0.16 * blotch);
     // 花田 mask：低頻噪聲門檻切出一撻撻 3–8 米花田，每撻一種花色
     const fm = fbm(x / 9, z / 9, seed + 13);
-    const fAmt = smoothstep(0.60, 0.68, fm) * 0.55;
+    const fAmt = planet.season === "winter" ? 0 : smoothstep(0.60, 0.68, fm) * (planet.season === "spring" ? 0.72 : 0.55);
     if (fAmt > 0) {
       const cell = hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 29);
       c.lerp(flowerCols[Math.floor(cell * flowerCols.length)], fAmt);

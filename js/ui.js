@@ -1,5 +1,6 @@
 // js/ui.js — HUD 綁定：數值、星球列、助手對話、toast、選單
 import { PLANETS, assistantFor, pickDialog } from "./data.js";
+import { seasonForPlanet } from "./seasons.js";
 import { state, saveState, resetState, currentPlanet, planetIndex, unlockNext, tryLevelUp } from "./state.js";
 
 let onPlanetChange = null;
@@ -51,8 +52,8 @@ export function renderPlanets() {
     const locked = !state.unlocked.includes(p.id);
     const chip = document.createElement("button");
     chip.className = "planet-chip" + (p.id === state.planetId ? " active" : "") + (locked ? " locked" : "");
-    chip.innerHTML = `<span>${p.flag}</span>${locked ? "🔒 " + p.name : p.name}`; // 未解鎖顯示 🔒＋星球名（舊版「？？？」成排睇落似渲染甩漏）
-    chip.title = locked ? "尚未解鎖" : `${p.name} · ${p.language}`;
+    const season = seasonForPlanet(p); chip.innerHTML = `<span>${p.flag}</span>${locked ? "🔒 " + p.name : p.name} ${season.emoji}`; // 未解鎖顯示 🔒＋星球名（舊版「？？？」成排睇落似渲染甩漏）
+    chip.title = locked ? "尚未解鎖" : `${p.name} · ${p.language} · ${season.label}`;
     chip.addEventListener("click", () => {
       if (locked) { toast("文明等級不足，未解鎖呢個星球", "warn"); return; }
       if (p.id === state.planetId) return;

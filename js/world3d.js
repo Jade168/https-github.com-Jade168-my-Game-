@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { TOON_RAMP, toonMaterial as toon } from "./toon.js"; // 第 2 步：全場共用同一條 3 段 ramp
 import { painted, leafCardTexture, grassCardTexture, treelineTexture } from "./paint.js"; // Phase3 葉團／草叢貼片＋遠景剪影 // 第 3 步：canvas 手繪／漸變貼圖
 import { createHeightField, buildTerrain } from "./terrain.js"; // 新第 2 步：起伏手繪地形
-import { makeClouds } from "./clouds.js"; // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
+import { makeClouds } from "./clouds.js";
+import { seasonalPlanet, seasonForPlanet } from "./seasons.js"; // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
 
 const SKY_VERT = `
 varying vec3 vPos;
@@ -71,7 +72,8 @@ export const PALETTE = {
 // 地平線色：由星球天空色向暖奶油 #ffe7bd 混 72%——天空底部同霧都用佢，遠景融入天空；
 // 暖斜陽下地平線係暖色，唔係冷白（第 5 輪新第 1 步；第 6 輪由 55% 推到 72%）
 export function planetHorizon(planet) {
-  return hex(planet.sky).lerp(new THREE.Color(0xffe7bd), 0.72);
+  const p = seasonalPlanet(planet);
+  return hex(p.seasonDef.horizon);
 }
 
 const OUTLINE = 0x2a2440;
@@ -112,14 +114,14 @@ function makeSky(top, bottom) {
 
 // 遠景樹影環：最平嘅深度提示——一圈霧中深色樹影，等地平線唔係一條硬線
 // （Forest Stroll 做法：錐體放 62–90 單位外，溶入霧；呢度 66–94，一個 InstancedMesh 一個 draw call）
-function makeTreeline() {
+function makeTreeline(season = seasonForPlanet(null)) {
   // Phase3：灰三角形圓錐換 3 層畫好嘅森林／山丘剪影環帶（canvas 鋸齒樹線貼圖），
   // 越遠越淡、越偏藍紫（大氣透視）；每層一個 cylinder draw call，合共 3 個
   const g = new THREE.Group();
   const layers = [
-    { r: 54, h: 15, y: 0.5, color: 0x3d6b5e, rep: 6, v: 0 },
-    { r: 68, h: 19, y: 2.5, color: 0x5d7fa8, rep: 8, v: 1 },
-    { r: 86, h: 24, y: 5.0, color: 0x93a7d4, rep: 10, v: 2 }
+    { r: 54, h: 15, y: 0.5, color: season.treeline[0], rep: 6, v: 0 },
+    { r: 68, h: 19, y: 2.5, color: season.treeline[1], rep: 8, v: 1 },
+    { r: 86, h: 24, y: 5.0, color: season.treeline[2], rep: 10, v: 2 }
   ];
   for (const L of layers) {
     const tex = treelineTexture(L.color, L.v).clone();
@@ -154,7 +156,9 @@ function makeStars(count = 900) {
 // 三色調暖奶油頂／飽和藍綠中／暖淡紫底，Lambert 暖太陽光，慢速漂移＋wrap）。
 // 呢度唔留舊 makeClouds，唔好加返。
 
-function decorateIsland(group, planet) {
+function decorateIsland(group, rawPlanet) {
+  const planet = seasonalPlanet(rawPlanet);
+  const season = planet.seasonDef;
   // 以星球 id 做種子：同一個星球每次入去佈置一樣，唔再隨機重掟
   let seed = 2166136261;
   for (const ch of planet.id) { seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619); }
@@ -168,7 +172,7 @@ function decorateIsland(group, planet) {
 
   // 第 3 步：全部大件道具改用 canvas 手繪貼圖（paint.js 生成、按色快取）
   // 島身側面＝垂落草痕、島頂圓盤＝手繪色斑＋花田碎點＋畫入去嘅陰影面＋邊緣 AO
-  const grassMat = painted(planet.ground, "groundSide");
+  const grassMat = painted(season.groundSide, "groundSide");
   const accentMat = toon(planet.accent);
   const rockMat = painted(0x8a7f95, "rock");
   const rockDark = painted(0x6b5f7a, "rock");
@@ -287,6 +291,18 @@ function decorateIsland(group, planet) {
     roofMesh.position.y = 2.60; h.add(roofMesh);
     const ridge = box(0.22, 0.18, 3.9, trimMat, true); // 屋脊
     ridge.position.y = 4.38; h.add(ridge);
+    if (season.roofSnow) { // P1 冬天：雪屋頂＋屋簷雪邊＋冰柱，唔改屋結構／碰撞
+      const snowMat = toon(0xffffff);
+      const snowRoof = gableRoof(4.32, 1.82, 3.92, snowMat);
+      snowRoof.position.y = 2.72; snowRoof.scale.set(1, 0.72, 1); h.add(snowRoof);
+      const snowRidge = box(0.42, 0.22, 4.0, snowMat, true);
+      snowRidge.position.y = 4.48; h.add(snowRidge);
+      for (let i = 0; i < 7; i++) {
+        const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.42, 6), toon(0xcfeaff));
+        icicle.rotation.x = Math.PI;
+        icicle.position.set(-1.8 + i * 0.6, 2.48, 1.92); h.add(icicle);
+      }
+    }
     for (const sz of [-1, 1]) { // 山牆三角（牆色，屋頂前後面）
       const tri = new THREE.Shape();
       tri.moveTo(-1.6, 0); tri.lineTo(1.6, 0); tri.lineTo(0, 1.55); tri.closePath();
@@ -412,15 +428,15 @@ function decorateIsland(group, planet) {
       // Phase3 松樹：四層寬扁葉團貼片逐層收窄＋頂簇，唔再係垂邊圓錐
       for (let j = 0; j < 4; j++) {
         const w = 3.3 - j * 0.55, y = 2.15 + j * 0.58;
-        const mat = cardMat(j === 0 ? 0x2c7a3f : j === 3 ? 0x57c46a : 0x3fae5a, 1);
+        const mat = cardMat(season.id === "winter" && j === 3 ? 0xdff2fb : j === 0 ? season.leafDark : j === 3 ? season.leaf[1] : season.leaf[0], 1);
         addCluster(t, mat, cx, y, 0, w, 1.25, rng(0, Math.PI));
       }
-      addCluster(t, cardMat(0x7ed957, 1), cx, 4.55, 0, 1.15, 1.15, rng(0, Math.PI));
+      addCluster(t, cardMat(season.leafLight, 1), cx, 4.55, 0, 1.15, 1.15, rng(0, Math.PI));
     } else {
       const sakura = kindT === "sakura";
-      const midC = sakura ? pick([0xffb7d5, 0xff9ec7]) : pick([0x3fae5a, 0x57c46a, 0x2f9e4f]);
-      const darkC = sakura ? 0xf28bb4 : 0x2c7a3f;
-      const lightC = sakura ? 0xffd3e6 : 0x7ed957;
+      const midC = sakura ? pick([0xffb7d5, 0xff9ec7]) : pick(season.leaf);
+      const darkC = sakura ? 0xf28bb4 : season.leafDark;
+      const lightC = sakura ? 0xffd3e6 : season.leafLight;
       const baseRot = rng(0, Math.PI);
       // 底層深色 3 簇 → 中層主色 4 簇 → 頂層高光 2 簇（合共 9 簇）
       const layers = [
@@ -484,9 +500,9 @@ function decorateIsland(group, planet) {
     const geo = new THREE.PlaneGeometry(0.46, 0.34);
     geo.translate(0, 0.15, 0);
     const mat = new THREE.MeshBasicMaterial({
-      map: grassCardTexture(), alphaTest: 0.42, side: THREE.DoubleSide, toneMapped: false
+      map: grassCardTexture(), color: season.grassTint, alphaTest: 0.42, side: THREE.DoubleSide, toneMapped: false
     });
-    const count = 300;
+    const count = season.grassCount;
     const transforms = [];
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2, r = 2.5 + Math.pow(rand(), 0.7) * 21;
@@ -511,9 +527,9 @@ function decorateIsland(group, planet) {
     // Phase3 灌木都用葉團貼片（深＋主＋高光三簇交叉）
     const b = new THREE.Group();
     const rot = rng(0, Math.PI);
-    addCluster(b, cardMat(0x2c7a3f, 0), -0.35, 0.48, 0, 1.35, 1.05, rot);
-    addCluster(b, cardMat(pick([0x3fae5a, 0x57c46a]), 1), 0.32, 0.58, 0.12, 1.45, 1.15, rot + 0.7);
-    addCluster(b, cardMat(0x7ed957, 0), 0.05, 0.92, -0.05, 1.0, 0.8, rot + 1.4);
+    addCluster(b, cardMat(season.leafDark, 0), -0.35, 0.48, 0, 1.35, 1.05, rot);
+    addCluster(b, cardMat(pick(season.leaf), 1), 0.32, 0.58, 0.12, 1.45, 1.15, rot + 0.7);
+    addCluster(b, cardMat(season.leafLight, 0), 0.05, 0.92, -0.05, 1.0, 0.8, rot + 1.4);
     b.position.set(x, heightAt(x, z), z);
     decor.add(b);
   }
@@ -528,10 +544,10 @@ function decorateIsland(group, planet) {
     // 一入場就睇到公仔同島，唔使即刻縮放。種子亂數不變，同星球佈置固定。
     if (Math.hypot(x, z) < 7) continue;
     if (Math.hypot(x - 3.6, z - 6.2) < 5) continue;
-    const kindT = rand() < 0.3 ? "sakura" : (rand() < 0.35 ? "pine" : "leaf");
+    const roll = rand(); const kindT = roll < season.treeMix.sakura ? "sakura" : (roll < season.treeMix.sakura + season.treeMix.pine ? "pine" : "leaf");
     tree(x, z, kindT);
   }
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < season.flowerCount; i++) {
     const a = rand() * Math.PI * 2;
     const r = rng(3.5, 22.5);
     flower(Math.cos(a) * r, Math.sin(a) * r);
@@ -556,34 +572,84 @@ function decorateIsland(group, planet) {
     c.castShadow = true;
     decor.add(c);
   }
-  return { decor, heightAt };
+  // P0/P1 季節粒子：冬天雪花、春天花瓣（夏花粉／秋落葉共用同一系統）
+  const pcfg = season.particle;
+  const pCount = Math.min(pcfg.count, window.innerWidth < 700 ? Math.round(pcfg.count * 0.55) : pcfg.count);
+  const pPos = new Float32Array(pCount * 3);
+  const pSeed = new Float32Array(pCount);
+  for (let i = 0; i < pCount; i++) {
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 27;
+    pPos[i * 3] = Math.cos(a) * r;
+    pPos[i * 3 + 1] = rng(0.5, 18);
+    pPos[i * 3 + 2] = Math.sin(a) * r;
+    pSeed[i] = rand() * Math.PI * 2;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+  const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+    color: pcfg.color, size: pcfg.size, transparent: true, opacity: 0.92,
+    depthWrite: false, sizeAttenuation: true
+  }));
+  particles.frustumCulled = false;
+  decor.add(particles);
+  decor.userData.season = season.id;
+  decor.userData.update = (dt, t) => {
+    const arr = pGeo.attributes.position.array;
+    for (let i = 0; i < pCount; i++) {
+      arr[i * 3 + 1] -= pcfg.fall * dt * (0.75 + 0.25 * Math.sin(pSeed[i]));
+      arr[i * 3] += Math.sin(t * 0.9 + pSeed[i]) * pcfg.sway * dt;
+      arr[i * 3 + 2] += Math.cos(t * 0.7 + pSeed[i]) * pcfg.sway * 0.55 * dt;
+      if (arr[i * 3 + 1] < 0.15) arr[i * 3 + 1] = 17 + (pSeed[i] % 1);
+      const d = Math.hypot(arr[i * 3], arr[i * 3 + 2]);
+      if (d > 29) { arr[i * 3] *= 27 / d; arr[i * 3 + 2] *= 27 / d; }
+    }
+    pGeo.attributes.position.needsUpdate = true;
+  };
+  if (season.groundSnow) { // 雪堆／雪人點綴（純裝飾，唔加碰撞）
+    const snowMat = toon(0xffffff);
+    for (let i = 0; i < 18; i++) {
+      const a = rand() * Math.PI * 2, r = rng(4, 22);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const mound = ball(rng(0.45, 1.05), snowMat, 12);
+      mound.scale.y = 0.32;
+      mound.position.set(x, heightAt(x, z) + 0.05, z);
+      decor.add(mound);
+    }
+  }
+  return { decor, heightAt, season };
 }
 
 // 建立整個場景世界；回傳 { group, sky, stars, clouds, treeline, decor, horizon, heightAt }
 // heightAt 係共用地形高度函數（新第 2 步）：main.js 角色／寵物企位都用佢。
-export function buildWorld(planet) {
+export function buildWorld(rawPlanet) {
+  const planet = seasonalPlanet(rawPlanet);
   const group = new THREE.Group();
   const horizon = planetHorizon(planet);
   const sky = makeSky(planet.sky, "#" + horizon.getHexString());
   const stars = makeStars();
   stars.visible = false; // 第 1 步預設日頭光：星星隱藏（留返將來夜晚模式用）
   const clouds = makeClouds(); // 新第 3 步：大朵積雲（js/clouds.js，billboard puffs）
-  const treeline = makeTreeline(); // 第 5 輪新第 1 步：遠景樹影環
+  const treeline = makeTreeline(planet.seasonDef); // 第 5 輪新第 1 步：遠景樹影環
   group.add(sky, stars, clouds, treeline);
-  const { decor, heightAt } = decorateIsland(group, planet);
-  return { group, sky, stars, clouds, treeline, decor, horizon, heightAt };
+  const { decor, heightAt, season } = decorateIsland(group, planet);
+  return { group, sky, stars, clouds, treeline, decor, horizon, heightAt, season };
 }
 
 // 換星球時重建地表裝飾（天空／星空／雲朵／樹影環保留，只換顏色主題；
 // 地形連 heightAt 一齊重建——唔同星球唔同種子）
-export function rebuildIsland(world, planet) {
+export function rebuildIsland(world, rawPlanet) {
+  const planet = seasonalPlanet(rawPlanet);
   if (world.decor) world.decor.parent.remove(world.decor);
+  if (world.treeline) world.group.remove(world.treeline);
   world.group.children
-    .filter(c => c !== world.sky && c !== world.stars && c !== world.clouds && c !== world.treeline && c.userData.keep !== true)
+    .filter(c => c !== world.sky && c !== world.stars && c !== world.clouds && c.userData.keep !== true)
     .forEach(c => world.group.remove(c));
-  const { decor, heightAt } = decorateIsland(world.group, planet);
+  world.treeline = makeTreeline(planet.seasonDef);
+  world.group.add(world.treeline);
+  const { decor, heightAt, season } = decorateIsland(world.group, planet);
   world.decor = decor;
   world.heightAt = heightAt;
+  world.season = season;
   world.horizon = planetHorizon(planet);
   world.sky.material.uniforms.topColor.value = hex(planet.sky).multiplyScalar(0.68);
   world.sky.material.uniforms.bottomColor.value = world.horizon;

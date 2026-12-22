@@ -319,7 +319,9 @@ function animate() {
     }
   }
   if (world && world.stars) world.stars.rotation.y = t * 0.012;
-  if (world && world.clouds && world.clouds.userData.update) world.clouds.userData.update(dt, t, camera); // 新第 3 步：積雲漂移＋billboard（舊成組旋轉已換走）
+  if (world && world.clouds && world.clouds.userData.update) world.clouds.userData.update(dt, t, camera);
+  if (world && world.decor && world.decor.userData.update) world.decor.userData.update(dt, t);
+  window.__aenoSeason = world && world.season ? world.season.id : ""; // 新第 3 步：積雲漂移＋billboard（舊成組旋轉已換走）
   director.beforeControls();
   if (!director.active) controls.update();
   director.update(dt, t);

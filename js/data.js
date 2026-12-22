@@ -12,26 +12,26 @@ export const LANGUAGES = {
 
 // 星球主題色 + 地表色，用於 3D 世界生成
 export const PLANETS = [
-  { id: "earth",      name: "英國星球",   language: "English",        locale: "en-GB", flag: "🇬🇧", sky: "#7fb8e6", ground: "#4c8a3f", accent: "#3b82f6", assistant: "lupus" },
-  { id: "mars",       name: "日本星球",   language: "Japanese",       locale: "ja-JP", flag: "🇯🇵", sky: "#f6b6a8", ground: "#c56b52", accent: "#ef4444", assistant: "felis" },
-  { id: "ocean",      name: "法國星球",   language: "French",         locale: "fr-FR", flag: "🇫🇷", sky: "#8fd0f0", ground: "#2f7fa8", accent: "#0ea5e9", assistant: "delphinus" },
-  { id: "jungle",     name: "西班牙星球", language: "Spanish",        locale: "es-ES", flag: "🇪🇸", sky: "#a8d98a", ground: "#2f6b33", accent: "#16a34a", assistant: "simia" },
-  { id: "planet05",   name: "德國星球",   language: "German",         locale: "de-DE", flag: "🇩🇪", sky: "#c7cbd1", ground: "#5b6470", accent: "#64748b", assistant: "ursus" },
-  { id: "planet06",   name: "意大利星球", language: "Italian",        locale: "it-IT", flag: "🇮🇹", sky: "#ffd9a0", ground: "#b57b3a", accent: "#f59e0b", assistant: "vulpes" },
-  { id: "planet07",   name: "俄羅斯星球", language: "Russian",        locale: "ru-RU", flag: "🇷🇺", sky: "#bcd3e8", ground: "#7d8fa6", accent: "#3b82f6", assistant: "maritimus" },
-  { id: "planet08",   name: "韓國星球",   language: "Korean",         locale: "ko-KR", flag: "🇰🇷", sky: "#d8c2f0", ground: "#5f4b8b", accent: "#a855f7", assistant: "draco" },
-  { id: "planet09",   name: "泰國星球",   language: "Thai",           locale: "th-TH", flag: "🇹🇭", sky: "#ffe0a8", ground: "#a8863a", accent: "#eab308", assistant: "camelus" },
-  { id: "planet10",   name: "越南星球",   language: "Vietnamese",     locale: "vi-VN", flag: "🇻🇳", sky: "#a8e0c8", ground: "#2f7a55", accent: "#10b981", assistant: "crocodylus" },
-  { id: "planet11",   name: "印度星球",   language: "Hindi",          locale: "hi-IN", flag: "🇮🇳", sky: "#ffd2a8", ground: "#b06a2f", accent: "#f97316", assistant: "aquila" },
-  { id: "planet12",   name: "阿拉伯星球", language: "Arabic",         locale: "ar-SA", flag: "🇸🇦", sky: "#f0dfa8", ground: "#b39a4a", accent: "#d97706", assistant: "equus" },
-  { id: "planet13",   name: "巴西星球",   language: "Portuguese",     locale: "pt-BR", flag: "🇧🇷", sky: "#a8e0b8", ground: "#2f8a45", accent: "#22c55e", assistant: "lepus" },
-  { id: "planet14",   name: "墨西哥星球", language: "Spanish (MX)",   locale: "es-MX", flag: "🇲🇽", sky: "#ffc9a8", ground: "#a86a3a", accent: "#ea580c", assistant: "bison" },
-  { id: "planet15",   name: "希臘星球",   language: "Greek",          locale: "el-GR", flag: "🇬🇷", sky: "#a8d8f0", ground: "#4a7fa8", accent: "#0ea5e9", assistant: "lynx" },
-  { id: "planet16",   name: "土耳其星球", language: "Turkish",        locale: "tr-TR", flag: "🇹🇷", sky: "#e0b8c8", ground: "#8b4a5f", accent: "#e11d48", assistant: "ovis" },
-  { id: "planet17",   name: "北歐星球",   language: "Swedish",        locale: "sv-SE", flag: "🇸🇪", sky: "#cfe4f5", ground: "#6b8fa8", accent: "#38bdf8", assistant: "alcedo" },
-  { id: "planet18",   name: "澳洲星球",   language: "English (AU)",   locale: "en-AU", flag: "🇦🇺", sky: "#f0c8a8", ground: "#b06a3a", accent: "#f59e0b", assistant: "giraffa" },
-  { id: "planet19",   name: "非洲星球",   language: "Swahili",        locale: "sw-KE", flag: "🇰🇪", sky: "#f5d9a8", ground: "#a8853a", accent: "#eab308", assistant: "phoenix" },
-  { id: "planet20",   name: "中原星球",   language: "Cantonese",      locale: "zh-HK", flag: "🇭🇰", sky: "#f0a8b8", ground: "#8b3a4a", accent: "#ec4899", assistant: "orca" }
+  { id: "earth",      name: "英國星球",   language: "English",        locale: "en-GB", flag: "🇬🇧", sky: "#7fb8e6", ground: "#4c8a3f", accent: "#3b82f6", assistant: "lupus", season: "winter" },
+  { id: "mars",       name: "日本星球",   language: "Japanese",       locale: "ja-JP", flag: "🇯🇵", sky: "#f6b6a8", ground: "#c56b52", accent: "#ef4444", assistant: "felis", season: "spring" },
+  { id: "ocean",      name: "法國星球",   language: "French",         locale: "fr-FR", flag: "🇫🇷", sky: "#8fd0f0", ground: "#2f7fa8", accent: "#0ea5e9", assistant: "delphinus", season: "summer" },
+  { id: "jungle",     name: "西班牙星球", language: "Spanish",        locale: "es-ES", flag: "🇪🇸", sky: "#a8d98a", ground: "#2f6b33", accent: "#16a34a", assistant: "simia", season: "autumn" },
+  { id: "planet05",   name: "德國星球",   language: "German",         locale: "de-DE", flag: "🇩🇪", sky: "#c7cbd1", ground: "#5b6470", accent: "#64748b", assistant: "ursus", season: "winter" },
+  { id: "planet06",   name: "意大利星球", language: "Italian",        locale: "it-IT", flag: "🇮🇹", sky: "#ffd9a0", ground: "#b57b3a", accent: "#f59e0b", assistant: "vulpes", season: "spring" },
+  { id: "planet07",   name: "俄羅斯星球", language: "Russian",        locale: "ru-RU", flag: "🇷🇺", sky: "#bcd3e8", ground: "#7d8fa6", accent: "#3b82f6", assistant: "maritimus", season: "summer" },
+  { id: "planet08",   name: "韓國星球",   language: "Korean",         locale: "ko-KR", flag: "🇰🇷", sky: "#d8c2f0", ground: "#5f4b8b", accent: "#a855f7", assistant: "draco", season: "autumn" },
+  { id: "planet09",   name: "泰國星球",   language: "Thai",           locale: "th-TH", flag: "🇹🇭", sky: "#ffe0a8", ground: "#a8863a", accent: "#eab308", assistant: "camelus", season: "winter" },
+  { id: "planet10",   name: "越南星球",   language: "Vietnamese",     locale: "vi-VN", flag: "🇻🇳", sky: "#a8e0c8", ground: "#2f7a55", accent: "#10b981", assistant: "crocodylus", season: "spring" },
+  { id: "planet11",   name: "印度星球",   language: "Hindi",          locale: "hi-IN", flag: "🇮🇳", sky: "#ffd2a8", ground: "#b06a2f", accent: "#f97316", assistant: "aquila", season: "summer" },
+  { id: "planet12",   name: "阿拉伯星球", language: "Arabic",         locale: "ar-SA", flag: "🇸🇦", sky: "#f0dfa8", ground: "#b39a4a", accent: "#d97706", assistant: "equus", season: "autumn" },
+  { id: "planet13",   name: "巴西星球",   language: "Portuguese",     locale: "pt-BR", flag: "🇧🇷", sky: "#a8e0b8", ground: "#2f8a45", accent: "#22c55e", assistant: "lepus", season: "winter" },
+  { id: "planet14",   name: "墨西哥星球", language: "Spanish (MX)",   locale: "es-MX", flag: "🇲🇽", sky: "#ffc9a8", ground: "#a86a3a", accent: "#ea580c", assistant: "bison", season: "spring" },
+  { id: "planet15",   name: "希臘星球",   language: "Greek",          locale: "el-GR", flag: "🇬🇷", sky: "#a8d8f0", ground: "#4a7fa8", accent: "#0ea5e9", assistant: "lynx", season: "summer" },
+  { id: "planet16",   name: "土耳其星球", language: "Turkish",        locale: "tr-TR", flag: "🇹🇷", sky: "#e0b8c8", ground: "#8b4a5f", accent: "#e11d48", assistant: "ovis", season: "autumn" },
+  { id: "planet17",   name: "北歐星球",   language: "Swedish",        locale: "sv-SE", flag: "🇸🇪", sky: "#cfe4f5", ground: "#6b8fa8", accent: "#38bdf8", assistant: "alcedo", season: "winter" },
+  { id: "planet18",   name: "澳洲星球",   language: "English (AU)",   locale: "en-AU", flag: "🇦🇺", sky: "#f0c8a8", ground: "#b06a3a", accent: "#f59e0b", assistant: "giraffa", season: "spring" },
+  { id: "planet19",   name: "非洲星球",   language: "Swahili",        locale: "sw-KE", flag: "🇰🇪", sky: "#f5d9a8", ground: "#a8853a", accent: "#eab308", assistant: "phoenix", season: "summer" },
+  { id: "planet20",   name: "中原星球",   language: "Cantonese",      locale: "zh-HK", flag: "🇭🇰", sky: "#f0a8b8", ground: "#8b3a4a", accent: "#ec4899", assistant: "orca", season: "autumn" }
 ];
 
 // 助手：外形參數餵入 characters3d.js 產生卡通 3D 動物
