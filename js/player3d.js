@@ -10,7 +10,6 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TOON_RAMP } from "./toon.js"; // 第 2 步：GLB 後備公仔同世界共用同一條 3 段 ramp
 
-const VRM_URL = "./assets/models/player.vrm";
 const XUELIN_B64_PARTS = 16; // v31 雪凛（connector 只推 UTF-8 且單檔有大小上限，二進制 VRM 拆 16 份 base64 文字入倉，載入時合併解碼）
 const GLB_URL = "./assets/models/player.glb";
 const TARGET_HEIGHT = 1.68;
@@ -34,18 +33,29 @@ async function createVrmPlayer() {
 
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
-  let gltf;
-  try {
-    const parts = await Promise.all(Array.from({ length: XUELIN_B64_PARTS }, (_, i) => fetch(`./assets/models/xuelin.vrm.b64.${String(i).padStart(2, "0")}`).then(r => { if (!r.ok) throw new Error("雪凛分檔 " + i + " HTTP " + r.status); return r.text(); })));
-    const b64 = parts.join("").replace(/\s/g, "");
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    gltf = await loader.parseAsync(bytes.buffer, "");
-  } catch (e) {
-    console.warn("雪凛 VRM 解碼失敗，退回 player.vrm：", e);
-    gltf = await loader.loadAsync(VRM_URL);
+  // v33 修主角唔見：分檔 fetch 加逾時＋重試（舊版無逾時，SW 更新/慢網時
+  // 一份 hang 住成個主角永遠唔出）；失敗唔再退 10.8MB player.vrm（更慢），
+  // 直接 throw 由 createPlayer 退 GLB 後備，主角一定出到。
+  async function fetchPart(i) {
+    const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2, "0")}`;
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const r = await fetch(attempt ? `${url}?v=33r${attempt}` : url, { signal: ctl.signal });
+        if (!r.ok) throw new Error("雪凛分檔 " + i + " HTTP " + r.status);
+        return await r.text();
+      } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
+    }
+    throw lastErr || new Error("雪凛分檔 " + i + " 載入失敗");
   }
+  const parts = await Promise.all(Array.from({ length: XUELIN_B64_PARTS }, (_, i) => fetchPart(i)));
+  const b64 = parts.join("").replace(/\s/g, "");
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const gltf = await loader.parseAsync(bytes.buffer, "");
   const vrm = gltf.userData.vrm;
   if (!vrm) throw new Error("player.vrm 解析唔到 VRM 資料");
   if (vrm.meta && vrm.meta.metaVersion === "0") VRMUtils.rotateVRM0(vrm); // 0.x 模型面向修正

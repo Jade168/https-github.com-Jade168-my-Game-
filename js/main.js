@@ -367,7 +367,15 @@ applyLighting(); // v32 初始季節光照
 scene.add(world.group);
 
 // 玩家公仔：非同步載入 GLB，成功就用公仔做主角，失敗退回寵物主角（placePet 會處理）
+// v33 主角載入指示：載入期間畫面講明，唔好以為主角唔見咗
+const playerLoadingEl = document.createElement("div");
+playerLoadingEl.textContent = "主角載入中…";
+playerLoadingEl.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:rgba(20,16,40,.78);color:#fff;font:13px/1.4 sans-serif;padding:6px 14px;border-radius:999px;pointer-events:none";
+document.body.appendChild(playerLoadingEl);
+window.__aenoPlayerState = "loading";
 createPlayer().then(ctl => {
+  playerLoadingEl.remove();
+  window.__aenoPlayerState = "ready";
   playerCtl = ctl;
   ctl.object.position.set(0, world && world.heightAt ? world.heightAt(0, 7) : 0, 7); // 新第 2 步：出生點地台高度
   ctl.object.rotation.y = Math.PI; // 面向島中心
@@ -392,6 +400,8 @@ createPlayer().then(ctl => {
     }, 500);
   }
 }).catch(err => {
+  playerLoadingEl.remove();
+  window.__aenoPlayerState = "failed";
   console.warn("公仔模型載入失敗，退回程式角色：", err);
   placePet();
 });

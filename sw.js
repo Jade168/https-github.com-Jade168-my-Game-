@@ -1,14 +1,16 @@
 // sw.js — AENO V3 離線快取
 // 策略（v7 起修正）：程式碼/頁面用 network-first，永遠攞最新版（有網就唔會食舊版）；
 // 大模型檔（.glb/.vrm）同圖片先用 cache-first（大檔唔使次次重下載）。
+// v33：大檔唔入 precache——舊版 install 預載 16 份雪凛分檔＋GLB 約 11MB，
+// 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
-const CACHE = "aeno-v3-32";
+const CACHE = "aeno-v3-33";
 const ASSETS = [
   "./", "./index.html", "./style.css",
   "./manifest.json", "./planets.json",
   "./js/main.js", "./js/data.js", "./js/state.js",
   "./js/ui.js", "./js/game.js", "./js/world3d.js", "./js/characters3d.js",
-  "./js/player3d.js", "./assets/models/player.glb", "./assets/models/xuelin.vrm.b64.00","./assets/models/xuelin.vrm.b64.01","./assets/models/xuelin.vrm.b64.02","./assets/models/xuelin.vrm.b64.03","./assets/models/xuelin.vrm.b64.04","./assets/models/xuelin.vrm.b64.05","./assets/models/xuelin.vrm.b64.06","./assets/models/xuelin.vrm.b64.07","./assets/models/xuelin.vrm.b64.08","./assets/models/xuelin.vrm.b64.09","./assets/models/xuelin.vrm.b64.10","./assets/models/xuelin.vrm.b64.11","./assets/models/xuelin.vrm.b64.12","./assets/models/xuelin.vrm.b64.13","./assets/models/xuelin.vrm.b64.14","./assets/models/xuelin.vrm.b64.15", "./assets/models/fox.glb", "./js/pet3d.js", "./js/toon.js", "./js/paint.js", "./js/terrain.js", "./js/clouds.js", "./js/seasons.js"
+  "./js/player3d.js",  "./js/pet3d.js", "./js/toon.js", "./js/paint.js", "./js/terrain.js", "./js/clouds.js", "./js/seasons.js"
 ];
 const BIG_FILE = /(\.(glb|vrm|png|jpe?g|webp|mp3|ogg|wav)|\.b64\.\d+)(\?|$)/i;
 
