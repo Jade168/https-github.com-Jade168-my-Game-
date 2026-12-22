@@ -14,8 +14,8 @@ import { TOON_RAMP } from "./toon.js";
 
 export const ISLAND_TOP_R = 26; // 島頂半徑（同舊圓盤一致）
 const BASE_Y = 0.05;            // 地形最低高度（島緣）
-const HILL_AMP = 1.6;           // 起伏總幅度（丘陵波長約 15 單位，斜度多數 10–15°）
-const BUMP = { x: -13, z: -6, r: 9, h: 0.9 }; // 背景大丘（遠景剪影，出生點望過去有山形）
+const HILL_AMP = 2.05; // v32 起伏加大（丘陵剪影更出；屋/出生 pad 不變）           // 起伏總幅度（丘陵波長約 15 單位，斜度多數 10–15°）
+const BUMP = { x: -13, z: -6, r: 9.5, h: 1.25 }; // v32 背景大丘加高 // 背景大丘（遠景剪影，出生點望過去有山形）
 const RINGS = 72, SECTORS = 144; // 徑向網格：約 1 萬頂點，手機夠用
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -116,10 +116,10 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const rock = base.clone().lerp(new THREE.Color(0x8a7f70), 0.6).lerp(new THREE.Color(0x000000), 0.15);
   const dirt = new THREE.Color(planet.season === "winter" ? 0xbcd6e8 : planet.season === "autumn" ? 0xa66a36 : 0xc9a06b);
   const sand = new THREE.Color(planet.season === "winter" ? 0xe8f3fb : 0xd9c08a);
-  const flowerCols = [
-    new THREE.Color(0xe89bb8), new THREE.Color(0xf2d06b),
-    new THREE.Color(0xf5f0e6), new THREE.Color(0xb9a7e6)
-  ];
+  // v32 花田色板/強度逐季（seasons.js flowers/flowerStrength；冬只有淡色雪地花斑）
+  const sd = planet.seasonDef || {};
+  const flowerCols = (sd.flowers || [0xe89bb8, 0xf2d06b, 0xf5f0e6, 0xb9a7e6]).map(c => new THREE.Color(c));
+  const flowerStrength = sd.flowerStrength ?? 0.6;
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -128,13 +128,16 @@ function paintVertexColors(geo, planet, heightAt, seed) {
     if (y < 0.6) c.lerp(deep, 0.25); // 低窪濕綠
     // 低頻噪聲色斑（防 banding，一撻撻手繪感）
     const blotch = fbm(x / 6, z / 6, seed + 7);
-    c.multiplyScalar(0.92 + 0.16 * blotch);
+    c.multiplyScalar(0.88 + 0.24 * blotch); // v32 手繪色斑加強
     // 花田 mask：低頻噪聲門檻切出一撻撻 3–8 米花田，每撻一種花色
-    const fm = fbm(x / 9, z / 9, seed + 13);
-    const fAmt = planet.season === "winter" ? 0 : smoothstep(0.60, 0.68, fm) * (planet.season === "spring" ? 0.72 : 0.55);
+    // v32 花田放大：色撻 5–10 米、門檻降低、強度逐季；再加一層細碎花點
+    const fm = fbm(x / 7.5, z / 7.5, seed + 13);
+    const fAmt = smoothstep(0.55, 0.64, fm) * flowerStrength;
     if (fAmt > 0) {
-      const cell = hash2(Math.floor(x / 9), Math.floor(z / 9), seed + 29);
+      const cell = hash2(Math.floor(x / 7.5), Math.floor(z / 7.5), seed + 29);
       c.lerp(flowerCols[Math.floor(cell * flowerCols.length)], fAmt);
+      const speck = fbm(x / 2.2, z / 2.2, seed + 37);
+      if (speck > 0.72) c.lerp(flowerCols[Math.floor(cell * flowerCols.length) % flowerCols.length], 0.35 * flowerStrength);
     }
     // 泥路＋泥斑
     const pd = pathDist(x, z);

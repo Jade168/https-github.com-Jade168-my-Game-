@@ -63,12 +63,20 @@ export const SUN_DIR = new THREE.Vector3(
   0
 ).normalize();
 export const PALETTE = {
-  // Phase3 有色陰影：半球光改藍紫天光＋紫灰地光、強度升，太陽降少少——
-  // 陰影面由藍紫填充光托住，唔再近乎黑色（動畫有色陰影）
-  sun: 0xfff3df, sunIntensity: 3.4,
+  // v32：預設值（春天）；實際逐季值喺 seasons.js light 表，main.js 按 world.lighting 套用
+  sun: 0xfff3df, sunIntensity: 3.5,
   hemiSky: 0xd9ddff, hemiGround: 0x77648c, hemiIntensity: 1.5,
-  rim: 0xb9c8ff, rimIntensity: 0.55
+  rim: 0xffd9e8, rimIntensity: 0.5
 };
+// v32 逐季太陽方向：仰角 elev（冬/秋低陽長影、夏高陽短影）＋方位 azim 偏轉
+export function sunDirFor(season) {
+  const L = (season && season.light) || {};
+  const elev = THREE.MathUtils.degToRad(L.elev ?? SUN_ELEVATION);
+  const azim = THREE.MathUtils.degToRad(L.azim ?? 0);
+  return new THREE.Vector3(
+    Math.cos(elev) * Math.cos(azim), Math.sin(elev), Math.cos(elev) * Math.sin(azim)
+  ).normalize();
+}
 // 地平線色：由星球天空色向暖奶油 #ffe7bd 混 72%——天空底部同霧都用佢，遠景融入天空；
 // 暖斜陽下地平線係暖色，唔係冷白（第 5 輪新第 1 步；第 6 輪由 55% 推到 72%）
 export function planetHorizon(planet) {
@@ -94,14 +102,15 @@ function ball(r, mat, seg = 14) {
   return m;
 }
 
-function makeSky(top, bottom) {
+function makeSky(planet, horizon) {
+  const L = planet.seasonDef.light;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      topColor: { value: hex(top).multiplyScalar(0.68) }, // 天頂加深少少，漸變層次出嚟（第 5 輪）
-      bottomColor: { value: hex(bottom) },
-      sunDir: { value: SUN_DIR },
-      sunColor: { value: hex(PALETTE.sun) },
-      horizonWarm: { value: hex(0xffe9c4) },
+      topColor: { value: hex(planet.sky).multiplyScalar(L.skyTopMul) }, // v32 天頂深淺逐季
+      bottomColor: { value: horizon.clone() },
+      sunDir: { value: sunDirFor(planet.seasonDef) },
+      sunColor: { value: hex(L.sun) },
+      horizonWarm: { value: hex(L.horizonWarm) },
       offset: { value: 60 }
     },
     vertexShader: SKY_VERT,
@@ -625,14 +634,14 @@ export function buildWorld(rawPlanet) {
   const planet = seasonalPlanet(rawPlanet);
   const group = new THREE.Group();
   const horizon = planetHorizon(planet);
-  const sky = makeSky(planet.sky, "#" + horizon.getHexString());
+  const sky = makeSky(planet, horizon);
   const stars = makeStars();
   stars.visible = false; // 第 1 步預設日頭光：星星隱藏（留返將來夜晚模式用）
-  const clouds = makeClouds(); // 新第 3 步：大朵積雲（js/clouds.js，billboard puffs）
+  const clouds = makeClouds(planet.seasonDef); // v32 積雲逐季染色
   const treeline = makeTreeline(planet.seasonDef); // 第 5 輪新第 1 步：遠景樹影環
   group.add(sky, stars, clouds, treeline);
   const { decor, heightAt, season } = decorateIsland(group, planet);
-  return { group, sky, stars, clouds, treeline, decor, horizon, heightAt, season };
+  return { group, sky, stars, clouds, treeline, decor, horizon, heightAt, season, lighting: season.light, sunDir: sunDirFor(season) };
 }
 
 // 換星球時重建地表裝飾（天空／星空／雲朵／樹影環保留，只換顏色主題；
@@ -650,8 +659,15 @@ export function rebuildIsland(world, rawPlanet) {
   world.decor = decor;
   world.heightAt = heightAt;
   world.season = season;
+  world.lighting = season.light;
+  world.sunDir = sunDirFor(season);
   world.horizon = planetHorizon(planet);
-  world.sky.material.uniforms.topColor.value = hex(planet.sky).multiplyScalar(0.68);
-  world.sky.material.uniforms.bottomColor.value = world.horizon;
+  const u = world.sky.material.uniforms;
+  u.topColor.value = hex(planet.sky).multiplyScalar(season.light.skyTopMul);
+  u.bottomColor.value = world.horizon.clone();
+  u.sunDir.value = world.sunDir;
+  u.sunColor.value = hex(season.light.sun);
+  u.horizonWarm.value = hex(season.light.horizonWarm);
+  if (world.clouds && world.clouds.userData.setSeason) world.clouds.userData.setSeason(season);
   return world.decor;
 }

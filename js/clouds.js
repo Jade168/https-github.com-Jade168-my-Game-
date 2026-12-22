@@ -22,13 +22,19 @@ export function cloudCount() {
   return small ? CLOUD_COUNT_MOBILE : CLOUD_COUNT_DESKTOP;
 }
 
-export function makeClouds() {
+export function makeClouds(season) {
   const tex = cloudPuffTexture();
   // 一塊 2:1 plane（貼圖 512×256），逐朵 scale——一塊 geometry 全場共用
   const geo = new THREE.PlaneGeometry(1, 0.5);
   const mats = TINTS.map(t => new THREE.MeshLambertMaterial({
     map: tex, color: t, transparent: true, opacity: 0.6, depthWrite: false
   }));
+  // v32 逐季雲染色：基礎 tint 向季節 cloudTint 混 55%（冬偏藍白、秋偏暖橙）
+  const applyTint = (seas) => {
+    const target = new THREE.Color(seas && seas.light ? seas.light.cloudTint : 0xffffff);
+    mats.forEach((m, i) => m.color.set(TINTS[i]).lerp(target, 0.55));
+  };
+  applyTint(season);
   const group = new THREE.Group();
   // 決定性種子：同一個星球／裝置每次入去雲佈置一樣（唔隨機重掟）
   let seed = 987654321;
@@ -76,6 +82,7 @@ export function makeClouds() {
     }
   };
   group.userData.count = count;
+  group.userData.setSeason = applyTint;
   if (typeof window !== "undefined") window.__aenoClouds = { count, tier: count === CLOUD_COUNT_DESKTOP ? "desktop" : "mobile" };
   return group;
 }

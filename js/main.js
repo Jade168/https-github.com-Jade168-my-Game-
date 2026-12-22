@@ -54,7 +54,8 @@ if (zoomInBtn) zoomInBtn.addEventListener("click", () => dollyBy(0.75));
 if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => dollyBy(1.33));
 
 // 光源（第 1 步動漫色板：暖太陽＋粉藍天光／粉紅地光，陰影帶色）
-scene.add(new THREE.HemisphereLight(PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity));
+const hemi = new THREE.HemisphereLight(PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity);
+scene.add(hemi);
 const key = new THREE.DirectionalLight(PALETTE.sun, PALETTE.sunIntensity);
 key.position.set(SUN_DIR.x * 40, SUN_DIR.y * 40, SUN_DIR.z * 40); // 第 5 輪新第 1 步：暖斜陽 16° 側光（+X 方向），長影先令山丘／樹冠讀得出明暗面
 key.castShadow = true;
@@ -136,9 +137,22 @@ function placePet() {
   }).catch(err => { window.__aenoPetError = String((err && err.message) || err); console.warn("[aeno] 寵物真模型載入失敗，保留程式動物：", assistant.species, err); });
 }
 
+// v32 天空光照包：按季節 light 表套太陽/半球/rim/霧距/曝光（霧色＝地平線色）
+function applyLighting() {
+  if (!world || !world.lighting) return;
+  const L = world.lighting;
+  scene.fog.color.set(world.horizon);
+  scene.fog.near = L.fogNear; scene.fog.far = L.fogFar;
+  key.color.set(L.sun); key.intensity = L.sunI;
+  key.position.copy(world.sunDir).multiplyScalar(40);
+  hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiI;
+  rim.color.set(L.rim); rim.intensity = L.rimI;
+  renderer.toneMappingExposure = L.exposure;
+  window.__aenoLighting = world.season ? world.season.id : "";
+}
 function switchPlanet(planet) {
   rebuildIsland(world, planet);
-  scene.fog.color.set(world.horizon); // 換星球同步霧色＝新地平線色
+  applyLighting();
   placePet();
 }
 
@@ -349,7 +363,7 @@ window.addEventListener("resize", onResize);
 // 啟動
 const offlineGain = loadState();
 world = buildWorld(currentPlanet());
-scene.fog.color.set(world.horizon); // 霧色＝地平線色，遠景融入天空
+applyLighting(); // v32 初始季節光照
 scene.add(world.group);
 
 // 玩家公仔：非同步載入 GLB，成功就用公仔做主角，失敗退回寵物主角（placePet 會處理）
