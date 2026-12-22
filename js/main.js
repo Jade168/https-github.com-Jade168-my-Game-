@@ -273,6 +273,20 @@ function updatePetFollow(dt, t) {
   // 新第 2 步：寵物跟地形上落（程式動物／真模型都係）
   if (world && world.heightAt) pet.position.y = world.heightAt(pet.position.x, pet.position.z);
   if (!playerCtl || avatar !== playerCtl.object) return; // 冇公仔時寵物自己係主角，唔使跟
+  // v38 助手工作：有工作目標就自己行去做嘢（收集/建造/巡邏），唔係淨係跟住主人
+  const job = window.__aenoAssistantJob;
+  if (job && Date.now() < job.until) {
+    const toJob = new THREE.Vector3(job.x - pet.position.x, 0, job.z - pet.position.z);
+    const jd = toJob.length();
+    if (jd > 1.2) {
+      const dir = toJob.normalize();
+      pet.position.addScaledVector(dir, Math.min(jd, RUN_SPEED * 0.85 * dt));
+      pet.rotation.y = angleLerp(pet.rotation.y, headingFor(pet, dir.x, dir.z), Math.min(1, dt * 10));
+    }
+    clampToIsland(pet);
+    if (world && world.heightAt) pet.position.y = world.heightAt(pet.position.x, pet.position.z);
+    return;
+  }
   // 跟班錨點：公仔身後左側
   const h = playerCtl.object.rotation.y;
   const back = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));

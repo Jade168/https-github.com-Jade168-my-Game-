@@ -511,3 +511,11 @@ canvas { display: block; }
 .tech-node button:disabled{background:rgba(255,255,255,.14);color:var(--txt-dim)}
 .tech-status{grid-column:2/4;color:#ffe9a8}
 .build-card.locked{border-style:dashed;background:rgba(255,255,255,.05)}
+
+/* v38 動物助手自動工作 */
+#coreAssist{margin:6px 0;padding:7px 9px;border:1px solid rgba(70,230,160,.45);border-radius:12px;background:rgba(70,230,160,.08)}
+.assist-head span{color:var(--txt-dim)}
+.assist-modes{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.assist-modes button{min-height:38px;padding:6px 10px;border-radius:999px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.14);color:var(--txt);font:700 12px var(--font)}
+.assist-modes button.on{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none}
+.assist-log{color:var(--txt-dim);line-height:1.5}
