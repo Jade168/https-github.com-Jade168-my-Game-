@@ -45,10 +45,9 @@ function onAction(action) {
       break;
     }
     case "build":
-      if (state.aeno < 100) { toast("AENO 不足（需要 100）", "warn"); break; }
-      addAeno(-100);
-      setDialog(`${planet.name} 起咗新建築，文明成長中 🏗️`);
-      toast("建造完成 −100 AENO", "ok");
+      // v35：建造交 core34 建造表（揀建築→放位→3D起），唔再扣100 AENO扮起好
+      if (window.__aenoBuild35) window.__aenoBuild35.open();
+      else toast("建造系統載入中，等陣再撳", "warn");
       break;
     case "robot": {
       const gain = 30 * state.civ;

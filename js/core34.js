@@ -1,14 +1,44 @@
-// js/core34.js — v34 領地／放置核心／獸潮射擊（大綱優先序：公仔→領地→面板→放置→獸潮）
+// js/core34.js — v36 領地／放置核心／獸潮射擊＋真建造＋科技樹時代（揀建築→撳地面放位→3D即刻起）
+// v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
+// v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
 // 獨立存檔 aeno_v3_core34，唔郁舊存檔；AENO 真幣／登入／母鑰成套排最後，呢度只派測試分。
+import * as THREE from "three";
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
-  { id:"house", name:"房屋", icon:"🏠", desc:"人口上限", base:{wood:60,stone:40} },
-  { id:"farm", name:"農田", icon:"🌾", desc:"糧食產出", base:{wood:50} },
-  { id:"lumber", name:"伐木場", icon:"🪵", desc:"木材產出", base:{wood:40,stone:20} },
-  { id:"quarry", name:"採石場", icon:"🪨", desc:"石材產出", base:{wood:60} },
-  { id:"ironmine", name:"鐵礦", icon:"⛏️", desc:"鐵產出", base:{wood:80,stone:60} },
-  { id:"warehouse", name:"倉庫", icon:"📦", desc:"儲存上限", base:{wood:70,stone:50} },
-  { id:"wall", name:"城牆", icon:"🧱", desc:"完整度100%觸發獸潮", base:{stone:90,iron:20} },
+  { id:"house", name:"茅屋·房屋", icon:"🏠", desc:"人口上限", tech:"fire", base:{wood:60,stone:40} },
+  { id:"lumber", name:"伐木場", icon:"🪵", desc:"木材產出", tech:"stoneTools", base:{wood:40,stone:20} },
+  { id:"quarry", name:"採石場", icon:"🪨", desc:"石材產出", tech:"stoneTools", base:{wood:60} },
+  { id:"farm", name:"農田", icon:"🌾", desc:"糧食產出", tech:"agriculture", base:{wood:50} },
+  { id:"warehouse", name:"倉庫", icon:"📦", desc:"儲存上限", tech:"pottery", base:{wood:70,stone:50} },
+  { id:"wall", name:"城牆", icon:"🧱", desc:"完整度100%觸發獸潮", tech:"masonry", base:{stone:90,iron:20} },
+  { id:"ironmine", name:"鐵礦場", icon:"⛏️", desc:"鐵產出", tech:"bronze", base:{wood:80,stone:60} },
+  { id:"lab", name:"研究所", icon:"🔬", desc:"研究加速", tech:"writing", base:{wood:90,stone:70,iron:30} },
+  { id:"market", name:"市集", icon:"🏪", desc:"金幣稅收", tech:"writing", base:{wood:80,stone:40} },
+  { id:"factory", name:"工廠", icon:"🏭", desc:"商品金幣產出", tech:"engineering", base:{stone:120,iron:80} },
+];
+// 科技樹：前置未研究唔准跳級；兩條早期路線（生產 stoneTools / 糧食 agriculture）畀玩家揀
+const TECHS = [
+  { id:"fire", name:"用火", icon:"🔥", req:[], secs:0, cost:{}, unlock:"茅屋·房屋", desc:"領袖帶住量子飾品喺45億年前荒野點起第一堆火" },
+  { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:30, cost:{wood:40,food:30}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
+  { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:45, cost:{food:60,wood:30}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
+  { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:90, cost:{stone:60,food:50}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
+  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:150, cost:{stone:120,wood:60}, unlock:"城牆", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
+  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:100}, unlock:"鐵礦場", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
+  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:240, cost:{food:100,gold:150}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
+  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:420, cost:{iron:80,stone:120,gold:250}, unlock:"工廠", desc:"機械生產，工廠出商品賺金幣" },
+  { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:720, cost:{iron:200,gold:600}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
+  { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:1200, cost:{iron:400,gold:1500}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
+];
+// 時代清單：科技＋已起建築齊先升時代，唔可以直衝科技跳過成個時代
+const ERAS = [
+  { name:"原始荒野", age:"約45億年前起步", tech:[], build:{} },
+  { name:"石器聚落", age:"遠古荒野", tech:["stoneTools"], build:{lumber:1} },
+  { name:"農耕村落", age:"遠古荒野", tech:["agriculture","pottery"], build:{farm:1,warehouse:1} },
+  { name:"青銅城邦", age:"文明萌芽", tech:["masonry","bronze"], build:{wall:1,ironmine:1} },
+  { name:"文明市鎮", age:"文明成形", tech:["writing"], build:{lab:1,market:1} },
+  { name:"工業城市", age:"工業時代", tech:["engineering"], build:{factory:1} },
+  { name:"機器人時代", age:"未來科技", tech:["robotics"], build:{} },
+  { name:"量子文明", age:"追向2066", tech:["quantum"], build:{} },
 ];
 const RES = [["wood","木","🪵"],["stone","石","🪨"],["iron","鐵","🔩"],["food","糧","🌾"],["gold","金幣","🪙"]];
 const BEASTS = [
@@ -21,34 +51,232 @@ const BEASTS = [
 let S = null;
 function fresh(){ return {
   res:{wood:800,stone:800,iron:800,food:800,gold:2000},
-  lv:{house:2,farm:1,lumber:1,quarry:1,ironmine:1,warehouse:1,wall:1},
-  workers:4, wallPct:80, testPts:0, tideWins:0, tideCooldownUntil:0,
+  lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
+  tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
+  workers:4, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
+  placed:[], built:0, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
   lastTick:Date.now(), createdAt:Date.now()
 };}
 function load(){ try{ const r=localStorage.getItem(KEY); S=r?Object.assign(fresh(),JSON.parse(r)):fresh(); }catch{ S=fresh(); }
   S.res=Object.assign(fresh().res,S.res); S.lv=Object.assign(fresh().lv,S.lv);
+  if(!Array.isArray(S.placed)) S.placed=[]; if(typeof S.built!=="number") S.built=S.placed.length;
+  if(!S.tech||typeof S.tech!=="object") S.tech={fire:true}; S.tech.fire=true;
+  if(!("research" in S)) S.research=null;
+  // 舊存檔遷移：已有建築自動補返對應科技，永不刪功能/建築
+  for(const b of BUILDINGS){ if((S.lv[b.id]||0)>0||S.placed.some(p=>p.type===b.id)){
+    let t=TECHS.find(x=>x.id===b.tech); const grant=x=>{ if(!x||S.tech[x.id])return; x.req.forEach(r=>grant(TECHS.find(y=>y.id===r))); S.tech[x.id]=true; }; grant(t); } }
+  checkResearch();
   // 離線收益上限24小時，唔乘時間流速，只跟現實節拍
   const mins=Math.max(0,Math.min((Date.now()-S.lastTick)/60000,24*60));
   if(mins>1) produce(mins);
   S.lastTick=Date.now(); save(); }
 function save(){ S.lastTick=Date.now(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
-const cap=()=>1000+500*(S.lv.warehouse-1);
+const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
 const eraBonus=()=>{ const days=(Date.now()-S.createdAt)/86400000; return Math.max(0,0.5-days*0.01); }; // 時代加成封頂+50%逐漸降至0
-function rates(){ const b=1+eraBonus(), g=id=>Math.pow(S.lv[id],0.65);
+function rates(){ const b=1+eraBonus(), g=id=>S.lv[id]>0?Math.pow(S.lv[id],0.65):0;
   return { wood:25*g("lumber")*b/60, stone:20*g("quarry")*b/60, iron:8*g("ironmine")*b/60,
-           food:(35*g("farm")*b-20)/60, gold:10*g("house")/60 }; } // 每現實分鐘
+           food:(35*g("farm")*b-20)/60, gold:(10*g("house")+18*g("market")+30*g("factory"))/60 }; } // 每現實分鐘
 function produce(mins){ const r=rates(), c=cap();
   for(const k in r) S.res[k]=Math.max(0,Math.min(k==="gold"?999999:c,S.res[k]+r[k]*mins)); }
 function costOf(b){ const l=S.lv[b.id], m=Math.pow(1.35,l-1), o={};
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(30*m); return o; }
+// 起一座新建築價：同類起得越多越貴（唔同升級價撈亂，表上面寫明）
+function newCost(b){ const n=S.placed.filter(p=>p.type===b.id).length, m=Math.pow(1.25,n), o={};
+  for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(20*m); return o; }
 const costText=c=>Object.entries(c).map(([k,v])=>`${RES.find(r=>r[0]===k)[2]}${v}`).join(" ");
 const canAfford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
 function pay(c){ for(const k in c) S.res[k]-=c[k]; }
+const techOf=id=>TECHS.find(t=>t.id===id);
+const hasTech=id=>!!(S.tech&&S.tech[id]);
+const buildingUnlocked=b=>hasTech(b.tech);
+const builtCount=id=>S.placed.filter(p=>p.type===id).length;
+function currentEra(){ let cur=ERAS[0];
+  for(const e of ERAS){ if(e.tech.every(hasTech)&&Object.entries(e.build).every(([id,n])=>builtCount(id)>=n||(S.lv[id]||0)>=n&&builtCount(id)>0)) cur=e; else if(e!==ERAS[0]) break; }
+  return cur; }
+function nextEraHint(){ const i=ERAS.indexOf(currentEra()); if(i>=ERAS.length-1) return "已到量子文明";
+  const e=ERAS[i+1], miss=[];
+  e.tech.forEach(t=>{ if(!hasTech(t)) miss.push("研究"+techOf(t).name); });
+  Object.entries(e.build).forEach(([id,n])=>{ if(builtCount(id)<n) miss.push("起"+BUILDINGS.find(b=>b.id===id).name); });
+  return `下一時代「${e.name}」：${miss.join("、")||"就快到"}`; }
+function researchSecs(t){ const lab=S.lv.lab||0; return Math.max(10,Math.round(t.secs/(1+lab*0.25))); }
+function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
+    S.tech[S.research.id]=true; S.research=null; save();
+    toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}`); render(); renderBuildSheet(); renderTechSheet(); } }
+function startResearch(id){ const t=techOf(id); if(!t||hasTech(id)) return;
+  if(S.research){ toast34("已經研究緊一樣，一次一項"); return; }
+  const miss=t.req.filter(r=>!hasTech(r));
+  if(miss.length){ toast34(`🔒 前置未研究：${miss.map(r=>techOf(r).name).join("、")}`); return; }
+  if(!canAfford(t.cost)){ toast34(`資源唔夠研究${t.name}，要 ${costText(t.cost)}`); return; }
+  pay(t.cost); const secs=researchSecs(t);
+  S.research={id,doneAt:Date.now()+secs*1000,secs}; save(); render(); renderTechSheet();
+  toast34(`🔬 開始研究${t.icon}${t.name}，約${secs}秒`); }
+function cancelResearch(){ if(!S.research) return; const t=techOf(S.research.id);
+  for(const k in t.cost) S.res[k]=Math.min(k==="gold"?999999:cap(),S.res[k]+Math.floor(t.cost[k]/2));
+  S.research=null; save(); render(); renderTechSheet(); toast34("取消研究，退一半資源，進度唔保留"); }
+
+
+// ---------- v35 真建造：揀建築 → 撳地面放位 → 3D 即刻起 ----------
+let placedGroup=null, ghost=null, ghostRing=null, placing=null, buildSheet=null, placeBar=null;
+const anims=[];
+const MATC={};
+const mat=c=>MATC[c]||(MATC[c]=new THREE.MeshLambertMaterial({color:c}));
+function bx(g,w,h,d,c,x=0,y=0,z=0,ry=0){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+  m.position.set(x,y,z); m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; g.add(m); return m; }
+function cyl(g,rt,rb,h,c,x=0,y=0,z=0,seg=10){ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat(c));
+  m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; }
+function cone(g,r,h,c,x=0,y=0,z=0,seg=4){ const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),mat(c));
+  m.position.set(x,y,z); m.rotation.y=Math.PI/4; m.castShadow=true; g.add(m); return m; }
+function labelSprite(text){ const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
+  const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(28,8,200,48,24); x.fill();
+  x.fillStyle="#fff"; x.font="bold 30px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+  sp.scale.set(2.6,0.65,1); sp.renderOrder=20; return sp; }
+// 每種建築唔同樣，玩家一眼知建咗咩
+function makeBuildingMesh(type,lv){
+  const g=new THREE.Group();
+  bx(g,3.4,0.24,3.4,0x9a8f7a,0,0.12,0); // 地台
+  if(type==="house"){ bx(g,2.4,1.7,2.2,0xfff1d6,0,1.1,0); cone(g,2.15,1.25,0xe4572e,0,2.55,0);
+    bx(g,0.62,1.05,0.1,0x7a4a2b,0,0.78,1.13); bx(g,0.55,0.55,0.08,0xffdf8e,-0.72,1.35,1.13); bx(g,0.55,0.55,0.08,0xffdf8e,0.72,1.35,1.13);
+    bx(g,0.4,0.9,0.4,0x8d8296,0.8,2.6,-0.5); }
+  else if(type==="farm"){ bx(g,3.1,0.3,3.1,0x6b4a2f,0,0.32,0);
+    for(let i=0;i<4;i++){ bx(g,2.9,0.16,0.42,0x54381f,0,0.52,-1.15+i*0.76);
+      for(let j=0;j<5;j++) cone(g,0.17,0.62,j%2?0xf2c94c:0x57c46a,-1.15+j*0.58,0.85,-1.15+i*0.76,6); } }
+  else if(type==="lumber"){ bx(g,2.3,1.25,1.9,0xb08954,0,0.86,0); cone(g,1.95,0.95,0x6b4a2f,0,1.95,0);
+    for(let i=0;i<3;i++){ const log=cyl(g,0.27,0.27,1.7,0x8a5a3b,-1.15,0.42+i*0.42,0.85,9); log.rotation.z=Math.PI/2; }
+    const saw=cyl(g,0.52,0.52,0.08,0xd7dde8,1.25,0.85,0.8,20); saw.rotation.x=Math.PI/2; }
+  else if(type==="quarry"){ for(const [x,z,s] of [[-0.8,-0.5,1.15],[0.75,-0.75,0.9],[0.15,0.75,0.75],[-0.95,0.8,0.6]]){
+      const r=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(0x8d99ae)); r.position.set(x,0.24+s*0.55,z);
+      r.rotation.set(x,z,x+z); r.castShadow=true; g.add(r); }
+    bx(g,0.16,2.3,0.16,0x6b4a2f,1.25,1.35,-0.9); bx(g,1.7,0.16,0.16,0x6b4a2f,0.55,2.45,-0.9); bx(g,0.5,0.5,0.5,0xaab6c6,0,1.75,-0.9); }
+  else if(type==="ironmine"){ bx(g,2.7,2.0,0.7,0x5b6470,0,1.2,-0.9); bx(g,1.25,1.45,0.24,0x14181f,0,0.95,-0.5);
+    bx(g,0.18,1.6,0.18,0x8a5a3b,-0.72,1.0,-0.42); bx(g,0.18,1.6,0.18,0x8a5a3b,0.72,1.0,-0.42); bx(g,1.65,0.2,0.18,0x8a5a3b,0,1.82,-0.42);
+    bx(g,0.12,0.08,2.0,0x39404d,-0.35,0.3,0.75); bx(g,0.12,0.08,2.0,0x39404d,0.35,0.3,0.75);
+    bx(g,0.95,0.55,0.8,0x7a4a2b,0,0.62,1.05); const ore=new THREE.Mesh(new THREE.DodecahedronGeometry(0.34,0),mat(0xd98a4a));
+    ore.position.set(0,1.0,1.05); g.add(ore); }
+  else if(type==="warehouse"){ bx(g,2.9,1.9,2.5,0xd9a05b,0,1.18,0); cone(g,2.45,1.05,0x4a90d9,0,2.65,0);
+    bx(g,1.15,1.35,0.1,0x6b4a2f,0,0.92,1.28); bx(g,0.09,1.35,0.12,0x39404d,0,0.92,1.3);
+    for(const [x,z] of [[-1.35,1.0],[1.35,1.0],[1.35,0.25]]) cyl(g,0.34,0.38,0.85,0xa9743f,x,0.66,z,10); }
+  else if(type==="wall"){ bx(g,3.5,1.9,0.85,0x9aa5b5,0,1.18,0);
+    for(let i=0;i<5;i++) bx(g,0.5,0.55,0.9,0x7e8a9c,-1.45+i*0.72,2.4,0);
+    bx(g,0.75,2.5,1.05,0x8d99ae,-1.85,1.45,0); bx(g,0.75,2.5,1.05,0x8d99ae,1.85,1.45,0);
+    cone(g,0.62,0.6,0xe4572e,-1.85,3.0,0); cone(g,0.62,0.6,0xe4572e,1.85,3.0,0); }
+  else if(type==="lab"){ bx(g,2.5,1.8,2.3,0xe8f4ff,0,1.15,0); cone(g,2.2,1.0,0x4a6fd9,0,2.55,0);
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),mat(0x7ef0ff)); orb.position.set(0,3.35,0); g.add(orb);
+    bx(g,0.7,1.1,0.1,0x2b3a67,0,0.8,1.18); bx(g,0.9,0.6,0.08,0xbfeaff,0,1.65,1.18); }
+  else if(type==="market"){ bx(g,3.0,0.25,2.6,0x9a8f7a,0,0.35,0);
+    for(const [x,z] of [[-1.3,-1],[1.3,-1],[-1.3,1],[1.3,1]]) bx(g,0.16,1.7,0.16,0x7a4a2b,x,1.2,z);
+    const awn=bx(g,3.3,0.16,2.9,0xe4572e,0,2.15,0); awn.rotation.z=0.08;
+    for(let i=0;i<4;i++) bx(g,0.55,0.55,0.55,[0xf2c94c,0x57c46a,0xff8fa3,0x7ef0ff][i],-1.05+i*0.7,0.78,0.55); }
+  else if(type==="factory"){ bx(g,3.0,2.0,2.4,0xb8c4d4,0,1.25,0); bx(g,3.2,0.3,2.6,0x5b6470,0,2.4,0);
+    cyl(g,0.34,0.42,2.2,0x8d99ae,-1.0,3.4,-0.6,12); cyl(g,0.26,0.34,1.7,0x8d99ae,-0.25,3.15,-0.6,12);
+    bx(g,1.0,1.2,0.1,0x39404d,0.75,0.85,1.23);
+    for(let i=0;i<3;i++) bx(g,0.5,0.5,0.08,0xffe9a8,-1.0+i*0.75,1.75,1.23); }
+  const b=BUILDINGS.find(x=>x.id===type);
+  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.position.y=type==="wall"||type==="factory"?4.1:3.55; g.add(lab);
+  const k=1+Math.min(0.35,(lv-1)*0.025); g.scale.setScalar(k); g.userData.baseScale=k;
+  return g;
+}
+const bridge=()=>window.__aenoScene||null;
+const groundY=(x,z)=>{ const br=bridge(); const w=br&&br.getWorld(); return w&&w.heightAt?w.heightAt(x,z):0; };
+function rebuildPlaced(animateLast=false){
+  const br=bridge(); if(!br) return false;
+  if(!placedGroup){ placedGroup=new THREE.Group(); placedGroup.name="playerBuildings"; br.scene.add(placedGroup); }
+  while(placedGroup.children.length) placedGroup.remove(placedGroup.children[0]);
+  S.placed.forEach((p,i)=>{ const m=makeBuildingMesh(p.type,p.lv||S.lv[p.type]);
+    m.position.set(p.x,groundY(p.x,p.z),p.z); m.rotation.y=p.rot||0; placedGroup.add(m);
+    if(animateLast&&i===S.placed.length-1) anims.push({obj:m,t0:performance.now(),base:m.userData.baseScale}); });
+  return true;
+}
+function waitBridge(){ if(rebuildPlaced()) return; let n=0;
+  const iv=setInterval(()=>{ if(rebuildPlaced()||++n>60) clearInterval(iv); },250); }
+// 起建築動畫：由地台彈起，唔係憑空閃出嚟
+(function animLoop(){ requestAnimationFrame(animLoop); const now=performance.now();
+  for(let i=anims.length-1;i>=0;i--){ const a=anims[i], t=Math.min(1,(now-a.t0)/850);
+    const e=1-Math.pow(1-t,3), bounce=t<1?Math.sin(t*Math.PI)*0.08:0;
+    a.obj.scale.set(a.base*(0.85+0.15*e),a.base*Math.max(0.04,e+bounce),a.base*(0.85+0.15*e));
+    if(t>=1){ a.obj.scale.setScalar(a.base); anims.splice(i,1); } } })();
+
+function openBuildSheet(){ renderBuildSheet(); buildSheet.classList.add("open"); panel.classList.remove("open"); }
+function closeBuildSheet(){ if(buildSheet) buildSheet.classList.remove("open"); }
+function renderBuildSheet(){ if(!buildSheet) return;
+  const era=currentEra();
+  buildSheet.querySelector("#buildRes").innerHTML=
+    `<span>🌍 ${era.name} · ${era.age}</span><span>${nextEraHint()}</span>`+
+    RES.map(([k,n,i])=>`<span>${i}${n} ${Math.floor(S.res[k])}</span>`).join("");
+  buildSheet.querySelector("#buildGrid").innerHTML=BUILDINGS.map(b=>{ const c=newCost(b), ok=canAfford(c), un=buildingUnlocked(b);
+    const n=S.placed.filter(p=>p.type===b.id).length, t=techOf(b.tech);
+    if(!un) return `<button class="build-card locked" data-locked="${b.tech}">
+      <span class="build-ico">🔒</span><b>${b.name}</b>
+      <small>${b.desc} · 未解鎖</small>
+      <small class="build-cost lack">先研究 ${t.icon}${t.name}（撳入科技樹）</small></button>`;
+    return `<button class="build-card" data-build="${b.id}" ${ok?"":"disabled"}>
+      <span class="build-ico">${b.icon}</span><b>${b.name}</b>
+      <small>${b.desc} · 已起${n}座 · Lv.${S.lv[b.id]}</small>
+      <small class="${ok?"build-cost":"build-cost lack"}">${ok?"起一座 ":"資源唔夠 "}${costText(c)}</small></button>`; }).join("");
+  buildSheet.querySelectorAll("[data-build]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.build));
+  buildSheet.querySelectorAll("[data-locked]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.locked));
+}
+function validSpot(x,z){ if(Math.hypot(x,z)>20) return "太近島邊，揀返領地入面";
+  if(Math.hypot(x,z-7)<3.4) return "唔好擋住出生點";
+  if(S.placed.some(p=>Math.hypot(p.x-x,p.z-z)<3.6)) return "太近其他建築";
+  return ""; }
+function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b);
+  if(!buildingUnlocked(b)){ const t=techOf(b.tech); toast34(`🔒 ${b.name}未解鎖，先研究${t.icon}${t.name}`); openTechSheet(b.tech); return; }
+  if(!canAfford(c)){ toast34(`資源唔夠起${b.name}，要 ${costText(c)}`); return; }
+  const br=bridge(); if(!br){ toast34("3D場景未載入完，等陣再撳建造"); return; }
+  closeBuildSheet(); cancelPlacing(true);
+  const av=br.getAvatar&&br.getAvatar();
+  const sx=av?av.position.x+4.5:4.5, sz=av?av.position.z-2:5;
+  ghost=makeBuildingMesh(type,Math.max(1,S.lv[type]));
+  ghost.traverse(o=>{ if(o.material){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=o.isSprite?0.95:0.62; } o.castShadow=false; });
+  ghostRing=new THREE.Mesh(new THREE.RingGeometry(1.85,2.15,40),
+    new THREE.MeshBasicMaterial({color:0x46e6a0,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthTest:false}));
+  ghostRing.rotation.x=-Math.PI/2; ghostRing.renderOrder=15;
+  placing={type,x:sx,z:sz,rot:0,err:""};
+  br.scene.add(ghost,ghostRing); br.controls.enabled=false;
+  placeBar.classList.add("open"); moveGhost(sx,sz);
+  toast34(`🏗️ 起${b.name}：撳地面揀位置，再撳「✓ 確認建造」`);
+}
+function moveGhost(x,z){ if(!placing||!ghost) return; placing.x=x; placing.z=z; placing.err=validSpot(x,z);
+  const y=groundY(x,z); ghost.position.set(x,y,z); ghost.rotation.y=placing.rot;
+  ghostRing.position.set(x,y+0.08,z); ghostRing.material.color.set(placing.err?0xff5f7e:0x46e6a0);
+  const b=BUILDINGS.find(v=>v.id===placing.type);
+  placeBar.querySelector("#placeInfo").innerHTML=placing.err
+    ?`⚠️ ${placing.err}`:`${b.icon} <b>${b.name}</b> 放呢度？成本 ${costText(newCost(b))}`;
+  placeBar.querySelector("#placeOk").disabled=!!placing.err; }
+function cancelPlacing(silent=false){ const br=bridge();
+  if(ghost&&br) br.scene.remove(ghost); if(ghostRing&&br) br.scene.remove(ghostRing);
+  ghost=ghostRing=null; placing=null; if(placeBar) placeBar.classList.remove("open");
+  if(br) br.controls.enabled=true; if(!silent) toast34("取消建造，冇扣資源"); }
+function confirmPlacing(){ if(!placing||placing.err) return false;
+  const b=BUILDINGS.find(x=>x.id===placing.type), c=newCost(b);
+  if(!canAfford(c)){ toast34("資源唔夠，冇扣資源"); cancelPlacing(true); openBuildSheet(); return false; }
+  pay(c); S.lv[b.id]=Math.max(1,S.lv[b.id]+ (builtCount(b.id)===0&&S.lv[b.id]===0?1:1)); if(b.id==="house") S.workers=4+Math.max(0,S.lv.house-2)*2;
+  if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
+  S.placed.push({type:b.id,x:+placing.x.toFixed(2),z:+placing.z.toFixed(2),rot:placing.rot,lv:S.lv[b.id]});
+  S.built++; save(); cancelPlacing(true); rebuildPlaced(true); render();
+  toast34(`🎉 ${b.icon}${b.name} 起好啦！Lv.${S.lv[b.id]}，已扣 ${costText(c)}`);
+  return true; }
+function groundPoint(e){ const br=bridge(); if(!br) return null;
+  const r=br.renderer.domElement.getBoundingClientRect();
+  const nd=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  const ray=new THREE.Raycaster(); ray.setFromCamera(nd,br.camera);
+  let y=0.6,p=new THREE.Vector3();
+  for(let i=0;i<3;i++){ const t=(y-ray.ray.origin.y)/ray.ray.direction.y; if(t<0) return null;
+    p.copy(ray.ray.origin).addScaledVector(ray.ray.direction,t); y=groundY(p.x,p.z); }
+  return p; }
+function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacementInput,300); return; }
+  let downAt=0;
+  br.renderer.domElement.addEventListener("pointerdown",e=>{ if(!placing) return; downAt=Date.now();
+    const p=groundPoint(e); if(p) moveGhost(p.x,p.z); });
+  br.renderer.domElement.addEventListener("pointermove",e=>{ if(!placing||!e.buttons) return;
+    const p=groundPoint(e); if(p) moveGhost(p.x,p.z); });
+}
 
 // ---------- 面板（≤1/4畫面，可收起） ----------
-let panel, bodyEl, resEl, mapCv;
+let panel, bodyEl, resEl, mapCv, techSheet=null;
 function buildUI(){
-  const btn=document.createElement("button"); btn.id="coreBtn"; btn.textContent="🏰 領地";
+  const btn=document.createElement("button"); btn.id="coreBtn"; btn.textContent="🏰 領地·建造";
   btn.onclick=()=>{ panel.classList.toggle("open"); render(); };
   document.body.appendChild(btn);
   panel=document.createElement("section"); panel.id="corePanel";
@@ -60,29 +288,83 @@ function buildUI(){
   bodyEl=panel.querySelector("#coreBody"); resEl=panel.querySelector("#coreRes"); mapCv=panel.querySelector("#coreMap");
   panel.querySelector("#coreClose").onclick=()=>panel.classList.remove("open");
   panel.querySelector("#coreTide").onclick=startTide;
+  // v35 建造表：撳「建造」即刻揀建咩（大圖示＋成本＋已起幾多座），唔再係扣幣出字
+  buildSheet=document.createElement("section"); buildSheet.id="buildSheet";
+  buildSheet.innerHTML=`<div class="core-head"><b>🏗️ 建造 — 按科技樹解鎖</b>
+    <button id="buildTech">🔬 科技樹</button><button id="buildClose">收起</button></div>
+    <div id="buildRes"></div><div id="buildGrid"></div>
+    <div class="build-hint">揀完撳地面揀位置，綠圈＝可以起，紅圈＝唔得；確認先扣資源。</div>`;
+  document.body.appendChild(buildSheet);
+  buildSheet.querySelector("#buildClose").onclick=closeBuildSheet;
+  buildSheet.querySelector("#buildTech").onclick=()=>openTechSheet();
+  techSheet=document.createElement("section"); techSheet.id="techSheet";
+  techSheet.innerHTML=`<div class="core-head"><b>🔬 科技樹 — 唔可以跳級</b>
+    <button id="techClose">收起</button></div><div id="techEra"></div><div id="techList"></div>
+    <div class="build-hint">研究一次一項，要資源＋現實時間；研究所加速。真流速公式保密，呢度只顯示時代。</div>`;
+  document.body.appendChild(techSheet);
+  techSheet.querySelector("#techClose").onclick=()=>techSheet.classList.remove("open");
+  placeBar=document.createElement("div"); placeBar.id="placeBar";
+  placeBar.innerHTML=`<span id="placeInfo"></span>
+    <button id="placeRot">↻ 轉向</button><button id="placeCancel">✕ 取消</button>
+    <button id="placeOk">✓ 確認建造</button>`;
+  document.body.appendChild(placeBar);
+  placeBar.querySelector("#placeCancel").onclick=()=>cancelPlacing();
+  placeBar.querySelector("#placeOk").onclick=confirmPlacing;
+  placeBar.querySelector("#placeRot").onclick=()=>{ if(placing){ placing.rot+=Math.PI/4; moveGhost(placing.x,placing.z); } };
+  // 舊建造掣接管：clone 走舊 listener（舊邏輯只扣100 AENO，冇建築出嚟）
+  const oldBuild=document.querySelector('[data-action="build"]');
+  if(oldBuild){ const nb=oldBuild.cloneNode(true); nb.innerHTML="<span>🏗️</span>建造";
+    oldBuild.replaceWith(nb); nb.addEventListener("click",openBuildSheet); }
 }
+function openTechSheet(focusId){ renderTechSheet(focusId); if(techSheet) techSheet.classList.add("open"); closeBuildSheet(); if(panel) panel.classList.remove("open"); }
+function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
+  const era=currentEra();
+  techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}`+
+    (S.research?` · 🔬研究中 ${techOf(S.research.id).name} 剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒 <button id="techCancel">取消(退半)</button>`:"");
+  const cx=techSheet.querySelector("#techCancel"); if(cx) cx.onclick=cancelResearch;
+  techSheet.querySelector("#techList").innerHTML=TECHS.map(t=>{
+    const done=hasTech(t.id), miss=t.req.filter(r=>!hasTech(r)), doing=S.research&&S.research.id===t.id;
+    const afford=canAfford(t.cost), can=!done&&!miss.length&&!S.research&&afford;
+    const status=done?"✅ 已研究":doing?`⏳ 研究中 剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒`
+      :miss.length?`🔒 前置：${miss.map(r=>techOf(r).name).join("、")}`
+      :S.research?"⏸ 等研究完上一項":!afford?`資源唔夠 ${costText(t.cost)}`:`研究 ${costText(t.cost)} · 約${researchSecs(t)}秒`;
+    return `<div class="tech-node ${done?"done":miss.length?"locked":""} ${focusId===t.id?"focus":""}" id="tech-${t.id}">
+      <span class="tech-ico">${done?t.icon:miss.length?"🔒":t.icon}</span>
+      <span class="tech-main"><b>${t.name}</b><small>${t.desc}</small><small>解鎖：${t.unlock}${t.req.length?" · 前置 "+t.req.map(r=>techOf(r).name).join("＋"):""}</small></span>
+      <button data-tech="${t.id}" ${can?"":"disabled"}>${done?"完成":doing?"研究中":"研究"}</button>
+      <small class="tech-status">${status}</small></div>`; }).join("");
+  techSheet.querySelectorAll("[data-tech]").forEach(el=>el.onclick=()=>startResearch(el.dataset.tech));
+  if(focusId){ const el=techSheet.querySelector("#tech-"+focusId); if(el) el.scrollIntoView({block:"center"}); }
+}
+function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ S.tech[S.research.id]=true; S.research=null; save(); } }
 function drawMap(){ const x=mapCv.getContext("2d"); x.fillStyle="#0a0f22"; x.fillRect(0,0,120,84);
   x.fillStyle="#2f6b33"; x.beginPath(); x.ellipse(60,42,34+S.lv.house*2,24+S.lv.house,0,0,7); x.fill();
   x.strokeStyle="#ffd76a"; x.lineWidth=3; x.beginPath(); x.ellipse(60,42,34+S.lv.house*2,24+S.lv.house,0,0,7); x.stroke();
   x.font="14px sans-serif"; x.fillText("🏠",52,40); x.fillText("🧱",52,72); x.fillText("👧🏻",64,52);
   x.fillStyle="#fff"; x.font="9px sans-serif"; x.fillText(`城牆${Math.floor(S.wallPct)}%`,40,12); }
 function render(){ if(!panel) return;
-  panel.querySelector("#coreEra").textContent=`時代加成+${Math.round(eraBonus()*100)}% · 工人${S.workers} · 測試分${S.testPts}(不可兌換)`;
+  panel.querySelector("#coreEra").textContent=`🌍${currentEra().name}·${currentEra().age} · 工人${S.workers} · 測試分${S.testPts}`;
   resEl.innerHTML=RES.map(([k,n,i])=>`<span>${i}${n} ${Math.floor(S.res[k])}${k!=="gold"?"/"+cap():""}</span>`).join("");
   const r=rates();
   bodyEl.innerHTML=`<div class="core-rates">產出/分鐘 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
-   BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100;
-     return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc}</small></span>
-     <button data-up="${b.id}" ${max||!canAfford(c)?"disabled":""}>${max?"滿級":"升級 "+costText(c)}</button></div>`;}).join("")+
-   `<div class="core-b"><span>🔧 修復城牆<small>完整度${Math.floor(S.wallPct)}%→100%先觸發獸潮</small></span>
-     <button id="coreRepair" ${S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40</button></div>`;
+   BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100, un=buildingUnlocked(b), t=techOf(b.tech);
+     if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
+     <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
+     return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc} · 已起${S.placed.filter(p=>p.type===b.id).length}座</small></span>
+     <button data-new="${b.id}">🏗️起一座</button>
+     <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)}</button></div>`;}).join("")+
+   `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%→100%先觸發獸潮`:"先研究砌石工程起城牆"}</small></span>
+     <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40</button></div>`;
+  bodyEl.querySelectorAll("[data-techgo]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.techgo));
+  bodyEl.querySelectorAll("[data-new]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new));
   bodyEl.querySelectorAll("[data-up]").forEach(el=>el.onclick=()=>{ const b=BUILDINGS.find(x=>x.id===el.dataset.up), c=costOf(b);
     if(!canAfford(c)||S.lv[b.id]>=100) return; pay(c); S.lv[b.id]++;
     if(b.id==="house") S.workers=4+(S.lv.house-2)*2;
     if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
-    save(); render(); toast34(`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}`); });
+    S.placed.forEach(p=>{ if(p.type===b.id) p.lv=S.lv[b.id]; }); // 場景入面同類建築一齊升樣放大
+    save(); rebuildPlaced(); render(); toast34(`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}，場景建築已更新`); });
   const rep=bodyEl.querySelector("#coreRepair");
-  if(rep) rep.onclick=()=>{ if(S.res.stone<40) return; S.res.stone-=40; S.wallPct=Math.min(100,S.wallPct+20); save(); render();
+  if(rep) rep.onclick=()=>{ if(!hasTech("masonry")||S.res.stone<40) return; S.res.stone-=40; S.wallPct=Math.min(100,S.wallPct+20); save(); render();
     if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
   const tideBtn=panel.querySelector("#coreTide");
   const cd=Math.ceil((S.tideCooldownUntil-Date.now())/1000);
@@ -185,6 +467,12 @@ function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
   else toast34(quit?"撤退，城牆受損要修復":"💥 城牆失守，修復再戰");
   save(); render(); }
 
-load(); buildUI(); render();
-setInterval(()=>{ produce(1/60); save(); if(panel.classList.contains("open")) render(); },1000);
-window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv}});
+load(); buildUI(); render(); waitBridge(); bindPlacementInput();
+setInterval(()=>{ produce(1/60); checkResearch(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
+window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv},placed:S.placed.length,built:S.built});
+// 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
+window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,
+  state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
+    placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
+    inScene:placedGroup?placedGroup.children.length:0})};
+setTimeout(()=>{ if(!S.built) toast34("🌍 45億年前原始荒野：撳「建造」→🔬科技樹，先研究石器或農業"); },2500);

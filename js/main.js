@@ -406,6 +406,8 @@ createPlayer().then(ctl => {
   placePet();
 });
 placePet();
+// v35 建造橋：core34 放置建築入同一個 3D 場景（揀建築→撳地面→即刻見到起）
+window.__aenoScene = { scene, camera, renderer, controls, getWorld: () => world, getAvatar: () => avatar };
 animate();
 initJoystick();
 
