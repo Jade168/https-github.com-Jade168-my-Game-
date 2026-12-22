@@ -127,8 +127,8 @@ function cyl(g,rt,rb,h,c,x=0,y=0,z=0,seg=10){ const m=new THREE.Mesh(new THREE.C
 function cone(g,r,h,c,x=0,y=0,z=0,seg=4){ const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),mat(c));
   m.position.set(x,y,z); m.rotation.y=Math.PI/4; m.castShadow=true; g.add(m); return m; }
 function labelSprite(text){ const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
-  const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(28,8,200,48,24); x.fill();
-  x.fillStyle="#fff"; x.font="bold 30px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
+  const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(8,8,240,48,24); x.fill();
+  x.fillStyle="#fff"; x.font="bold 26px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
   sp.scale.set(2.6,0.65,1); sp.renderOrder=20; return sp; }
 // 每種建築唔同樣，玩家一眼知建咗咩
@@ -225,8 +225,12 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
   if(!canAfford(c)){ toast34(`資源唔夠起${b.name}，要 ${costText(c)}`); return; }
   const br=bridge(); if(!br){ toast34("3D場景未載入完，等陣再撳建造"); return; }
   closeBuildSheet(); cancelPlacing(true);
-  const av=br.getAvatar&&br.getAvatar();
-  const sx=av?av.position.x+4.5:4.5, sz=av?av.position.z-2:5;
+  // 預設放位要喺鏡頭前方睇得到（舊版放主角右後方，預覽喺畫面外，玩家以為冇嘢發生）
+  const fwd=new THREE.Vector3(); br.camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize();
+  const base=br.controls.target;
+  let sx=base.x+fwd.x*4.2, sz=base.z+fwd.z*4.2;
+  if(validSpot(sx,sz)){ sx=base.x+fwd.x*6; sz=base.z+fwd.z*6; }
+  if(validSpot(sx,sz)){ sx=0; sz=2; }
   ghost=makeBuildingMesh(type,Math.max(1,S.lv[type]));
   ghost.traverse(o=>{ if(o.material){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=o.isSprite?0.95:0.62; } o.castShadow=false; });
   ghostRing=new THREE.Mesh(new THREE.RingGeometry(1.85,2.15,40),
@@ -254,7 +258,12 @@ function confirmPlacing(){ if(!placing||placing.err) return false;
   pay(c); S.lv[b.id]=Math.max(1,S.lv[b.id]+ (builtCount(b.id)===0&&S.lv[b.id]===0?1:1)); if(b.id==="house") S.workers=4+Math.max(0,S.lv.house-2)*2;
   if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
   S.placed.push({type:b.id,x:+placing.x.toFixed(2),z:+placing.z.toFixed(2),rot:placing.rot,lv:S.lv[b.id]});
-  S.built++; save(); cancelPlacing(true); rebuildPlaced(true); render();
+  S.built++; const bx2=placing.x,bz2=placing.z; save(); cancelPlacing(true); rebuildPlaced(true); render();
+  // 鏡頭對住新建築，玩家即刻見到起好咗咩
+  const br=bridge(); if(br){ const y=groundY(bx2,bz2);
+    br.controls.target.set(bx2,y+1.2,bz2);
+    const dir=new THREE.Vector3(); br.camera.getWorldDirection(dir);
+    br.camera.position.set(bx2-dir.x*10,y+5.5,bz2-dir.z*10); }
   toast34(`🎉 ${b.icon}${b.name} 起好啦！Lv.${S.lv[b.id]}，已扣 ${costText(c)}`);
   return true; }
 function groundPoint(e){ const br=bridge(); if(!br) return null;
