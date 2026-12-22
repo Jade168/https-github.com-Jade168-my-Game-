@@ -1,7 +1,7 @@
 // js/world3d.js — 3D 世界：漸層天空、星空、動漫風浮空島（toon 上色小屋／櫻花樹／雲朵／花草／水晶）
 import * as THREE from "three";
 import { TOON_RAMP, toonMaterial as toon } from "./toon.js"; // 第 2 步：全場共用同一條 3 段 ramp
-import { painted } from "./paint.js"; // 第 3 步：canvas 手繪／漸變貼圖
+import { painted, leafCardTexture, grassCardTexture, treelineTexture } from "./paint.js"; // Phase3 葉團／草叢貼片＋遠景剪影 // 第 3 步：canvas 手繪／漸變貼圖
 import { createHeightField, buildTerrain } from "./terrain.js"; // 新第 2 步：起伏手繪地形
 import { makeClouds } from "./clouds.js"; // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
 
@@ -62,9 +62,11 @@ export const SUN_DIR = new THREE.Vector3(
   0
 ).normalize();
 export const PALETTE = {
-  sun: 0xfff3df, sunIntensity: 4.0,
-  hemiSky: 0xffe3b8, hemiGround: 0x8a6a45, hemiIntensity: 1.1,
-  rim: 0xffd9a8, rimIntensity: 0.5
+  // Phase3 有色陰影：半球光改藍紫天光＋紫灰地光、強度升，太陽降少少——
+  // 陰影面由藍紫填充光托住，唔再近乎黑色（動畫有色陰影）
+  sun: 0xfff3df, sunIntensity: 3.4,
+  hemiSky: 0xd9ddff, hemiGround: 0x77648c, hemiIntensity: 1.5,
+  rim: 0xb9c8ff, rimIntensity: 0.55
 };
 // 地平線色：由星球天空色向暖奶油 #ffe7bd 混 72%——天空底部同霧都用佢，遠景融入天空；
 // 暖斜陽下地平線係暖色，唔係冷白（第 5 輪新第 1 步；第 6 輪由 55% 推到 72%）
@@ -111,32 +113,25 @@ function makeSky(top, bottom) {
 // 遠景樹影環：最平嘅深度提示——一圈霧中深色樹影，等地平線唔係一條硬線
 // （Forest Stroll 做法：錐體放 62–90 單位外，溶入霧；呢度 66–94，一個 InstancedMesh 一個 draw call）
 function makeTreeline() {
-  const geo = new THREE.ConeGeometry(1, 1, 6);
-  const mat = toon(0x2e5d46); // Phase2 深藍綠剪影，霧沖淡後仍讀得出樹影
-  const count = 64;
-  const mesh = new THREE.InstancedMesh(geo, mat, count);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const s = new THREE.Vector3();
-  const p = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
-  let seed = 1234567;
-  const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + rand() * 0.1;
-    const r = 66 + rand() * 28;
-    const h = 7 + rand() * 9;
-    const w = 2.5 + rand() * 3.5;
-    p.set(Math.cos(a) * r, -4 + h / 2 + rand() * 2, Math.sin(a) * r);
-    q.setFromAxisAngle(up, rand() * Math.PI);
-    s.set(w, h, w);
-    m.compose(p, q, s);
-    mesh.setMatrixAt(i, m);
+  // Phase3：灰三角形圓錐換 3 層畫好嘅森林／山丘剪影環帶（canvas 鋸齒樹線貼圖），
+  // 越遠越淡、越偏藍紫（大氣透視）；每層一個 cylinder draw call，合共 3 個
+  const g = new THREE.Group();
+  const layers = [
+    { r: 54, h: 15, y: 0.5, color: 0x3d6b5e, rep: 6, v: 0 },
+    { r: 68, h: 19, y: 2.5, color: 0x5d7fa8, rep: 8, v: 1 },
+    { r: 86, h: 24, y: 5.0, color: 0x93a7d4, rep: 10, v: 2 }
+  ];
+  for (const L of layers) {
+    const tex = treelineTexture(L.color, L.v).clone();
+    tex.needsUpdate = true; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(L.rep, -1); // cylinder UV 上下反轉，剪影唔好變冰柱
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, alphaTest: 0.35, side: THREE.BackSide, depthWrite: false, fog: false // 色已預先大氣透視，唔再俾霧沖走
+    });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(L.r, L.r, L.h, 64, 1, true), mat);
+    ring.position.y = L.y;
+    g.add(ring);
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  return mesh;
+  return g;
 }
 
 function makeStars(count = 900) {
@@ -340,20 +335,55 @@ function decorateIsland(group, planet) {
   }
   for (const hs of houseSpots) house(hs.x, hs.z, hs.s, hs.rotY);
 
-  // Phase2 動漫樹：彎樹幹＋分枝＋層疊扁葉團（icosahedron 切面、每團描邊、
+  // ===== Phase3 葉團貼片系統：每棵樹 6–10 簇 leaf card（每簇兩張交叉平面），
+  // 全部收集成 InstancedMesh（每種色一個 draw call），唔再係橢圓球疊起 =====
+  const _cardMats = new Map();
+  function cardMat(color, variant = 0) {
+    const k = color + ":" + variant;
+    if (!_cardMats.has(k)) {
+      _cardMats.set(k, new THREE.MeshBasicMaterial({
+        map: leafCardTexture(color, variant), alphaTest: 0.42,
+        side: THREE.DoubleSide, toneMapped: false
+      }));
+    }
+    return _cardMats.get(k);
+  }
+  const _pendingCards = [];
+  const _cardGeo = new THREE.PlaneGeometry(1, 1);
+  function addCluster(owner, mat, x, y, z, w, h, rotY) {
+    for (const off of [0, Math.PI / 2]) { // 交叉兩張，任何角度都讀得出葉團
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rotY + off, 0)),
+        new THREE.Vector3(w, h, 1));
+      _pendingCards.push({ owner, mat, m });
+    }
+  }
+  function flushCards() {
+    const byMat = new Map();
+    for (const c of _pendingCards) {
+      c.owner.updateMatrix();
+      const world = new THREE.Matrix4().multiplyMatrices(c.owner.matrix, c.m);
+      if (!byMat.has(c.mat)) byMat.set(c.mat, []);
+      byMat.get(c.mat).push(world);
+    }
+    for (const [mat, mats] of byMat) {
+      const inst = new THREE.InstancedMesh(_cardGeo, mat, mats.length);
+      mats.forEach((m, i) => inst.setMatrixAt(i, m));
+      inst.instanceMatrix.needsUpdate = true;
+      inst.castShadow = true; // alphaTest 令影跟鋸齒輪廓
+      decor.add(inst);
+    }
+    _pendingCards.length = 0;
+  }
+
+  // Phase2 動漫樹（Phase3 樹冠改葉團貼片）：彎樹幹＋分枝＋層疊扁葉團（icosahedron 切面、每團描邊、
   // 底層深色、頂層左上高光團）——唔再係光滑圓球／淨色錐體
   const leafDark = [painted(0x2c7a3f, "leaf"), painted(0x35794a, "leaf")];
   const leafLight = [painted(0x7ed957, "leaf"), painted(0x9be15d, "leaf")];
   const sakuraDark = painted(0xf28bb4, "sakura");
   const sakuraLight = painted(0xffd3e6, "sakura");
   const blobGeo = new THREE.IcosahedronGeometry(1, 1);
-  function leafBlob(r, mat, sx = 1.25, sy = 0.72) {
-    const b = new THREE.Mesh(blobGeo, mat);
-    b.scale.set(r * sx, r * sy, r * sx);
-    b.rotation.set(rng(-0.4, 0.4), rng(0, Math.PI * 2), rng(-0.4, 0.4));
-    b.castShadow = true;
-    return outlined(b, 1.045);
-  }
   function branch(x, y, z, len, ang, tilt) {
     const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, len, 7), trunkMat);
     br.position.set(x, y, z);
@@ -379,49 +409,39 @@ function decorateIsland(group, planet) {
     }
     const cx = lean * 1.5;
     if (kindT === "pine") {
-      // 松樹：四層垂邊扁錐（每層描邊、層間深色影層）＋頂尖
+      // Phase3 松樹：四層寬扁葉團貼片逐層收窄＋頂簇，唔再係垂邊圓錐
       for (let j = 0; j < 4; j++) {
-        const r = 1.45 - j * 0.30, y = 1.95 + j * 0.62;
-        const shadow = new THREE.Mesh(new THREE.ConeGeometry(r * 1.02, 0.34, 11), pick(leafDark));
-        shadow.position.set(cx, y - 0.16, 0); shadow.castShadow = true; t.add(shadow);
-        const c = new THREE.Mesh(new THREE.ConeGeometry(r, 0.78, 11), pick(leafMats));
-        c.position.set(cx, y, 0); c.rotation.y = rng(0, 3);
-        c.castShadow = true; t.add(outlined(c, 1.04));
-        const hi = leafBlob(r * 0.34, pick(leafLight), 1.3, 0.5);
-        hi.position.set(cx - r * 0.42, y + 0.30, r * 0.30); t.add(hi);
+        const w = 3.3 - j * 0.55, y = 2.15 + j * 0.58;
+        const mat = cardMat(j === 0 ? 0x2c7a3f : j === 3 ? 0x57c46a : 0x3fae5a, 1);
+        addCluster(t, mat, cx, y, 0, w, 1.25, rng(0, Math.PI));
       }
-      const tipC = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.85, 9), pick(leafLight));
-      tipC.position.set(cx, 4.55, 0); tipC.castShadow = true; t.add(outlined(tipC, 1.05));
+      addCluster(t, cardMat(0x7ed957, 1), cx, 4.55, 0, 1.15, 1.15, rng(0, Math.PI));
     } else {
       const sakura = kindT === "sakura";
-      const mid = sakura ? (rand() > 0.5 ? sakuraMat : sakuraMat2) : pick(leafMats);
-      const dark = sakura ? sakuraDark : pick(leafDark);
-      const light = sakura ? sakuraLight : pick(leafLight);
-      // 底層深色大團（陰影面）→ 中層主團 → 頂層高光團，層疊出動漫樹冠
+      const midC = sakura ? pick([0xffb7d5, 0xff9ec7]) : pick([0x3fae5a, 0x57c46a, 0x2f9e4f]);
+      const darkC = sakura ? 0xf28bb4 : 0x2c7a3f;
+      const lightC = sakura ? 0xffd3e6 : 0x7ed957;
+      const baseRot = rng(0, Math.PI);
+      // 底層深色 3 簇 → 中層主色 4 簇 → 頂層高光 2 簇（合共 9 簇）
       const layers = [
-        { y: 2.35, r: 1.12, mat: dark, n: 3, spread: 0.62 },
-        { y: 2.85, r: 1.02, mat: mid, n: 4, spread: 0.72 },
-        { y: 3.38, r: 0.80, mat: mid, n: 3, spread: 0.5 },
-        { y: 3.82, r: 0.55, mat: light, n: 2, spread: 0.3 }
+        { y: 2.55, w: 2.7, h: 2.1, c: darkC, n: 3, spread: 0.72 },
+        { y: 3.15, w: 2.85, h: 2.2, c: midC, n: 4, spread: 0.78 },
+        { y: 3.80, w: 2.1, h: 1.7, c: lightC, n: 2, spread: 0.38 }
       ];
       for (const L of layers) {
         for (let j = 0; j < L.n; j++) {
-          const a = (j / L.n) * Math.PI * 2 + rng(0, 1.2);
-          const rr = j === 0 ? 0 : L.spread * rng(0.7, 1.1);
-          const b = leafBlob(L.r * rng(0.85, 1.12), L.mat);
-          b.position.set(cx + Math.cos(a) * rr, L.y + rng(-0.14, 0.14), Math.sin(a) * rr);
-          t.add(b);
+          const a = (j / L.n) * Math.PI * 2 + rng(0, 1.0);
+          const rr = j === 0 ? 0 : L.spread * rng(0.75, 1.1);
+          addCluster(t, cardMat(L.c, j % 2),
+            cx + Math.cos(a) * rr, L.y + rng(-0.12, 0.12), Math.sin(a) * rr,
+            L.w * rng(0.9, 1.1), L.h * rng(0.9, 1.1), baseRot + a * 0.5);
         }
       }
-      // 左上受光高光小團（太陽喺 +X 高處，畫面高光放頂側）
-      const hi = leafBlob(0.42, light, 1.35, 0.55);
-      hi.position.set(cx + 0.55, 3.95, 0.35); t.add(hi);
-      if (sakura) { // 櫻花垂枝花簇
-        for (let j = 0; j < 4; j++) {
+      if (sakura) { // 櫻花垂簇
+        for (let j = 0; j < 3; j++) {
           const a = rng(0, Math.PI * 2);
-          const b = leafBlob(rng(0.3, 0.45), sakuraLight, 1.1, 0.85);
-          b.position.set(cx + Math.cos(a) * 1.15, rng(2.0, 2.5), Math.sin(a) * 1.15);
-          t.add(b);
+          addCluster(t, cardMat(0xffd3e6, j % 2),
+            cx + Math.cos(a) * 1.2, rng(2.0, 2.4), Math.sin(a) * 1.2, 1.15, 1.05, baseRot + a);
         }
       }
     }
@@ -460,39 +480,40 @@ function decorateIsland(group, planet) {
   }
   // 草叢：三片尖葉交叉嘅錐體 instanced，成島散佈（動漫草地唔係一塊平綠）
   function grassTufts() {
-    const geo = new THREE.ConeGeometry(0.13, 0.34, 5);
-    geo.translate(0, 0.16, 0);
-    const mat = painted(0x46b45e, "leaf");
+    // Phase3 草叢貼片取代小圓錐：帶墨線輪廓嘅草葉貼圖，交叉兩張 instanced
+    const geo = new THREE.PlaneGeometry(0.46, 0.34);
+    geo.translate(0, 0.15, 0);
+    const mat = new THREE.MeshBasicMaterial({
+      map: grassCardTexture(), alphaTest: 0.42, side: THREE.DoubleSide, toneMapped: false
+    });
     const count = 300;
-    const mesh = new THREE.InstancedMesh(geo, mat, count);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    const e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const transforms = [];
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2, r = 2.5 + Math.pow(rand(), 0.7) * 21;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      e.set(rng(-0.22, 0.22), rng(0, Math.PI * 2), rng(-0.22, 0.22));
-      q.setFromEuler(e);
-      const k = rng(0.55, 1.05);
-      sc.set(k, k * rng(0.8, 1.5), k);
-      v.set(x, heightAt(x, z) - 0.03, z);
-      m.compose(v, q, sc);
-      mesh.setMatrixAt(i, m);
+      transforms.push({ x, z, y: heightAt(x, z) - 0.03, rot: rng(0, Math.PI * 2), k: rng(0.65, 1.15) });
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = false; mesh.receiveShadow = true;
-    decor.add(mesh);
+    for (const off of [0, Math.PI / 2]) {
+      const mesh = new THREE.InstancedMesh(geo, mat, count);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      transforms.forEach((tr, i) => {
+        q.setFromEuler(new THREE.Euler(0, tr.rot + off, 0));
+        m.compose(new THREE.Vector3(tr.x, tr.y, tr.z), q, new THREE.Vector3(tr.k, tr.k, 1));
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false; mesh.receiveShadow = false;
+      decor.add(mesh);
+    }
   }
   // 灌木：屋邊／路邊深淺葉團
   function bush(x, z) {
+    // Phase3 灌木都用葉團貼片（深＋主＋高光三簇交叉）
     const b = new THREE.Group();
-    const n = 3 + Math.floor(rand() * 2);
-    for (let j = 0; j < n; j++) {
-      const blob = leafBlob(rng(0.42, 0.68), j === 0 ? pick(leafDark) : pick(leafMats));
-      blob.position.set(rng(-0.45, 0.45), rng(0.32, 0.62), rng(-0.45, 0.45));
-      b.add(blob);
-    }
-    const hi = leafBlob(0.3, pick(leafLight), 1.3, 0.55);
-    hi.position.set(0.3, 0.78, 0.2); b.add(hi);
+    const rot = rng(0, Math.PI);
+    addCluster(b, cardMat(0x2c7a3f, 0), -0.35, 0.48, 0, 1.35, 1.05, rot);
+    addCluster(b, cardMat(pick([0x3fae5a, 0x57c46a]), 1), 0.32, 0.58, 0.12, 1.45, 1.15, rot + 0.7);
+    addCluster(b, cardMat(0x7ed957, 0), 0.05, 0.92, -0.05, 1.0, 0.8, rot + 1.4);
     b.position.set(x, heightAt(x, z), z);
     decor.add(b);
   }
@@ -523,6 +544,7 @@ function decorateIsland(group, planet) {
     if (Math.hypot(x, z) < 5) continue;
     bush(x, z);
   }
+  flushCards(); // Phase3 葉團貼片一次過 instanced 落場
   // 水晶簇
   for (let i = 0; i < 7; i++) {
     const a = rand() * Math.PI * 2;

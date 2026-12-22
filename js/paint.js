@@ -139,8 +139,14 @@ function paintRoof(base, rng) {
   ctx.fillRect(0, 0, SIZE, 10); ctx.globalAlpha = 1;
   // 瓦片橫紋：每行深線＋下面一條亮線，營造手繪瓦片感
   for (let y = 30; y < SIZE; y += 30) {
-    ctx.globalAlpha = 0.28; ctx.fillStyle = shade(base, -0.4);
+    ctx.globalAlpha = 0.66; ctx.fillStyle = "#40283e"; // Phase3 瓦線墨線
     ctx.fillRect(0, y, SIZE, 4);
+    // 瓦片弧線：一排半圓墨弧，畫出嚟嘅瓦
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = "#40283e"; ctx.lineWidth = 3;
+    const aoff = (y / 30) % 2 ? 16 : 0;
+    for (let x = aoff - 16; x < SIZE + 16; x += 32) {
+      ctx.beginPath(); ctx.arc(x + 16, y + 2, 15, 0, Math.PI); ctx.stroke();
+    }
     ctx.globalAlpha = 0.16; ctx.fillStyle = shade(base, 0.4);
     ctx.fillRect(0, y + 4, SIZE, 3);
     // 每行錯開嘅直向接縫
@@ -151,7 +157,7 @@ function paintRoof(base, rng) {
   ctx.globalAlpha = 1;
   // 簷底陰影
   const g = ctx.createLinearGradient(0, SIZE - 44, 0, SIZE);
-  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.28)");
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(58,44,96,0.34)"); // Phase3 藍紫簷影
   ctx.fillStyle = g; ctx.fillRect(0, SIZE - 44, SIZE, 44);
   return cv;
 }
@@ -319,8 +325,8 @@ function paintWall(base, rng) {
   const [cv, ctx] = mkCanvas();
   vGrad(ctx, shade(base, 0.10), base, shade(base, -0.16));
   for (let y = 0; y < SIZE; y += 32) {
-    ctx.globalAlpha = 0.30; ctx.fillStyle = shade(base, -0.45);
-    ctx.fillRect(0, y + 29, SIZE, 3); // 板縫
+    ctx.globalAlpha = 0.62; ctx.fillStyle = "#4a3348"; // Phase3 墨線：深紫啡，唔用灰
+    ctx.fillRect(0, y + 28, SIZE, 4); // 板縫墨線
     ctx.globalAlpha = 0.35; ctx.fillStyle = shade(base, 0.35);
     ctx.fillRect(0, y, SIZE, 3); // 板頂受光邊
     // 木紋短筆觸
@@ -332,11 +338,21 @@ function paintWall(base, rng) {
       ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + 24 + rng() * 40, yy + (rng() - 0.5) * 4); ctx.stroke();
     }
   }
+  // Phase3 直向板縫墨線（錯縫）＋平塗色塊，牆身讀得出係畫出嚟
+  for (let y = 0; y < SIZE; y += 32) {
+    const off = (y / 32) % 2 ? 42 : 0;
+    ctx.globalAlpha = 0.5; ctx.fillStyle = "#4a3348";
+    for (let x = off; x < SIZE; x += 84) ctx.fillRect(x, y + 2, 3, 27);
+  }
   ctx.globalAlpha = 1;
   // 簷下陰影帶（頂部）
   const gt = ctx.createLinearGradient(0, 0, 0, 40);
   gt.addColorStop(0, "rgba(40,25,40,0.38)"); gt.addColorStop(1, "rgba(40,25,40,0)");
   ctx.fillStyle = gt; ctx.fillRect(0, 0, SIZE, 40);
+  // Phase3 底部柔和暗帶（石基上面，藍紫有色陰影唔死黑）
+  const gb = ctx.createLinearGradient(0, SIZE - 86, 0, SIZE - 40);
+  gb.addColorStop(0, "rgba(70,60,110,0)"); gb.addColorStop(1, "rgba(70,60,110,0.34)");
+  ctx.fillStyle = gb; ctx.fillRect(0, SIZE - 86, SIZE, 46);
   // 底部石基：灰紫石塊錯縫
   ctx.fillStyle = "#8d8296"; ctx.fillRect(0, SIZE - 42, SIZE, 42);
   for (let x = -20; x < SIZE; x += 52) {
@@ -348,6 +364,111 @@ function paintWall(base, rng) {
   }
   ctx.globalAlpha = 1;
   return cv;
+}
+
+
+// ===== Phase3 葉團貼片 / 草叢貼片 / 遠景剪影（canvas 程式生成，授權乾淨）=====
+// 真動漫做法：形狀、亮暗、輪廓線全部畫入透明貼圖，唔受即時打光影響，
+// 永遠係乾淨 2D 色塊（唔再係橢圓球果凍團＋迷彩斑）。
+const _cardCache = new Map();
+function cardTexture(key, w, h, painter) {
+  if (_cardCache.has(key)) return _cardCache.get(key);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  painter(cv.getContext("2d"), w, h, rngFrom(key));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+  _cardCache.set(key, tex); return tex;
+}
+// 鋸齒葉團輪廓：半徑正弦調變＋平滑曲線，邊緣一瓣瓣
+function leafPath(ctx, cx, cy, rx, ry, rng, phase) {
+  const pts = []; const N = 42;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const bump = 1 + 0.10 * Math.sin(a * 7 + phase) + 0.07 * Math.sin(a * 13 + phase * 2) + (rng() - 0.5) * 0.05;
+    pts.push([cx + Math.cos(a) * rx * bump, cy + Math.sin(a) * ry * bump]);
+  }
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pts[i], [nx, ny] = pts[(i + 1) % N];
+    const mx = (x + nx) / 2, my = (y + ny) / 2;
+    if (i === 0) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(x, y, mx, my);
+  }
+  ctx.closePath();
+}
+export function leafCardTexture(color, variant = 0) {
+  const base = hexOf(color), key = `leafCard:${base}:${variant}`;
+  return cardTexture(key, 512, 512, (ctx, W, H, rng) => {
+    const ink = shade(base, -0.62);
+    leafPath(ctx, 256, 262, 196, 172, rngFrom(key), variant * 1.7); // 同種子重播，輪廓線同填色邊完全重合
+    ctx.fillStyle = base; ctx.fill();
+    ctx.save(); ctx.clip();
+    // 暗部形狀：右下大色塊（畫師嘅陰影形，唔跟圓球走）
+    ctx.fillStyle = shade(base, -0.34);
+    ctx.beginPath();
+    ctx.moveTo(150, 512); ctx.quadraticCurveTo(210, 330, 360, 300);
+    ctx.quadraticCurveTo(500, 285, 512, 380); ctx.lineTo(512, 512); ctx.closePath(); ctx.fill();
+    // 亮部形狀：左上大色塊＋高光月牙
+    ctx.fillStyle = shade(base, 0.34);
+    ctx.beginPath();
+    ctx.moveTo(0, 210); ctx.quadraticCurveTo(70, 60, 250, 45);
+    ctx.quadraticCurveTo(390, 40, 420, 130); ctx.quadraticCurveTo(300, 190, 150, 215);
+    ctx.quadraticCurveTo(50, 235, 0, 210); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(base, 0.55); ctx.lineWidth = 13; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(205, 190, 118, Math.PI * 1.02, Math.PI * 1.52); ctx.stroke();
+    // 內部葉簇弧線（墨線，深色唔純黑）
+    ctx.strokeStyle = ink; ctx.globalAlpha = 0.5; ctx.lineWidth = 6;
+    for (let i = 0; i < 9; i++) {
+      const x = 90 + rng() * 330, y = 110 + rng() * 300, r = 34 + rng() * 52;
+      ctx.beginPath(); ctx.arc(x, y, r, Math.PI * (0.1 + rng() * 0.3), Math.PI * (0.75 + rng() * 0.3)); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    // 深色輪廓線（鋸齒邊）
+    leafPath(ctx, 256, 262, 196, 172, rngFrom(key), variant * 1.7);
+    ctx.strokeStyle = ink; ctx.lineWidth = 15; ctx.lineJoin = "round"; ctx.stroke();
+  });
+}
+export function grassCardTexture() {
+  return cardTexture("grassCard:v3", 256, 256, (ctx, W, H, rng) => {
+    for (let i = 0; i < 15; i++) {
+      const x = 22 + i * 15 + (rng() - 0.5) * 8;
+      const hgt = 95 + rng() * 95, lean = (rng() - 0.5) * 56, wdt = 8 + rng() * 5;
+      const tone = rng();
+      ctx.fillStyle = tone > 0.6 ? "#8fe07a" : tone > 0.3 ? "#57c46a" : "#3fae5a";
+      ctx.strokeStyle = "#2c6e3e"; ctx.lineWidth = 3; ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(x - wdt / 2, H);
+      ctx.quadraticCurveTo(x - wdt / 2 + lean * 0.4, H - hgt * 0.6, x + lean, H - hgt);
+      ctx.quadraticCurveTo(x + wdt / 2 + lean * 0.4, H - hgt * 0.6, x + wdt / 2, H);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  });
+}
+// 遠景剪影環帶：鋸齒樹線＋山丘，越遠越淡偏藍紫（大氣透視）
+export function treelineTexture(color, variant = 0) {
+  const base = hexOf(color), key = `treeline:${base}:${variant}`;
+  const tex = cardTexture(key, 1024, 256, (ctx, W, H, rng) => {
+    ctx.fillStyle = base; ctx.strokeStyle = base;
+    // 山丘底帶
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 32) {
+      const y = H * 0.52 + Math.sin(x * 0.008 + variant * 2.1) * 26 + Math.sin(x * 0.021 + variant) * 12;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // 鋸齒松樹剪影沿山丘企
+    for (let x = -10; x < W + 10; x += 14 + rng() * 16) {
+      const gy = H * 0.52 + Math.sin(x * 0.008 + variant * 2.1) * 26 + Math.sin(x * 0.021 + variant) * 12;
+      const th = 46 + rng() * 74, tw = 15 + rng() * 17;
+      ctx.beginPath();
+      ctx.moveTo(x - tw / 2, gy + 8);
+      ctx.lineTo(x - tw * 0.30, gy - th * 0.38); ctx.lineTo(x - tw * 0.42, gy - th * 0.40);
+      ctx.lineTo(x, gy - th);
+      ctx.lineTo(x + tw * 0.42, gy - th * 0.40); ctx.lineTo(x + tw * 0.30, gy - th * 0.38);
+      ctx.lineTo(x + tw / 2, gy + 8); ctx.closePath(); ctx.fill();
+    }
+  });
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
 }
 
 const PAINTERS = {
