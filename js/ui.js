@@ -97,7 +97,7 @@ export function setDialog(text) {
 }
 
 export function refreshStats() {
-  $("statAeno").textContent = Math.floor(state.aeno).toLocaleString();
+  $("statAeno").textContent = Math.floor(state.testPts).toLocaleString();
   $("statCiv").textContent = "Lv." + state.civ;
   $("statPlanets").textContent = `${state.unlocked.length}/${PLANETS.length}`;
 }

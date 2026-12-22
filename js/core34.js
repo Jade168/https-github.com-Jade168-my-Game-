@@ -1,4 +1,4 @@
-// js/core34.js — v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
+// js/core34.js — v39 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
 // v38：助手永遠自動收資源、半自動建造/升級/研究；玩家唔使每分鐘上線，離線助手照做（上限24小時），返嚟有工作報告。
 // v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
 // v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
@@ -51,15 +51,20 @@ const BEASTS = [
 ];
 let S = null;
 function fresh(){ return {
+  schemaVersion:2, settlementId:0, lastSettledAt:Date.now(), overflow:{},
   res:{wood:800,stone:800,iron:800,food:800,gold:2000},
   lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
   tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
   workers:4, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
   placed:[], built:0, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
-  assistant:{mode:"auto",log:[],trips:0,built:0,upgraded:0,researched:0,collected:{},lastCollect:0,lastWork:0,report:""}, // v38 大綱第6條動物助手
+  assistant:{mode:"stop",order:null,log:[],trips:0,built:0,upgraded:0,researched:0,collected:{},lastCollect:0,lastWork:0,report:"等主人交低工作單先開工"}, // v38 大綱第6條動物助手
   lastTick:Date.now(), createdAt:Date.now()
 };}
-function load(){ try{ const r=localStorage.getItem(KEY); S=r?Object.assign(fresh(),JSON.parse(r)):fresh(); }catch{ S=fresh(); }
+function load(){ let parsed=null;
+  try{ const r=localStorage.getItem(KEY); if(r) parsed=JSON.parse(r); }
+  catch{ try{localStorage.setItem(KEY+"_corrupt_"+Date.now(),localStorage.getItem(KEY)||"");}catch{} }
+  if(parsed&&+parsed.schemaVersion>2){ S=Object.assign(fresh(),parsed); S.readOnly=true; return; }
+  S=parsed?Object.assign(fresh(),parsed):fresh();
   S.res=Object.assign(fresh().res,S.res); S.lv=Object.assign(fresh().lv,S.lv);
   if(!Array.isArray(S.placed)) S.placed=[]; if(typeof S.built!=="number") S.built=S.placed.length;
   if(!S.tech||typeof S.tech!=="object") S.tech={fire:true}; S.tech.fire=true;
@@ -71,19 +76,34 @@ function load(){ try{ const r=localStorage.getItem(KEY); S=r?Object.assign(fresh
   // 舊存檔遷移：已有建築自動補返對應科技，永不刪功能/建築
   for(const b of BUILDINGS){ if((S.lv[b.id]||0)>0||S.placed.some(p=>p.type===b.id)){
     let t=TECHS.find(x=>x.id===b.tech); const grant=x=>{ if(!x||S.tech[x.id])return; x.req.forEach(r=>grant(TECHS.find(y=>y.id===r))); S.tech[x.id]=true; }; grant(t); } }
-  checkResearch();
-  // 離線收益上限24小時，唔乘時間流速，只跟現實節拍
-  const mins=Math.max(0,Math.min((Date.now()-S.lastTick)/60000,24*60));
-  if(mins>1){ produce(mins); assistantOffline(mins); } // 玩家唔在線，助手照收資源/建造（24小時上限）
-  S.lastTick=Date.now(); save(); }
-function save(){ S.lastTick=Date.now(); try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
+  // v39 存檔消毒＋統一版本
+  S.schemaVersion=2; if(!S.overflow||typeof S.overflow!=="object") S.overflow={};
+  for(const k in S.res) S.res[k]=Number.isFinite(+S.res[k])?Math.max(0,+S.res[k]):0;
+  for(const k in S.lv) S.lv[k]=Number.isFinite(+S.lv[k])?Math.max(0,Math.min(100,Math.floor(+S.lv[k]))):0;
+  S.testPts=Number.isFinite(+S.testPts)?Math.max(0,+S.testPts):0;
+  if(!S.testPtsMerged){ // 統一測試分餘額：core 舊分一次性併入主存檔，之後 core 只顯示主餘額概念、獎勵入主檔
+    try{ const mk="aeno_v3_save", m=JSON.parse(localStorage.getItem(mk)||"{}");
+      m.testPts=(Number.isFinite(+m.testPts)?+m.testPts:0)+S.testPts; localStorage.setItem(mk,JSON.stringify(m)); }catch{}
+    S.testPts=0; S.testPtsMerged=true; }
+  S.workers=4+Math.max(0,(S.lv.house||2)-2)*2;
+  if(!S.assistant.order||typeof S.assistant.order!=="object") S.assistant.order=null;
+  if(!S.assistant.order) S.assistant.mode="stop"; // 舊全自動遷移：冇主人工作單就停，唔亂使錢
+  checkResearchSilent();
+  // 離線冪等：lastSettledAt 唯一結算點，先推進＋存檔先派，reload/多分頁/改時間唔重複領；上限24小時
+  const now=Date.now(), from=Number.isFinite(+S.lastSettledAt)?+S.lastSettledAt:(Number.isFinite(+S.lastTick)?+S.lastTick:now);
+  const mins=Math.max(0,Math.min((now-from)/60000,24*60));
+  S.lastSettledAt=now; S.settlementId=(S.settlementId||0)+1; S.lastTick=now; save();
+  if(mins>1){ produce(mins); assistantOffline(mins); save(); } }
+function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return; /* lastSettledAt 只喺離線結算推進，save 唔郁佢防重複領 */ try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
 const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
 const eraBonus=()=>{ const days=(Date.now()-S.createdAt)/86400000; return Math.max(0,0.5-days*0.01); }; // 時代加成封頂+50%逐漸降至0
 function rates(){ const b=1+eraBonus(), g=id=>S.lv[id]>0?Math.pow(S.lv[id],0.65):0;
   return { wood:25*g("lumber")*b/60, stone:20*g("quarry")*b/60, iron:8*g("ironmine")*b/60,
            food:(35*g("farm")*b-20)/60, gold:(10*g("house")+18*g("market")+30*g("factory"))/60 }; } // 每現實分鐘
 function produce(mins){ const r=rates(), c=cap();
-  for(const k in r) S.res[k]=Math.max(0,Math.min(k==="gold"?999999:c,S.res[k]+r[k]*mins)); }
+  for(const k in r){ const lim=k==="gold"?999999:c, raw=S.res[k]+r[k]*mins;
+    if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); // 滿倉溢出有紀錄，唔靜默丟棄
+    S.res[k]=Math.max(0,Math.min(lim,raw)); } }
 function costOf(b){ const l=S.lv[b.id], m=Math.pow(1.35,l-1), o={};
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(30*m); return o; }
 // 起一座新建築價：同類起得越多越貴（唔同升級價撈亂，表上面寫明）
@@ -91,7 +111,10 @@ function newCost(b){ const n=S.placed.filter(p=>p.type===b.id).length, m=Math.po
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(20*m); return o; }
 const costText=c=>Object.entries(c).map(([k,v])=>`${RES.find(r=>r[0]===k)[2]}${v}`).join(" ");
 const canAfford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
-function pay(c){ for(const k in c) S.res[k]-=c[k]; }
+let assistantActing=false;
+function pay(c){ for(const k in c) S.res[k]-=c[k];
+  if(assistantActing&&S.assistant.order) S.assistant.order.spent=(S.assistant.order.spent||0)+Object.values(c).reduce((a,b)=>a+b,0); }
+function orderActive(){ const o=S.assistant.order; return !!(o&&Date.now()<o.expiresAt&&(o.spent||0)<o.budget&&assistMode()!=="stop"); }
 const techOf=id=>TECHS.find(t=>t.id===id);
 const hasTech=id=>!!(S.tech&&S.tech[id]);
 const buildingUnlocked=b=>hasTech(b.tech);
@@ -131,12 +154,15 @@ const assistMode=()=>S.assistant.mode||"auto";
 function assistLog(msg){ S.assistant.log.unshift(msg); S.assistant.log=S.assistant.log.slice(0,8);
   const d=document.getElementById("assistantDialog"); if(d) d.textContent="🐾 "+msg; }
 function assistJob(x,z,label){ window.__aenoAssistantJob={x,z,label,until:Date.now()+30000}; }
-function reserveOk(c){ return Object.entries(c).every(([k,v])=>S.res[k]-v>=(k==="gold"?80:40)); }
+function reserveOk(c){ if(!orderActive()) return false;
+  const total=Object.values(c).reduce((a,b)=>a+b,0);
+  if((S.assistant.order.spent||0)+total>S.assistant.order.budget) return false;
+  return Object.entries(c).every(([k,v])=>S.res[k]-v>=(k==="gold"?200:120)); }
 function assistantCollect(scale=1){
-  if(assistMode()==="stop") return null;
+  if(!orderActive()) return null;
   const pool=["wood","stone","food"]; if(hasTech("bronze")) pool.push("iron");
   const k=pool.sort((a,b)=>S.res[a]/cap()-S.res[b]/cap())[0];
-  const amt=Math.min(cap()-S.res[k],Math.round((8+S.workers*2)*scale));
+  const amt=Math.min(cap()-S.res[k],Math.max(1,Math.round((2+S.workers/2)*scale)));
   if(amt<=0) return null;
   S.res[k]+=amt; S.assistant.trips++;
   S.assistant.collected[k]=(S.assistant.collected[k]||0)+amt;
@@ -183,9 +209,12 @@ function assistantUpgrade(){
   return `助手升級咗 ${b.icon}${b.name} 到 Lv.${S.lv[b.id]}`;
 }
 function assistantWork(){
+  if(!orderActive()) return null;
+  assistantActing=true; try{ return assistantWorkInner(); } finally{ assistantActing=false; } }
+function assistantWorkInner(){
   const mode=assistMode(); if(mode==="stop"||mode==="collect") return null;
-  if(mode==="patrol"){ if(hasTech("masonry")&&S.wallPct<100&&S.res.stone>=40){
-      S.res.stone-=40; S.wallPct=Math.min(100,S.wallPct+20);
+  if(mode==="patrol"){ if(hasTech("masonry")&&S.wallPct<100&&reserveOk({stone:40})){
+      pay({stone:40}); S.wallPct=Math.min(100,S.wallPct+20);
       const pl=S.placed.find(pl=>pl.type==="wall"); if(pl) assistJob(pl.x,pl.z,"patrol");
       return `助手巡邏修復城牆到 ${Math.floor(S.wallPct)}%`; } return null; }
   if(mode==="upgrade") return assistantUpgrade();
@@ -201,16 +230,16 @@ function assistantWork(){
   return mode==="auto"?assistantUpgrade():null;
 }
 function assistantOffline(mins){
-  if(assistMode()==="stop"||mins<10) return;
+  if(!orderActive()||mins<10) return;
   const before={trips:S.assistant.trips,built:S.assistant.built,up:S.assistant.upgraded,
     col:{...S.assistant.collected}};
   const collectRounds=Math.min(48,Math.floor(mins/30));
   for(let i=0;i<collectRounds;i++) assistantCollect(2);
   let works=0; const maxWorks=Math.min(12,Math.floor(mins/60));
-  for(let i=0;i<maxWorks;i++){ // 離線研究即時結算（時間已過），唔使等返嚟先完成
-    if(S.research){ S.tech[S.research.id]=true; S.research=null; }
-    const done=assistantWork(); if(!done) break; works++;
-    if(S.research&&mins>60){ S.tech[S.research.id]=true; S.research=null; } }
+  for(let i=0;i<maxWorks;i++){ // 研究只喺真到期先完成，唔即時連跳科技
+    checkResearchSilent();
+    if(S.research) break;
+    const done=assistantWork(); if(!done) break; works++; }
   const got=Object.entries(S.assistant.collected)
     .map(([k,v])=>[k,v-(before.col[k]||0)]).filter(([,v])=>v>0)
     .map(([k,v])=>{ const rn=RES.find(r=>r[0]===k); return `${rn[2]}${rn[1]}+${v}`; }).join(" ");
@@ -224,18 +253,23 @@ function assistantOffline(mins){
   assistLog(S.assistant.report);
 }
 function assistantTick(){
-  const now=Date.now(), mode=assistMode(); if(mode==="stop") return;
+  const now=Date.now(), mode=assistMode(); if(!orderActive()) return;
   let acted=null;
-  if(now-(S.assistant.lastCollect||0)>=25000){ S.assistant.lastCollect=now; acted=assistantCollect(1); }
+  if(now-(S.assistant.lastCollect||0)>=60000){ S.assistant.lastCollect=now; acted=assistantCollect(1); }
   if(now-(S.assistant.lastWork||0)>=45000){ S.assistant.lastWork=now;
     const done=assistantWork(); if(done){ acted=done; rebuildPlaced(true); } }
   if(acted){ assistLog(acted); save(); if(panel&&panel.classList.contains("open")) render();
     if(buildSheet&&buildSheet.classList.contains("open")) renderBuildSheet(); }
 }
-function setAssistantMode(m){ S.assistant.mode=m; S.assistant.lastCollect=0; S.assistant.lastWork=0; save();
-  const label=(ASSIST_MODES.find(x=>x[0]===m)||[])[1]||m;
-  assistLog(m==="stop"?"助手停止自動，等你指令":`助手指令：${label}，即刻開工`);
-  toast34(`🐾 助手模式：${label}`); render(); assistantTick(); }
+function setAssistantMode(m){ const label=(ASSIST_MODES.find(x=>x[0]===m)||[])[1]||m;
+  S.assistant.mode=m;
+  // 主人工作單：目標模式＋24小時有效期＋總預算900＋保留底線；超出即停等主人。切模式唔重置冷卻、唔即刻觸發，防連撳刷
+  const old=S.assistant.order;
+  // 重撳同一模式唔重置預算/續期，防刷；換模式保留已用預算同到期
+  S.assistant.order=m==="stop"?null:(old&&Date.now()<old.expiresAt?{...old,mode:m}:{mode:m,budget:900,spent:0,createdAt:Date.now(),expiresAt:Date.now()+24*3600*1000});
+  save();
+  assistLog(m==="stop"?"助手停止，等主人新工作單":`主人工作單：${label}，預算900，24小時內有效，保留底線`);
+  toast34(`🐾 工作單：${label}`); render(); }
 
 // ---------- v35 真建造：揀建築 → 撳地面放位 → 3D 即刻起 ----------
 let placedGroup=null, ghost=null, ghostRing=null, placing=null, buildSheet=null, placeBar=null;
@@ -474,11 +508,12 @@ function drawMap(){ const x=mapCv.getContext("2d"); x.fillStyle="#0a0f22"; x.fil
   x.font="14px sans-serif"; x.fillText("🏠",52,40); x.fillText("🧱",52,72); x.fillText("👧🏻",64,52);
   x.fillStyle="#fff"; x.font="9px sans-serif"; x.fillText(`城牆${Math.floor(S.wallPct)}%`,40,12); }
 function render(){ if(!panel) return;
-  panel.querySelector("#coreEra").textContent=`🌍${currentEra().name}·${currentEra().age} · 工人${S.workers} · 測試分${S.testPts}`;
+  panel.querySelector("#coreEra").textContent=`🌍${currentEra().name}·${currentEra().age} · 工人${S.workers} · 測試分(主檔)`;
   resEl.innerHTML=RES.map(([k,n,i])=>`<span>${i}${n} ${Math.floor(S.res[k])}${k!=="gold"?"/"+cap():""}</span>`).join("");
   const r=rates();
   const ab=panel.querySelector("#coreAssist");
   if(ab){ ab.innerHTML=`<div class="assist-head">🐾 <b>動物助手</b> <span>${S.assistant.report||"永遠自動收資源，半自動建造/升級；你唔上線佢照做"}</span></div>
+    <div class="assist-order">${S.assistant.order?`📋 工作單 ${S.assistant.order.mode} · 已用${Math.floor(S.assistant.order.spent||0)}/${S.assistant.order.budget} · 到期${new Date(S.assistant.order.expiresAt).toLocaleString()}`:"📋 未有工作單：撳下面模式交低助手先開工，唔會自己亂做"}${Object.keys(S.overflow||{}).length?` · ⚠️滿倉溢出 ${Object.entries(S.overflow).map(([k,v])=>k+Math.floor(v)).join(" ")}`:""}</div>
     <div class="assist-modes">${ASSIST_MODES.map(([m,l])=>`<button data-amode="${m}" class="${assistMode()===m?"on":""}">${l}</button>`).join("")}</div>
     <div class="assist-log">${(S.assistant.log||[]).slice(0,3).map(x=>`<div>• ${x}</div>`).join("")||"<div>• 助手準備開工</div>"}</div>`;
     ab.querySelectorAll("[data-amode]").forEach(el=>el.onclick=()=>setAssistantMode(el.dataset.amode)); }
@@ -508,6 +543,9 @@ function render(){ if(!panel) return;
   tideBtn.textContent=S.wallPct<100?`🐺 獸潮(牆${Math.floor(S.wallPct)}%)`:cd>0?`🐺 冷卻${cd}s`:"🐺 獸潮出擊!";
   drawMap();
 }
+function addMainTestPts(n){ try{ const mk="aeno_v3_save", m=JSON.parse(localStorage.getItem(mk)||"{}");
+  m.testPts=(Number.isFinite(+m.testPts)?+m.testPts:0)+n; localStorage.setItem(mk,JSON.stringify(m));
+  const el=document.getElementById("statAeno"); if(el) el.textContent=Math.floor(m.testPts).toLocaleString(); }catch{} }
 function toast34(m){ const t=document.getElementById("toast"); if(t){t.textContent=m;t.className="show ok";setTimeout(()=>t.className="",2600);} }
 
 // ---------- 獸潮真射擊：上城牆第三身瞄準 ----------
@@ -551,7 +589,7 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
   if(best&&bd<best.r+14){ const weak=tide.aim.y<best.y-best.r*0.3;
     best.hp-=Math.round((weak?26:16)*tide.dmgMul); best.flash=now;
     if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best);
-      if(best.king){ S.testPts+=50; toast34("👑 擊殺獸王！測試分+50（真AENO安全套完成先派）"); } } }
+      if(best.king){ addMainTestPts(50); toast34("👑 擊殺獸王！測試分+50（真AENO安全套完成先派）"); } } }
 }
 function spawnBeast(){ const king=tide.spawned===tide.total-1;
   const t=king?BEASTS[4]:BEASTS[Math.floor(Math.random()*4)];
@@ -598,13 +636,13 @@ function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)
 function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
   const kills=tide.kills; removeEventListener("resize",tide.resize); tide.wrap.remove(); tide=null;
   S.wallPct=win?70:35; S.tideCooldownUntil=Date.now()+120000; // 冷卻防刷
-  if(win&&!quit){ S.tideWins++; S.testPts+=20+kills; S.res.gold+=100; S.res.food+=60;
+  if(win&&!quit){ S.tideWins++; addMainTestPts(20+kills); S.res.gold+=100; S.res.food+=60;
     toast34(`🏆 守城成功！測試分+${20+kills} 金幣+100 糧+60`); }
   else toast34(quit?"撤退，城牆受損要修復":"💥 城牆失守，修復再戰");
   save(); render(); }
 
 load(); buildUI(); render(); waitBridge(); bindPlacementInput();
-setInterval(()=>{ produce(1/60); checkResearch(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
+setInterval(()=>{ produce(1/60); S.lastSettledAt=Date.now(); checkResearch(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
 window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv},placed:S.placed.length,built:S.built,
   assistant:{mode:assistMode(),trips:S.assistant.trips,built:S.assistant.built,upgraded:S.assistant.upgraded,log:[...S.assistant.log]}});
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
@@ -613,4 +651,4 @@ window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,con
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0})};
 setTimeout(()=>{ if(S.assistant.report) toast34("🐾 "+S.assistant.report);
-  else if(!S.built) toast34("🐾 助手已開工：自動收資源、研究同建造，你唔使每分鐘上線"); },2500);
+  else if(!S.assistant.order) toast34("🐾 助手等主人工作單：開領地面板揀模式交低，佢先開工"); },2500);

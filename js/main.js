@@ -442,7 +442,7 @@ if (state.player) {
   refreshAssistant();
   renderPlanets();
   startTicking();
-  toast(offlineGain > 0 ? `離線收益 +${offlineGain} AENO` : `歡迎返嚟，${state.player}`, offlineGain > 0 ? "ok" : "");
+  toast(offlineGain > 0 ? `離線測試分 +${offlineGain}（無價值）` : `歡迎返嚟，${state.player}`, offlineGain > 0 ? "ok" : "");
 }
 
 window.addEventListener("aeno:login", () => {

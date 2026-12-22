@@ -3,40 +3,60 @@ import { PLANETS } from "./data.js";
 
 const KEY = "aeno_v3_save";
 
+export const SCHEMA_VERSION = 2;
 export const state = {
+  schemaVersion: SCHEMA_VERSION,
   player: "",
-  aeno: 0,
+  testPts: 0, // 測試分（無價值，永不兌換真 AENO；真幣安全套最後）
+  aeno: 0, // 舊欄位遷移用，載入後清零
   civ: 1,
   planetId: PLANETS[0].id,
   unlocked: [PLANETS[0].id],
   lastTick: Date.now()
 };
 
+const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 export function loadState() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) Object.assign(state, JSON.parse(raw));
-  } catch { /* 存檔壞咗就當新遊戲 */ }
-  // 離線收益：最多累計 24 小時
-  const elapsed = Math.min(Date.now() - (state.lastTick || Date.now()), 24 * 3600 * 1000);
-  const gained = Math.floor((elapsed / 1000) * 0.02 * state.civ);
-  state.aeno += gained;
-  state.lastTick = Date.now();
+  if(sessionStorage.getItem("aeno_resetting")&&!localStorage.getItem(KEY)) sessionStorage.removeItem("aeno_resetting");
+  let parsed=null;
+  try { const raw=localStorage.getItem(KEY); if(raw) parsed=JSON.parse(raw); }
+  catch { try{localStorage.setItem(KEY+"_corrupt_"+Date.now(),localStorage.getItem(KEY)||"");}catch{} parsed=null; }
+  if(parsed&&+parsed.schemaVersion>SCHEMA_VERSION){ state.readOnly=true; Object.assign(state,parsed); return 0; } // 新版存檔唯讀，唔降版覆寫
+  if(parsed&&typeof parsed==="object") Object.assign(state,parsed);
+  // v39 統一存檔：舊假 AENO 一次過遷移做測試分，之後永不派真幣
+  state.testPts=Math.max(0,num(state.testPts)+Math.max(0,num(state.aeno)));
+  state.aeno=0;
+  state.civ=Math.max(1,Math.min(99,Math.floor(num(state.civ,1))));
+  if(!Array.isArray(state.unlocked)||!state.unlocked.length) state.unlocked=[PLANETS[0].id];
+  if(!PLANETS.some(p=>p.id===state.planetId)) state.planetId=PLANETS[0].id;
+  state.schemaVersion=SCHEMA_VERSION;
+  // 離線冪等：以 lastSettledAt 為唯一結算點，先推進結算點並即時存檔，重載/多分頁唔重複領
+  const now=Date.now();
+  const from=num(state.lastSettledAt,num(state.lastTick,now));
+  const elapsed=Math.max(0,Math.min(now-from,24*3600*1000));
+  const gained=elapsed>60000?Math.floor((elapsed/1000)*0.02*state.civ):0;
+  state.testPts+=gained;
+  state.lastSettledAt=now; state.lastTick=now;
+  state.settlementId=(state.settlementId||0)+1;
+  saveState();
   return gained;
 }
 
 export function saveState() {
-  state.lastTick = Date.now();
+  if(state.readOnly||sessionStorage.getItem("aeno_resetting")) return;
+  state.lastTick = Date.now(); state.lastSettledAt = state.lastTick;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 私密模式可能失敗 */ }
 }
 
 export function resetState() {
+  sessionStorage.setItem("aeno_resetting","1"); state.readOnly=true;
   localStorage.removeItem(KEY);
+  localStorage.removeItem("aeno_v3_core34"); // 統一重置，唔留半套舊進度
   location.reload();
 }
 
-export function addAeno(n) {
-  state.aeno = Math.max(0, state.aeno + n);
+export function addTestPts(n) {
+  state.testPts = Math.max(0, (Number.isFinite(state.testPts)?state.testPts:0) + (Number.isFinite(n)?n:0));
 }
 
 export function currentPlanet() {
@@ -63,7 +83,9 @@ export function civThreshold(level) {
 }
 
 export function tryLevelUp() {
-  if (state.aeno >= civThreshold(state.civ)) {
+  const cost=civThreshold(state.civ);
+  if (state.testPts >= cost) {
+    state.testPts -= cost; // 升級真扣分，唔可以同一筆分無限升
     state.civ += 1;
     return true;
   }

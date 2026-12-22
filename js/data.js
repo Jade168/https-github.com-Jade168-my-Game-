@@ -63,7 +63,7 @@ export const DIALOGUES = {
   greet: [
     "你好呀～我係 {name} {emoji}",
     "歡迎嚟到 {planet}！",
-    "準備好用學習外語嚟挖 AENO 未？"
+    "準備好用學習外語嚟賺測試分未？"
   ],
   idle: [
     "你可以喺領土空地起建築。",
@@ -74,7 +74,7 @@ export const DIALOGUES = {
   ],
   study: [
     "{language} 嘅發音練習：試跟住讀一次！",
-    "學識新詞，AENO 掉落率會上升～",
+    "學識新詞，測試分掉落率會上升～",
     "語言掌握度 +1，繼續加油！"
   ],
   mutate: [

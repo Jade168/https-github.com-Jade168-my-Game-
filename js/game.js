@@ -1,6 +1,6 @@
 // js/game.js — 遊戲邏輯：動作處理、經濟結算
 import { assistantFor, pickDialog } from "./data.js";
-import { state, addAeno, saveState, currentPlanet, unlockNext, tryLevelUp, civThreshold } from "./state.js";
+import { state, addTestPts, saveState, currentPlanet, unlockNext, tryLevelUp, civThreshold } from "./state.js";
 import { refreshStats, setDialog, toast, showUnlock, renderPlanets } from "./ui.js";
 
 export const handlers = {
@@ -25,41 +25,46 @@ export function refreshAssistantDialog() {
   setDialog(pickDialog("greet", planet, assistant));
 }
 
+const ACTION_CD={feed:60000,scan:120000,robot:300000,study:60000};
 function onAction(action) {
+  const cd=ACTION_CD[action]||0, now=Date.now();
+  state.cooldownUntil=state.cooldownUntil||{};
+  if(cd&&now-(state.cooldownUntil[action]||0)<cd){ toast(`冷卻中，${Math.ceil(((state.cooldownUntil[action]||0)-now)/1000)}秒後再試（防刷測試分）`,"warn"); return; }
+  if(cd){ state.cooldownUntil[action]=now+cd; saveState(); }
   const { planet, assistant } = assistantFor(state.planetId);
   switch (action) {
     case "talk":
       setDialog(pickDialog("idle", planet, assistant));
       break;
     case "feed": {
-      addAeno(12 * state.civ);
-      setDialog(`${assistant.name} 食飽飽，開心咁叫咗一聲 ${assistant.emoji}（+${12 * state.civ} AENO）`);
-      toast(`+${12 * state.civ} AENO`, "ok");
+      addTestPts(12 * state.civ);
+      setDialog(`${assistant.name} 食飽飽，開心咁叫咗一聲 ${assistant.emoji}（+${12 * state.civ} 測試分）`);
+      toast(`+${12 * state.civ} 測試分`, "ok");
       break;
     }
     case "scan": {
       const gain = 20 + Math.floor(Math.random() * 40);
-      addAeno(gain * state.civ);
-      setDialog(`掃描 ${planet.name} 完成，搵到 ${gain} 單位 AENO！`);
-      toast(`掃描 +${gain * state.civ} AENO`, "ok");
+      addTestPts(gain * state.civ);
+      setDialog(`掃描 ${planet.name} 完成，搵到 ${gain} 單位 測試分！`);
+      toast(`掃描 +${gain * state.civ} 測試分`, "ok");
       break;
     }
     case "build":
-      // v35：建造交 core34 建造表（揀建築→放位→3D起），唔再扣100 AENO扮起好
+      // v35：建造交 core34 建造表（揀建築→放位→3D起），唔再扣100 測試分扮起好
       if (window.__aenoBuild35) window.__aenoBuild35.open();
       else toast("建造系統載入中，等陣再撳", "warn");
       break;
     case "robot": {
       const gain = 30 * state.civ;
-      addAeno(gain);
+      addTestPts(gain);
       setDialog("🤖 機器人完成探索任務，帶咗資源返嚟！");
-      toast(`探索 +${gain} AENO`, "ok");
+      toast(`探索 +${gain} 測試分`, "ok");
       break;
     }
     case "study":
-      addAeno(8 * state.civ);
+      addTestPts(8 * state.civ);
       setDialog(pickDialog("study", planet, assistant));
-      toast(`語言學習 +${8 * state.civ} AENO`, "ok");
+      toast(`語言學習 +${8 * state.civ} 測試分`, "ok");
       break;
     case "mutate":
       setDialog(pickDialog("mutate", planet, assistant));
@@ -85,7 +90,7 @@ let tickTimer = null;
 export function startTicking() {
   clearInterval(tickTimer);
   tickTimer = setInterval(() => {
-    addAeno(0.05 * state.civ * 3);
+    addTestPts(0.05 * state.civ * 3);
     afterAction();
   }, 3000);
 }
