@@ -68,7 +68,7 @@ function load(){ let parsed=null;
   S=parsed?Object.assign(fresh(),parsed):fresh();
   S.res=Object.assign(fresh().res,S.res); S.lv=Object.assign(fresh().lv,S.lv);
   if(!Array.isArray(S.placed)) S.placed=[];
-  S.placed=S.placed.filter(pl=>pl&&BUILDINGS.some(b=>b.id===pl.type)&&Number.isFinite(+pl.x)&&Number.isFinite(+pl.z)).slice(0,60)
+  S.placed=S.placed.filter(pl=>pl&&BUILDINGS.some(b=>b.id===pl.type)&&Number.isFinite(+pl.x)&&Number.isFinite(+pl.z)).slice(0,200) // v49 大城建築上限200，唔截走舊建築
     .map(pl=>({...pl,x:+pl.x,z:+pl.z,rot:Number.isFinite(+pl.rot)?+pl.rot:0,lv:Math.max(1,Math.min(100,Math.floor(+pl.lv)||1))}));
   if(S.research&&(!TECHS.some(t=>t.id===S.research.id)||!Number.isFinite(+S.research.doneAt))) S.research=null; if(typeof S.built!=="number") S.built=S.placed.length;
   if(!S.tech||typeof S.tech!=="object") S.tech={fire:true}; S.tech.fire=true;
@@ -150,9 +150,9 @@ function load(){ let parsed=null;
       owned:(S.territory.owned||[]).length-_before47.owned,report:S.assistant.report||""}; }
   save(); }
 function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return; /* lastSettledAt 只喺離線結算推進，save 唔郁佢防重複領 */ try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
-const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
+const cap=()=>1000+1000*Math.max(0,S.lv.warehouse); // v49 倉容跟得上後期成本，拆死結
 // v47 人口：房屋=人口上限，招募先加工人（大綱第12條統一）
-function popCap47(){ return 4+Math.max(0,(S.lv.house||2)-2)*2; }
+function popCap47(){ const lv=S.lv.house||2; return Math.max(4+Math.max(0,lv-2)*2, lv<=12?2*lv:24+4*(lv-12)); } // v49 後期人口加速
 function syncWorkers47(){ if(!S.pop) S.pop={recruited:0,lastRecruitAt:0};
   S.workers=Math.min(popCap47(),4+S.pop.recruited);
   if(S.workerAlloc) S.workerAlloc=sanitizeAlloc(S.workerAlloc,S.workers); }
@@ -192,7 +192,7 @@ function produce(mins){ const r=rates(), c=cap();
   for(const k in r){ const lim=k==="gold"?999999:c, raw=S.res[k]+r[k]*mins;
     if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); // 滿倉溢出有紀錄，唔靜默丟棄
     S.res[k]=Math.max(0,Math.min(lim,raw)); } }
-function costOf(b){ const l=S.lv[b.id], m=Math.pow(1.35,l-1), o={};
+function costOf(b){ const l=S.lv[b.id], m=Math.pow(1.35,Math.min(l-1,9))*Math.pow(1.10,Math.max(0,l-10)), o={}; // v49 Lv10後成本taper，Lv100先係真上限
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(30*m); return o; }
 // 起一座新建築價：同類起得越多越貴（唔同升級價撈亂，表上面寫明）
 function newCost(b){ const n=S.placed.filter(p=>p.type===b.id).length, m=Math.pow(1.25,n), o={};

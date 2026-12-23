@@ -36,7 +36,7 @@ controls.enableZoom = true;              // 雙指／滾輪縮放
 controls.zoomSpeed = 1.15;
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.minDistance = 3;
-controls.maxDistance = 34;
+controls.maxDistance = 95; // v49 城市總覽：拉遠睇晒大城（島直徑96）
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.target.set(0, 1.4, 0);
 renderer.domElement.style.touchAction = "none";
