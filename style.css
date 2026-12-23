@@ -478,7 +478,7 @@ canvas { display: block; }
 #tideFire{position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:92px;height:72px;border-radius:18px;border:none;background:linear-gradient(92deg,#ff5f7e,#ffd76a);font:800 18px var(--font);color:#20060d}
 
 /* v35 真建造表＋放位列：大圖示大掣，手機一眼知建咩 */
-#buildSheet{position:fixed;left:0;right:0;bottom:0;z-index:58;max-height:52vh;overflow:auto;transform:translateY(105%);transition:transform .25s;background:rgba(10,16,34,.97);border-top:2px solid #ffd76a;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px}
+#buildSheet{position:fixed;left:0;right:0;bottom:0;z-index:58;max-height:25vh;overflow:auto;transform:translateY(105%);transition:transform .25s;background:rgba(10,16,34,.97);border-top:2px solid #ffd76a;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px}
 #buildSheet.open{transform:none}
 #buildSheet .core-head button{min-height:40px;padding:6px 14px;border-radius:9px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.16);color:var(--txt);font-family:inherit}
 #buildRes{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;color:var(--txt)}
@@ -500,7 +500,7 @@ canvas { display: block; }
 #placeOk:disabled{opacity:.4}
 
 /* v36 科技樹 */
-#techSheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:72vh;overflow:auto;transform:translateY(105%);transition:transform .25s;background:rgba(10,16,34,.98);border-top:2px solid #7ef0ff;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px}
+#techSheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:25vh;overflow:auto;transform:translateY(105%);transition:transform .25s;background:rgba(10,16,34,.98);border-top:2px solid #7ef0ff;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px}
 #techSheet.open{transform:none}
 #techSheet .core-head button,#techEra button{min-height:40px;padding:6px 14px;border-radius:9px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.16);color:var(--txt);font-family:inherit}
 #techEra{margin:8px 0;color:#ffd76a;line-height:1.5}
