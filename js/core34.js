@@ -1,4 +1,4 @@
-// js/core34.js — v45-live2d-blackhole-workers：工人分配/黑洞移民（表情層 js/live2d.js）（v44 大改：3D黑影/格仔佔領買地/助手探索/星球差異碎片/交易所模擬/廣告發音（v43 格仔探索/建築佔地/變異入戰鬥（v42 機器人抽20%成本修正（v41 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
+// js/core34.js — v46-audit-fix：DNA每日/星球綁定/離線14日凍結/獸潮周期（v45 工人/黑洞（表情層 js/live2d.js）（v44 大改：3D黑影/格仔佔領買地/助手探索/星球差異碎片/交易所模擬/廣告發音（v43 格仔探索/建築佔地/變異入戰鬥（v42 機器人抽20%成本修正（v41 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
 // v38：助手永遠自動收資源、半自動建造/升級/研究；玩家唔使每分鐘上線，離線助手照做（上限24小時），返嚟有工作報告。
 // v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
 // v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
@@ -56,7 +56,7 @@ function fresh(){ return {
   res:{wood:800,stone:800,iron:800,food:800,gold:2000},
   lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
   tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
-  workers:4, workerAlloc:defaultAlloc(), blackhole:{stage:0,helpers:0,migratedAt:0,appliedAt:0}, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
+  workers:4, workerAlloc:defaultAlloc(), blackhole:{stage:0,helpers:0,migratedAt:0,appliedAt:0}, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0, tideNextAt:Date.now()+72*3600000, tideCycleMs:72*3600000, frozenReturnAt:0,
   placed:[], built:0, territory:{r:12,expansions:0,owned:null, explored:["0,0","1,0","-1,0","0,1","0,-1","1,1","1,-1","-1,1","-1,-1","2,0","-2,0","0,2","0,-2","2,1","2,-1","-2,1","-2,-1","1,2","1,-2","-1,2","-1,-2","3,0","-3,0","0,3","0,-3"]}, dna:{points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9),lastAt:Date.now()}, robots:{missions:{},daily:{day:"",got:0}}, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
   fragments:0, market:{day:"",vol:0}, learn:{day:"",ad:0,pron:0,word:0}, assistant:{mode:"stop",order:null,log:[],trips:0,built:0,upgraded:0,researched:0,collected:{},lastCollect:0,lastWork:0,report:"等主人交低工作單先開工"}, // v38 大綱第6條動物助手
   lastTick:Date.now(), createdAt:Date.now()
@@ -115,6 +115,12 @@ function load(){ let parsed=null;
   if(!S.learn||typeof S.learn!=="object") S.learn={day:"",ad:0,pron:0,word:0};
   if(!S.dna||typeof S.dna!=="object") S.dna={points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9)};
   if(!Array.isArray(S.dna.traits)) S.dna.traits=[];
+  S.dna.points=Math.max(0,Math.floor(+S.dna.points)||0); S.dna.gen=Math.max(0,Math.floor(+S.dna.gen)||0);
+  S.dna.seed=Number.isFinite(+S.dna.seed)&&+S.dna.seed>0?Math.floor(+S.dna.seed)%2147483648:1234567;
+  S.dna.lastAt=Number.isFinite(+S.dna.lastAt)?Math.min(Date.now(),+S.dna.lastAt):Date.now();
+  S.dna.traits=S.dna.traits.filter(t=>t&&DNA_TRAITS.some(x=>x[0]===t.trait)).slice(-60);
+  S.wallPct=Math.max(0,Math.min(100,+S.wallPct||0)); S.tideWins=Math.max(0,Math.floor(+S.tideWins)||0);
+  S.tideCooldownUntil=Number.isFinite(+S.tideCooldownUntil)?+S.tideCooldownUntil:0;
   if(!S.robots||typeof S.robots!=="object") S.robots={missions:{},daily:{day:"",got:0}};
   if(!S.robots.missions) S.robots.missions={}; if(!S.robots.daily) S.robots.daily={day:"",got:0};
   for(const i in S.robots.missions){ const m=S.robots.missions[i];
@@ -123,8 +129,12 @@ function load(){ let parsed=null;
   checkResearchSilent();
   // 離線冪等：lastSettledAt 唯一結算點，先推進＋存檔先派，reload/多分頁/改時間唔重複領；上限24小時
   const now=Date.now(), from=Number.isFinite(+S.lastSettledAt)?+S.lastSettledAt:(Number.isFinite(+S.lastTick)?+S.lastTick:now);
-  const mins=Math.max(0,Math.min((now-from)/60000,24*60));
-  S.lastSettledAt=Math.max(from,now); S.settlementId=(S.settlementId||0)+1; S.lastTick=now; save();
+  if(!Number.isFinite(+S.tideNextAt)||+S.tideNextAt<=0) S.tideNextAt=now+72*3600000; // v46 獸潮周期遷移
+  const frozen=(now-from)>14*86400000; // v46 離線>14日凍結：資源停更唔結算，回歸獎勵一次
+  const mins=frozen?0:Math.max(0,Math.min((now-from)/60000,24*60));
+  S.lastSettledAt=Math.max(from,now); S.settlementId=(S.settlementId||0)+1; S.lastTick=now;
+  if(frozen){ S.frozenReturnAt=now; S.res.food=Math.min(cap(),S.res.food+200); S.res.gold+=300; S.assistant.report="離線超過14日領土已凍結保護，回歸獎勵糧+200金+300，資源重新開始"; }
+  save();
   if(mins>1){ produce(mins); assistantOffline(mins); save(); } }
 function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return; /* lastSettledAt 只喺離線結算推進，save 唔郁佢防重複領 */ try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
 const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
@@ -622,7 +632,7 @@ function speakWord(){ const w=WORDS[(S.learn.word||0)%WORDS.length];
   try{ const u=new SpeechSynthesisUtterance(w[0]); u.lang="en-US"; speechSynthesis.speak(u); }catch{} }
 const DNA_TRAITS=[["厚甲","獸潮獸HP+15%"],["疾風","獸速+15%"],["利爪","獸傷+20%"],["再生","獸王HP+30%"],["夜眼","戰吼增傷改+65%"],["巨體","獸體型+20%"]];
 function dnaRng(){ S.dna.seed=(S.dna.seed*1103515245+12345)%2147483648; return S.dna.seed/2147483648; }
-function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，唔係每日變`);return;}
+function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，每日周期攞點`);return;}
   S.dna.points-=3; S.dna.gen++;
   const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
   const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+["狼","豬","豹","蟲","魘","狐"][Math.floor(dnaRng()*6)]+"·第"+S.dna.gen+"代";
@@ -774,7 +784,7 @@ function render(){ if(!panel) return;
      return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc} · 已起${S.placed.filter(p=>p.type===b.id).length}座</small></span>
      <button data-new="${b.id}">🏗️起一座</button>
      <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)}</button></div>`;}).join("")+
-   `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%→100%先觸發獸潮`:"先研究砌石工程起城牆"}</small></span>
+   `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%→100%；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
      <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40</button></div>`;
   bodyEl.querySelectorAll("[data-techgo]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.techgo));
   bodyEl.querySelectorAll("[data-new]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new));
@@ -824,7 +834,7 @@ function render(){ if(!panel) return;
   const tideBtn=panel.querySelector("#coreTide");
   const cd=Math.ceil((S.tideCooldownUntil-Date.now())/1000);
   tideBtn.disabled=S.wallPct<100||cd>0;
-  tideBtn.textContent=S.wallPct<100?`🐺 獸潮(牆${Math.floor(S.wallPct)}%)`:cd>0?`🐺 冷卻${cd}s`:"🐺 獸潮出擊!";
+  tideBtn.textContent=S.wallPct<100?`🐺 獸潮將至${tideCountdownText()}(牆${Math.floor(S.wallPct)}%)`:cd>0?`🐺 冷卻${cd}s`:`🐺 提早挑戰x2(${tideCountdownText()})`;
   drawMap();
 }
 function addMainTestPts(n){ try{ const mk="aeno_v3_save", m=JSON.parse(localStorage.getItem(mk)||"{}");
@@ -834,7 +844,11 @@ function toast34(m){ const t=document.getElementById("toast"); if(t){t.textConte
 
 // ---------- 獸潮真射擊：上城牆第三身瞄準 ----------
 let tide=null;
-function startTide(){ if(S.wallPct<100||Date.now()<S.tideCooldownUntil||tide) return;
+function tideCountdownText(){ const ms=Math.max(0,(S.tideNextAt||0)-Date.now()); const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000); return h>0?`${h}小時${m}分`:`${m}分`; }
+function checkTideCycle(){ if(tide||Date.now()<(S.tideNextAt||Infinity)) return;
+  if(S.wallPct>=100){ toast34("🐺 獸潮周期到！自動來襲，上城牆射擊！"); startTide(false); }
+  else { const foodLoss=Math.floor(S.res.food*0.1), goldLoss=Math.floor(S.res.gold*0.05); S.res.food-=foodLoss; S.res.gold-=goldLoss; S.wallPct=Math.max(0,S.wallPct-10); S.tideNextAt=Date.now()+(S.tideCycleMs||72*3600000); save(); render(); toast34(`🐺 獸潮周期到但城牆未滿，野獸搶糧${foodLoss}金${goldLoss}，牆-10%（修滿100%先守得住）`); } }
+function startTide(auto){ if(S.wallPct<100||Date.now()<S.tideCooldownUntil||tide) return; const early=Date.now()<(S.tideNextAt||0);
   panel.classList.remove("open"); window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"battle",ms:6000}}));
   const wrap=document.createElement("div"); wrap.id="tideWrap";
   wrap.innerHTML=`<canvas id="tideCv"></canvas>
@@ -843,7 +857,7 @@ function startTide(){ if(S.wallPct<100||Date.now()<S.tideCooldownUntil||tide) re
   document.body.appendChild(wrap);
   const cv=wrap.querySelector("#tideCv"), ctx=cv.getContext("2d");
   const resize=()=>{cv.width=innerWidth;cv.height=innerHeight;}; resize(); addEventListener("resize",resize);
-  tide={wrap,cv,ctx,beasts:[],shots:[],aim:{x:innerWidth/2,y:innerHeight/3},wall:100,kills:0,
+  tide={early,wrap,cv,ctx,beasts:[],shots:[],aim:{x:innerWidth/2,y:innerHeight/3},wall:100,kills:0,
         wave:0,spawned:0,total:14+Math.min(10,S.tideWins)*2,t0:Date.now(),last:performance.now(),dmgMul:1,over:false,resize};
   // 戰吼：跟讀獸名（打字或語音），啱就標記弱點+增傷
   const wc=wrap.querySelector("#tideWarcry");
@@ -922,20 +936,20 @@ function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)
   requestAnimationFrame(tideLoop);
 }
 function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
-  const kills=tide.kills; removeEventListener("resize",tide.resize); tide.wrap.remove(); tide=null;
+  const kills=tide.kills, early=tide.early; S.tideNextAt=Date.now()+(S.tideCycleMs||72*3600000); removeEventListener("resize",tide.resize); tide.wrap.remove(); tide=null;
   S.wallPct=win?70:35; S.tideCooldownUntil=Date.now()+120000; // 冷卻防刷
-  if(win&&!quit){ S.tideWins++; S.dna.points+=2; addMainTestPts(20+kills); S.res.gold+=100; S.res.food+=60;
-    toast34(`🏆 守城成功！測試分+${20+kills} 金幣+100 糧+60`); }
+  if(win&&!quit){ const mul=early?2:1; S.tideWins++; S.dna.points+=2*mul; addMainTestPts((20+kills)*mul); S.res.gold+=100*mul; S.res.food+=60*mul;
+    toast34(`🏆 守城成功${early?"（主動提早挑戰獎勵x2）":""}！測試分+${(20+kills)*mul} 金幣+${100*mul} 糧+${60*mul}`); }
   else toast34(quit?"撤退，城牆受損要修復":"💥 城牆失守，修復再戰");
   save(); render(); }
 
 load(); buildUI(); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000);
-setInterval(()=>{ produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); robotCollect(); if(Date.now()-(S.dna.lastAt||0)>=10*86400000){S.dna.lastAt=Date.now();S.dna.points++;save();toast34("🧬 DNA周期到：+1點（每100遊戲年，現實封頂10日一代）");} assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
+setInterval(()=>{ produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save(); if(panel.classList.contains("open")) render(); if(techSheet&&techSheet.classList.contains("open")) renderTechSheet(); },1000);
 window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWins,lv:{...S.lv},placed:S.placed.length,built:S.built,
   assistant:{mode:assistMode(),trips:S.assistant.trips,built:S.assistant.built,upgraded:S.assistant.upgraded,log:[...S.assistant.log]}});
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 if(new URLSearchParams(location.search).get("test")==="1") window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,

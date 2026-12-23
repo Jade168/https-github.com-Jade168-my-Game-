@@ -150,7 +150,7 @@ function applyLighting() {
   renderer.toneMappingExposure = L.exposure;
   window.__aenoLighting = world.season ? world.season.id : "";
 }
-function switchPlanet(planet) {
+function switchPlanet(planet) { if(state.boundPlanet&&planet.id!==state.boundPlanet&&!new URLSearchParams(location.search).has("test")) return; // v46 綁定鎖死，switchPlanet 只限測試
   rebuildIsland(world, planet);
   applyLighting();
   placePet();

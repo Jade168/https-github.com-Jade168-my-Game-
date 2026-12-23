@@ -11,6 +11,7 @@ export const state = {
   aeno: 0, // 舊欄位遷移用，載入後清零
   civ: 1,
   planetId: PLANETS[0].id,
+  boundPlanet: null, // v46 註冊首次揀定鎖死；只有機器人去其他星
   unlocked: [PLANETS[0].id],
   lastTick: Date.now()
 };
@@ -29,12 +30,18 @@ export function loadState() {
   state.civ=Math.max(1,Math.min(99,Math.floor(num(state.civ,1))));
   if(!Array.isArray(state.unlocked)||!state.unlocked.length) state.unlocked=[PLANETS[0].id];
   if(!PLANETS.some(p=>p.id===state.planetId)) state.planetId=PLANETS[0].id;
+  // v46 星球綁定遷移：舊檔以現星球為綁定星，唔刪 unlocked 功能（只限 ?test=1 測試切換）
+  if(!PLANETS.some(p=>p.id===state.boundPlanet)) state.boundPlanet=state.player?state.planetId:null;
+  if(state.boundPlanet && !new URLSearchParams(location.search).has("test")) state.planetId=state.boundPlanet;
   state.schemaVersion=SCHEMA_VERSION;
   // 離線冪等：以 lastSettledAt 為唯一結算點，先推進結算點並即時存檔，重載/多分頁唔重複領
   const now=Date.now();
   const from=num(state.lastSettledAt,num(state.lastTick,now));
-  const elapsed=Math.max(0,Math.min(now-from,24*3600*1000));
-  const gained=elapsed>60000?Math.floor((elapsed/1000)*0.02*state.civ):0;
+  const rawElapsed=Math.max(0,now-from);
+  const frozen=rawElapsed>14*24*3600*1000; // v46 離線>14日領土凍結：停產停更，回歸獎勵一次
+  const elapsed=frozen?0:Math.min(rawElapsed,24*3600*1000);
+  const gained=frozen?500*state.civ:(elapsed>60000?Math.floor((elapsed/1000)*0.02*state.civ):0);
+  state.offlineFrozen=frozen; if(frozen) state.returnRewardAt=now;
   state.testPts+=gained;
   state.lastSettledAt=Math.max(from,now); state.lastTick=now;
   state.settlementId=(state.settlementId||0)+1;
@@ -67,7 +74,8 @@ export function planetIndex() {
   return PLANETS.findIndex(p => p.id === state.planetId);
 }
 
-export function unlockNext() {
+export function bindPlanet(id){ if(!state.boundPlanet&&PLANETS.some(p=>p.id===id)){state.boundPlanet=id;state.planetId=id;saveState();} return state.boundPlanet; }
+export function unlockNext() { if(state.boundPlanet&&!new URLSearchParams(location.search).has("test")) return null; // 綁定後玩家唔跳星
   const i = planetIndex();
   const next = PLANETS[i + 1];
   if (next && !state.unlocked.includes(next.id)) {

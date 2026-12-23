@@ -48,14 +48,15 @@ export function hideLoading() {
 export function renderPlanets() {
   const list = $("planetList");
   list.innerHTML = "";
-  PLANETS.forEach(p => {
-    const locked = !state.unlocked.includes(p.id);
+  const testMode=new URLSearchParams(location.search).has("test");
+  (testMode?PLANETS:PLANETS.filter(p=>p.id===(state.boundPlanet||state.planetId))).forEach(p => {
+    const locked = !testMode&&state.boundPlanet&&p.id!==state.boundPlanet;
     const chip = document.createElement("button");
     chip.className = "planet-chip" + (p.id === state.planetId ? " active" : "") + (locked ? " locked" : "");
     const season = seasonForPlanet(p); chip.innerHTML = `<span>${p.flag}</span>${locked ? "🔒 " + p.name : p.name} ${season.emoji}`; // 未解鎖顯示 🔒＋星球名（舊版「？？？」成排睇落似渲染甩漏）
-    chip.title = locked ? "尚未解鎖" : `${p.name} · ${p.language} · ${season.label}`;
+    chip.title = locked ? "已綁定母星，唔可以跳星（機器人先去其他星）" : `${p.name} · ${p.language} · ${season.label}`;
     chip.addEventListener("click", () => {
-      if (locked) { toast("文明等級不足，未解鎖呢個星球", "warn"); return; }
+      if (locked||(!testMode&&state.boundPlanet&&p.id!==state.boundPlanet)) { toast("已綁定母星，唔可以跳星；只有機器人去其他星", "warn"); return; }
       if (p.id === state.planetId) return;
       state.planetId = p.id;
       saveState();
@@ -69,7 +70,7 @@ export function renderPlanets() {
   if (active) active.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
-function stepPlanet(dir) {
+function stepPlanet(dir) { if(state.boundPlanet&&!new URLSearchParams(location.search).has("test")){toast("已綁定母星，唔可以跳星；只有機器人去其他星","warn");return;}
   const unlocked = PLANETS.filter(p => state.unlocked.includes(p.id));
   const i = unlocked.findIndex(p => p.id === state.planetId);
   const next = unlocked[(i + dir + unlocked.length) % unlocked.length];

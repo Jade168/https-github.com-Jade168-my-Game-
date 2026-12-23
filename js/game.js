@@ -1,6 +1,6 @@
 // js/game.js — 遊戲邏輯：動作處理、經濟結算
 import { assistantFor, pickDialog } from "./data.js";
-import { state, addTestPts, saveState, currentPlanet, unlockNext, tryLevelUp, civThreshold } from "./state.js";
+import { state, addTestPts, saveState, currentPlanet, unlockNext, bindPlanet, tryLevelUp, civThreshold } from "./state.js";
 import { refreshStats, setDialog, toast, showUnlock, renderPlanets } from "./ui.js";
 
 export const handlers = {
@@ -11,7 +11,7 @@ export const handlers = {
 
 function onLogin(name) {
   if (!name) { toast("請輸入代號", "warn"); return; }
-  state.player = name;
+  state.player = name; bindPlanet(state.planetId); // v46 註冊首次綁定母星鎖死
   saveState();
   import("./ui.js").then(ui => { ui.showGame(); });
   refreshStats();
