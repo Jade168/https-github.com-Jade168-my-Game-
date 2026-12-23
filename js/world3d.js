@@ -218,14 +218,14 @@ function decorateIsland(group, rawPlanet) {
 
   // 浮島本體：草地圓柱側面（頂蓋由地形網格取代——地形最低 0.05，頂蓋唔會穿出嚟）
   // ＋分層岩錐（動漫浮島感）
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(26, 23, 3, 48), grassMat);
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(48, 44, 3, 64), grassMat);
   island.position.y = -1.5;
   island.receiveShadow = true;
   group.add(island);
-  const under1 = new THREE.Mesh(new THREE.ConeGeometry(23, 13, 48, 1, true), rockMat);
+  const under1 = new THREE.Mesh(new THREE.ConeGeometry(44, 16, 64, 1, true), rockMat);
   under1.position.y = -9.5; under1.rotation.x = Math.PI;
   group.add(under1);
-  const under2 = new THREE.Mesh(new THREE.ConeGeometry(14, 11, 32, 1, true), rockDark);
+  const under2 = new THREE.Mesh(new THREE.ConeGeometry(26, 13, 48, 1, true), rockDark);
   under2.position.y = -17; under2.rotation.x = Math.PI;
   group.add(under2);
   const tip = ball(1.6, crystalMat, 10);

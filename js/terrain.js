@@ -12,11 +12,11 @@
 import * as THREE from "three";
 import { TOON_RAMP } from "./toon.js";
 
-export const ISLAND_TOP_R = 26; // 島頂半徑（同舊圓盤一致）
+export const ISLAND_TOP_R = 48; // v48 大世界：島頂半徑48，領土可擴到44發展幾十年 // 島頂半徑（同舊圓盤一致）
 const BASE_Y = 0.05;            // 地形最低高度（島緣）
 const HILL_AMP = 2.05; // v32 起伏加大（丘陵剪影更出；屋/出生 pad 不變）           // 起伏總幅度（丘陵波長約 15 單位，斜度多數 10–15°）
 const BUMP = { x: -13, z: -6, r: 9.5, h: 1.25 }; // v32 背景大丘加高 // 背景大丘（遠景剪影，出生點望過去有山形）
-const RINGS = 72, SECTORS = 144; // 徑向網格：約 1 萬頂點，手機夠用
+const RINGS = 96, SECTORS = 160; // 徑向網格：約 1 萬頂點，手機夠用
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 function smoothstep(a, b, x) {
@@ -152,7 +152,7 @@ function paintVertexColors(geo, planet, heightAt, seed) {
     if (sAmt > 0) c.lerp(rock, sAmt);
     // 島緣沙灘
     const r = Math.hypot(x, z);
-    const rimAmt = smoothstep(23, 26, r) * 0.7;
+    const rimAmt = smoothstep(42, 48, r) * 0.7;
     if (rimAmt > 0) c.lerp(sand, rimAmt);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
   }

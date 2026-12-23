@@ -534,3 +534,7 @@ canvas { display: block; }
 #edgeHint47 button{min-height:40px;padding:6px 14px;border-radius:999px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 13px var(--font)}
 #offline47,#tutorial47{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:65;max-height:25dvh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:rgba(10,16,34,.97);border:1px solid #ffd76a;border-radius:16px;padding:12px;color:var(--txt);font-size:13px;line-height:1.5}
 #offline47 button,#tutorial47 button{min-height:44px;border-radius:11px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 14px var(--font)}
+
+/* v48 助手面板避開搖桿（觸控裝置搖桿頂208px） */
+@media (pointer:coarse){ #assistantPanel{ bottom:calc(216px + env(safe-area-inset-bottom,0px)); } }
+@media (pointer:coarse) and (max-height:500px){ #assistantPanel .live2d-canvas{ display:none; } }

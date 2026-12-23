@@ -109,12 +109,13 @@ function load(){ let parsed=null;
     else if(o){ o.budget=Math.max(0,Math.min(900,+o.budget)); o.spent=Math.max(0,Math.min(o.budget,+o.spent||0)); } }
   if(!S.assistant.order) S.assistant.mode="stop"; // 舊全自動遷移：冇主人工作單就停，唔亂使錢
   if(!S.territory||typeof S.territory!=="object") S.territory={r:12,expansions:0};
-  S.territory.r=Math.max(12,Math.min(20,+S.territory.r||12)); S.territory.expansions=Math.max(0,Math.floor(+S.territory.expansions||0));
+  S.territory.r=Math.max(12,Math.min(44,+S.territory.r||12)); // v48 領土上限44
+  S.territory.expansions=Math.max(0,Math.floor(+S.territory.expansions||0));
   if(!Array.isArray(S.territory.explored)) S.territory.explored=["0,0","1,0","-1,0","0,1","0,-1","1,1","1,-1","-1,1","-1,-1","2,0","-2,0","0,2","0,-2","2,1","2,-1","-2,1","-2,-1","1,2","1,-2","-1,2","-1,-2","3,0","-3,0","0,3","0,-3"];
-  S.territory.explored=[...new Set(S.territory.explored.filter(k=>/^-?\d+,-?\d+$/.test(k)))].slice(0,121);
+  S.territory.explored=[...new Set(S.territory.explored.filter(k=>/^-?\d+,-?\d+$/.test(k)))].slice(0,600);
   if(!S.territory.explored.includes("0,0")) S.territory.explored.push("0,0");
   if(!Array.isArray(S.territory.owned)) S.territory.owned=[...S.territory.explored]; // 舊檔已探索格視為已佔領，唔刪建築
-  S.territory.owned=[...new Set(S.territory.owned.filter(k=>/^-?\d+,-?\d+$/.test(k)&&S.territory.explored.includes(k)))].slice(0,121);
+  S.territory.owned=[...new Set(S.territory.owned.filter(k=>/^-?\d+,-?\d+$/.test(k)&&S.territory.explored.includes(k)))].slice(0,600);
   if(!S.territory.owned.includes("0,0")) S.territory.owned.push("0,0");
   S.fragments=Math.max(0,Math.floor(+S.fragments)||0);
   if(!S.market||typeof S.market!=="object") S.market={day:"",vol:0};
@@ -198,6 +199,8 @@ function newCost(b){ const n=S.placed.filter(p=>p.type===b.id).length, m=Math.po
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(20*m); return o; }
 const costText=c=>Object.entries(c).map(([k,v])=>`${RES.find(r=>r[0]===k)[2]}${v}`).join(" ");
 const canAfford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
+const lackText=c=>Object.entries(c).filter(([k,v])=>S.res[k]<v).map(([k,v])=>RES.find(r=>r[0]===k)[2]+Math.ceil(v-S.res[k])).join(" "); // v48 灰掣寫缺幾多
+const lackSuffix=c=>canAfford(c)?"":"（缺 "+lackText(c)+"）";
 let assistantActing=false;
 function pay(c){ for(const k in c) S.res[k]-=c[k];
   if(assistantActing&&S.assistant.order) S.assistant.order.spent=(S.assistant.order.spent||0)+Object.values(c).reduce((a,b)=>a+b,0); }
@@ -440,6 +443,7 @@ function rebuildPlaced(animateLast=false){
   S.placed.forEach((p,i)=>{ const m=makeBuildingMesh(p.type,p.lv||S.lv[p.type]);
     m.position.set(p.x,groundY(p.x,p.z),p.z); m.rotation.y=p.rot||0; placedGroup.add(m);
     if(animateLast&&i===S.placed.length-1) anims.push({obj:m,t0:performance.now(),base:m.userData.baseScale}); });
+  window.__aenoColliders=S.placed.filter(p=>p.type!=="farm").map(p=>({x:p.x,z:p.z,r:((BUILDINGS.find(b=>b.id===p.type)||{}).foot||1.8)*0.85})); // v48 碰撞圈俾main推開主角/寵物
   return true;
 }
 function waitBridge(){ if(rebuildPlaced()) return; let n=0;
@@ -551,11 +555,12 @@ function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacem
 
 
 // ---------- v41 領土/變異/機器人 ----------
-const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.6,n);return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(80*m)};};
+const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.5,n); // v48 八步擴到44，成本1.5倍遞增幾十年節奏
+ return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(80*m)};};
 function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored||["0,0"]); const cand=[];
   for(const k of seen){ const [gx,gz]=k.split(",").map(Number);
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=gx+dx,nz=gz+dz,nk=nx+","+nz;
-      if(!seen.has(nk)&&Math.abs(nx)<=5&&Math.abs(nz)<=5&&Math.hypot(nx*4,nz*4)<=20) cand.push([Math.hypot(nx,nz),nk,nx,nz]); } }
+      if(!seen.has(nk)&&Math.abs(nx)<=11&&Math.abs(nz)<=11&&Math.hypot(nx*4,nz*4)<=44) cand.push([Math.hypot(nx,nz),nk,nx,nz]); } }
   if(!cand.length){ if(!silent) toast34("附近格仔探索晒"); return false; }
   cand.sort((a,b)=>a[0]-b[0]); const pick=(targetKey&&cand.find(c=>c[1]===targetKey))||cand[0]; const [,nk,nx,nz]=pick;
   assistJob(nx*4,nz*4,"explore"); flashTile47(nx,nz,0x46e6a0); // 助手行去嗰格，格亮起
@@ -571,10 +576,10 @@ function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored|
   save(); render(); drawMap(); updateShadow3D(); updateClaimPreview3D();
   if(!silent) toast34(`🧭 探索格 ${nk}：${kind[0]}，資源+${got}，佔領後先建得${Math.abs(nx*31+nz*17)%7===0?"，執到碎片+1":""}`);
   return true; }
-function expandTerritory(){ if(S.territory.r>=20){toast34("領土已到島邊上限");return;}
+function expandTerritory(){ if(S.territory.r>=44){toast34("領土已到大城上限半徑44");return;}
   if(!hasTech("masonry")){toast34("🔒 先研究砌石工程先擴土");return;}
   const c=expandCost(); if(!canAfford(c)){toast34("擴土資源唔夠，要 "+costText(c));return;}
-  pay(c); S.territory.r=Math.min(20,S.territory.r+2); S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
+  pay(c); S.territory.r=Math.min(44,S.territory.r+4); S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
   updateShadow3D(); updateClaimPreview3D(); toast34(`🗺️ 開拓成功！領土半徑 ${S.territory.r}，新地探索佔領後可建造`); }
 function claimCost(){ return {food:60,wood:50,gold:40}; }
 // 佔領候選＋選格預覽：玩家撳之前睇到揀邊格、相鄰佔領定遠格買地、幾錢，3D金框跟地形標住嗰格；可換一格
@@ -633,12 +638,12 @@ function updateShadow3D(){ const br=bridge(); if(!br) return;
     shadow3D.material.dispose(); shadow3D.geometry.dispose(); shadowDisposals++; shadow3D=null; }
   const cv=document.createElement("canvas"); cv.width=cv.height=220; const x=cv.getContext("2d");
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
-  for(let gx=-5;gx<=5;gx++) for(let gz=-5;gz<=5;gz++){ const k=gx+","+gz;
+  for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const k=gx+","+gz;
     x.fillStyle=owned.has(k)?"rgba(0,0,0,0)":seen.has(k)?"rgba(20,20,40,0.45)":"rgba(0,0,10,0.78)";
-    x.fillRect((gx+5.5)*20,(gz+5.5)*20,20,20); }
+    x.fillRect((gx+11.5)*(220/23),(gz+11.5)*(220/23),220/23,220/23); }
   const tex=new THREE.CanvasTexture(cv);
   // 跟地形：平面切88x88格，每頂點貼 heightAt+0.18，唔再係 y=0.35 平面穿山/浮空
-  const geo=new THREE.PlaneGeometry(44,44,88,88); geo.rotateX(-Math.PI/2);
+  const geo=new THREE.PlaneGeometry(92,92,92,92); geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,groundY(pos.getX(i),pos.getZ(i))+0.18);
   geo.computeVertexNormals(); geo.computeBoundingBox();
@@ -921,10 +926,10 @@ function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt)
 function drawMap(){ const x=mapCv.getContext("2d"); x.fillStyle="#05070f"; x.fillRect(0,0,120,84);
   const seen=new Set(S.territory.explored||["0,0"]), ownedSet=new Set(S.territory.owned||[]);
   const sel=claimPreview();
-  for(let gx=-5;gx<=5;gx++) for(let gz=-5;gz<=5;gz++){ const px=60+gx*10-5, py=42+gz*7-3.5, k=gx+","+gz;
-    x.fillStyle=!seen.has(k)?"#000":ownedSet.has(k)?"#2f6b33":"#4a4a55"; x.fillRect(px,py,9,6);
-    if(sel&&sel.k===k){ x.strokeStyle="#ffd76a"; x.lineWidth=2; x.strokeRect(px,py,9,6); } }
-  const rr=20+S.territory.r*1.6; x.strokeStyle="#ffd76a"; x.lineWidth=2; x.beginPath(); x.ellipse(60,42,rr,rr*0.7,0,0,7); x.stroke();
+  for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const px=60+gx*5-2.5, py=42+gz*3.5-1.75, k=gx+","+gz;
+    x.fillStyle=!seen.has(k)?"#000":ownedSet.has(k)?"#2f6b33":"#4a4a55"; x.fillRect(px,py,4.5,3);
+    if(sel&&sel.k===k){ x.strokeStyle="#ffd76a"; x.lineWidth=2; x.strokeRect(px,py,4.5,3); } }
+  const rr=8+S.territory.r*1.05; x.strokeStyle="#ffd76a"; x.lineWidth=2; x.beginPath(); x.ellipse(60,42,rr,rr*0.7,0,0,7); x.stroke();
   x.font="14px sans-serif"; x.fillText("🏠",52,40); x.fillText("🧱",52,72); x.fillText("👧🏻",64,52);
   x.fillStyle="#fff"; x.font="9px sans-serif"; x.fillText(`城牆${Math.floor(S.wallPct)}%`,40,12); }
 function render(){ if(!panel) return;
@@ -942,16 +947,16 @@ function render(){ if(!panel) return;
   const dc47=dualCycle47();
   bodyEl.innerHTML=`<div class="core-b"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（升級房屋 +2上限，招募加工人）</small></span>
-    <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>👷招募 ${costText(recruitCost47())}</button></div>`+
+    <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
    `<div class="core-rates">產出/分鐘 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
    BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100, un=buildingUnlocked(b), t=techOf(b.tech);
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
      return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc} · 已起${S.placed.filter(p=>p.type===b.id).length}座</small></span>
      <button data-new="${b.id}">🏗️起一座</button>
-     <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)}</button></div>`;}).join("")+
+     <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)+lackSuffix(c)}</button></div>`;}).join("")+
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
-     <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40</button></div>`;
+     <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40${S.res.stone<40?"（缺 🪨"+Math.ceil(40-S.res.stone)+"）":""}</button></div>`;
   bodyEl.querySelectorAll("[data-techgo]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.techgo));
   bodyEl.querySelectorAll("[data-new]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new));
   bodyEl.querySelectorAll("[data-up]").forEach(el=>el.onclick=()=>{ const b=BUILDINGS.find(x=>x.id===el.dataset.up), c=costOf(b);
@@ -965,11 +970,11 @@ function render(){ if(!panel) return;
   const rep=bodyEl.querySelector("#coreRepair");
   if(rep) rep.onclick=()=>{ repairWall47();
     if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
-  bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/20 · 已探索${(S.territory.explored||[]).length}格<small>黑影未探索唔建得；探索相鄰格揭地形攞資源，擴土先建得遠</small></span>
-    <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20</button>
-    <button id="coreExpand" title="${S.territory.r>=20?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=20||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost()):"先研究砌石工程"}</button></div>
+  bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>黑影未探索唔建得；探索相鄰格揭地形攞資源，擴土先建得遠</small></span>
+    <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
+    <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）</small></span>
-    <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異</button></div>
+    <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，3D金框標住，撳之前睇清楚）`:"半徑內冇可佔領格，先探索或擴土";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
    <div class="core-b"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>

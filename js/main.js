@@ -13,7 +13,7 @@ import { createPostFX } from "./postfx.js";
 import { createDirector } from "./cinematic.js";
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xffe3bb, 35, 130); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
+scene.fog = new THREE.Fog(0xffe3bb, 60, 240); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1200);
 camera.position.set(3.6, 3.4, 6.2); // 第 1 步：預設拉近（有效距離約 7.4，之前約 11.9，公仔大返約 1.6 倍）
@@ -85,7 +85,7 @@ let avatar = null;         // 被操控移動嘅 Object3D（優先玩家公仔�
 let clock = new THREE.Clock();
 const director = createDirector({ camera, controls, getAvatar: () => avatar });
 
-const ISLAND_R = 23;       // 可行走半徑（浮島頂半徑 26，留邊）
+const ISLAND_R = 45; // v48 可行走半徑45（島頂48留邊），玩家行得出小框去新地       // 可行走半徑（浮島頂半徑 26，留邊）
 // 行走 2.6 m/s：舊 3.4 m/s 係競步速度，步頻要 4.2 步/秒先跟得上地面，
 // 睇落急促；2.6 m/s 配速度對齊步頻約 3.2 步/秒，步態自然啲。
 const WALK_SPEED = 2.6, RUN_SPEED = 6.8;
@@ -177,6 +177,19 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyE" && playerCtl) playerCtl.playEmote("agree");
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
+// v48 切頁黏鍵：blur/隱藏即清鍵盤+搖桿，返嚟唔會自己行
+const resetInput48 = () => { for (const k in keys) keys[k] = false; joy.x = 0; joy.y = 0; joy.active = false; if (window.__aenoJoyReset) window.__aenoJoyReset(); };
+window.addEventListener("blur", resetInput48);
+document.addEventListener("visibilitychange", () => { if (document.hidden) resetInput48(); });
+// v48 建築碰撞：圓形推開可沿牆滑，城牆環唔加（未有城門防困死）
+function resolveCollisions48(obj) {
+  for (let i = 0; i < 2; i++) for (const c of window.__aenoColliders || []) {
+    let dx = obj.position.x - c.x, dz = obj.position.z - c.z;
+    const min = c.r + 0.35; let d = Math.hypot(dx, dz);
+    if (d < min) { if (d < 1e-4) { dx = 1; dz = 0; d = 1; }
+      obj.position.x = c.x + dx / d * min; obj.position.z = c.z + dz / d * min; }
+  }
+}
 
 const joy = { x: 0, y: 0, active: false };
 function initJoystick() {
@@ -198,7 +211,9 @@ function initJoystick() {
   base.addEventListener("pointerdown", e => { pid = e.pointerId; base.setPointerCapture(pid); handle(e); });
   base.addEventListener("pointermove", e => { if (e.pointerId === pid) handle(e); });
   const end = e => { if (e.pointerId === pid) { pid = null; joy.x = 0; joy.y = 0; joy.active = false; setKnob(0, 0); } };
+  window.__aenoJoyReset = () => { pid = null; setKnob(0, 0); };
   base.addEventListener("pointerup", end);
+  base.addEventListener("lostpointercapture", end);
   base.addEventListener("pointercancel", end);
 }
 
@@ -254,7 +269,7 @@ function updateMovement(dt) {
     }
   }
   // 第 8 輪 v27：每幀 clamp（唔只係郁緊嗰陣）＋跟地形上落
-  clampToIsland(avatar);
+  resolveCollisions48(avatar); clampToIsland(avatar);
   if (world && world.heightAt) avatar.position.y = world.heightAt(avatar.position.x, avatar.position.z);
   if (playerCtl && avatar === playerCtl.object) playerCtl.setLocomotion(speed01);
 }
@@ -283,7 +298,7 @@ function updatePetFollow(dt, t) {
       pet.position.addScaledVector(dir, Math.min(jd, RUN_SPEED * 0.85 * dt));
       pet.rotation.y = angleLerp(pet.rotation.y, headingFor(pet, dir.x, dir.z), Math.min(1, dt * 10));
     }
-    clampToIsland(pet);
+    resolveCollisions48(pet); clampToIsland(pet);
     if (world && world.heightAt) pet.position.y = world.heightAt(pet.position.x, pet.position.z);
     return;
   }
@@ -302,7 +317,7 @@ function updatePetFollow(dt, t) {
     pet.rotation.y = angleLerp(pet.rotation.y, targetRot, Math.min(1, dt * 10));
   }
   // 第 8 輪 v27：寵物跟隨都唔可以出島（跟班錨點喺玩家身後，玩家企邊嗰陣錨點可以向外）
-  clampToIsland(pet);
+  resolveCollisions48(pet); clampToIsland(pet);
   if (world && world.heightAt) pet.position.y = world.heightAt(pet.position.x, pet.position.z);
 }
 
