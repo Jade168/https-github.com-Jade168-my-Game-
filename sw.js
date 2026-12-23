@@ -4,7 +4,7 @@
 // v33：大檔唔入 precache——舊版 install 預載 16 份雪凛分檔＋GLB 約 11MB，
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
-const CACHE = "aeno-v3-43";
+const CACHE = "aeno-v3-44p0";
 const ASSETS = [
   "./", "./index.html", "./style.css",
   "./manifest.json", "./planets.json",

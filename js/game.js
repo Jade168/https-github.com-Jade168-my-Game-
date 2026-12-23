@@ -54,17 +54,14 @@ function onAction(action) {
       if (window.__aenoBuild35) window.__aenoBuild35.open();
       else toast("建造系統載入中，等陣再撳", "warn");
       break;
-    case "robot": {
-      const gain = 30 * state.civ;
-      addTestPts(gain);
-      setDialog("🤖 機器人完成探索任務，帶咗資源返嚟！");
-      toast(`探索 +${gain} 測試分`, "ok");
+    case "robot":
+      // v44：單一派遣入口喺領地面板（要科技+抽20%成本+每日上限），舊入口唔再免費派分防刷
+      setDialog("🤖 機器人派遣去領地面板：研究機器人科技後抽資源20%作成本先出發。");
+      toast("去🏰領地面板派遣機器人", "ok");
       break;
-    }
     case "study":
-      addTestPts(8 * state.civ);
       setDialog(pickDialog("study", planet, assistant));
-      toast(`語言學習 +${8 * state.civ} 測試分`, "ok");
+      toast("去🏰領地面板做廣告發音，每日有上限", "ok");
       break;
     case "mutate":
       setDialog(pickDialog("mutate", planet, assistant));
