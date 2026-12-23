@@ -1,9 +1,10 @@
-// js/core34.js — v44 大改：3D黑影/格仔佔領買地/助手探索/星球差異碎片/交易所模擬/廣告發音（v43 格仔探索/建築佔地/變異入戰鬥（v42 機器人抽20%成本修正（v41 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
+// js/core34.js — v45-live2d-blackhole-workers：工人分配/黑洞移民（表情層 js/live2d.js）（v44 大改：3D黑影/格仔佔領買地/助手探索/星球差異碎片/交易所模擬/廣告發音（v43 格仔探索/建築佔地/變異入戰鬥（v42 機器人抽20%成本修正（v41 地基：助手工作單／測試分隔離／離線冪等／存檔統一（v38 領地／放置核心／獸潮射擊＋真建造＋科技樹＋動物助手自動工作（大綱第6條）
 // v38：助手永遠自動收資源、半自動建造/升級/研究；玩家唔使每分鐘上線，離線助手照做（上限24小時），返嚟有工作報告。
 // v36：育成唔係亂建——45億年前原始荒野起步，科技樹前置＋時代清單先解鎖建築（參考人類黎明/Civilization/AoE）。
 // v34 病根：舊「建造」掣只扣100 AENO出字、領地同建造冇接、建築只係數字唔入場景，玩家唔知建咩。
 // 獨立存檔 aeno_v3_core34，唔郁舊存檔；AENO 真幣／登入／母鑰成套排最後，呢度只派測試分。
 import * as THREE from "three";
+import { JOBS, defaultAlloc, sanitizeAlloc, adjustAlloc, autoAlloc, allocIdle, GATHER, buildSpeedMul } from "./workers.js";
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
   { id:"house", name:"茅屋·房屋", icon:"🏠", desc:"人口上限", tech:"fire", base:{wood:60,stone:40}, foot:1.6 },
@@ -51,11 +52,11 @@ const BEASTS = [
 ];
 let S = null;
 function fresh(){ return {
-  schemaVersion:2, settlementId:0, lastSettledAt:Date.now(), overflow:{},
+  schemaVersion:3, settlementId:0, lastSettledAt:Date.now(), overflow:{},
   res:{wood:800,stone:800,iron:800,food:800,gold:2000},
   lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
   tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
-  workers:4, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
+  workers:4, workerAlloc:defaultAlloc(), blackhole:{stage:0,helpers:0,migratedAt:0,appliedAt:0}, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0,
   placed:[], built:0, territory:{r:12,expansions:0,owned:null, explored:["0,0","1,0","-1,0","0,1","0,-1","1,1","1,-1","-1,1","-1,-1","2,0","-2,0","0,2","0,-2","2,1","2,-1","-2,1","-2,-1","1,2","1,-2","-1,2","-1,-2","3,0","-3,0","0,3","0,-3"]}, dna:{points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9),lastAt:Date.now()}, robots:{missions:{},daily:{day:"",got:0}}, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
   fragments:0, market:{day:"",vol:0}, learn:{day:"",ad:0,pron:0,word:0}, assistant:{mode:"stop",order:null,log:[],trips:0,built:0,upgraded:0,researched:0,collected:{},lastCollect:0,lastWork:0,report:"等主人交低工作單先開工"}, // v38 大綱第6條動物助手
   lastTick:Date.now(), createdAt:Date.now()
@@ -63,7 +64,7 @@ function fresh(){ return {
 function load(){ let parsed=null;
   try{ const r=localStorage.getItem(KEY); if(r) parsed=JSON.parse(r); }
   catch{ try{localStorage.setItem(KEY+"_corrupt_"+Date.now(),localStorage.getItem(KEY)||"");}catch{} }
-  if(parsed&&+parsed.schemaVersion>2){ S=Object.assign(fresh(),parsed); S.readOnly=true; return; }
+  if(parsed&&+parsed.schemaVersion>3){ S=Object.assign(fresh(),parsed); S.readOnly=true; return; }
   S=parsed?Object.assign(fresh(),parsed):fresh();
   S.res=Object.assign(fresh().res,S.res); S.lv=Object.assign(fresh().lv,S.lv);
   if(!Array.isArray(S.placed)) S.placed=[];
@@ -80,7 +81,7 @@ function load(){ let parsed=null;
   for(const b of BUILDINGS){ if((S.lv[b.id]||0)>0||S.placed.some(p=>p.type===b.id)){
     let t=TECHS.find(x=>x.id===b.tech); const grant=x=>{ if(!x||S.tech[x.id])return; x.req.forEach(r=>grant(TECHS.find(y=>y.id===r))); S.tech[x.id]=true; }; grant(t); } }
   // v39 存檔消毒＋統一版本
-  S.schemaVersion=2; if(!S.overflow||typeof S.overflow!=="object") S.overflow={};
+  S.schemaVersion=3; if(!S.overflow||typeof S.overflow!=="object") S.overflow={};
   for(const k in S.res) S.res[k]=Number.isFinite(+S.res[k])?Math.max(0,+S.res[k]):0;
   for(const k in S.lv) S.lv[k]=Number.isFinite(+S.lv[k])?Math.max(0,Math.min(100,Math.floor(+S.lv[k]))):0;
   S.testPts=Number.isFinite(+S.testPts)?Math.max(0,+S.testPts):0;
@@ -89,6 +90,13 @@ function load(){ let parsed=null;
       m.testPts=(Number.isFinite(+m.testPts)?+m.testPts:0)+S.testPts; localStorage.setItem(mk,JSON.stringify(m)); }catch{}
     S.testPts=0; S.testPtsMerged=true; }
   S.workers=4+Math.max(0,(S.lv.house||2)-2)*2;
+  // v45 工人分配：舊檔冇就預設，總和 clamp ≤ 工人上限，唔清檔唔刪建築
+  S.workerAlloc=sanitizeAlloc(S.workerAlloc&&typeof S.workerAlloc==="object"?S.workerAlloc:defaultAlloc(),S.workers);
+  if(!S.blackhole||typeof S.blackhole!=="object") S.blackhole={stage:0,helpers:0,migratedAt:0,appliedAt:0};
+  S.blackhole.stage=Math.max(0,Math.min(4,Math.floor(+S.blackhole.stage)||0));
+  S.blackhole.helpers=S.blackhole.stage>=4?3:0;
+  S.blackhole.migratedAt=Number.isFinite(+S.blackhole.migratedAt)?+S.blackhole.migratedAt:0;
+  S.blackhole.appliedAt=Number.isFinite(+S.blackhole.appliedAt)?+S.blackhole.appliedAt:0;
   if(!S.assistant.order||typeof S.assistant.order!=="object") S.assistant.order=null;
   { const o=S.assistant.order;
     if(o&&(!Number.isFinite(+o.budget)||!Number.isFinite(+o.expiresAt)||Date.now()>=o.expiresAt)){ S.assistant.order=null; }
@@ -121,9 +129,14 @@ function load(){ let parsed=null;
 function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return; /* lastSettledAt 只喺離線結算推進，save 唔郁佢防重複領 */ try{localStorage.setItem(KEY,JSON.stringify(S));}catch{} }
 const cap=()=>1000+500*Math.max(0,S.lv.warehouse);
 const eraBonus=()=>{ const days=(Date.now()-S.createdAt)/86400000; return Math.max(0,0.5-days*0.01); }; // 時代加成封頂+50%逐漸降至0
-function rates(){ const b=1+eraBonus(), g=id=>S.lv[id]>0?Math.pow(S.lv[id],0.65):0;
-  return { wood:25*g("lumber")*b/60, stone:20*g("quarry")*b/60, iron:8*g("ironmine")*b/60,
-           food:(35*g("farm")*b-20)/60, gold:(10*g("house")+18*g("market")+30*g("factory"))/60 }; } // 每現實分鐘
+function bhMul(){ return S.blackhole&&S.blackhole.stage>=4?1.15:1; } // 黑洞移民後產出+15%（模擬，唔掂真AENO）
+function rates(){ const b=(1+eraBonus())*bhMul(), g=id=>S.lv[id]>0?Math.pow(S.lv[id],0.65):0, a=S.workerAlloc||defaultAlloc();
+  // 工人直接採集（唔乘時間流速）＋建築產出；糧食消耗跟工人數（4人=舊版20/分鐘）
+  return { wood:(25*g("lumber")+GATHER.wood*(a.wood||0))*b/60,
+           stone:(20*g("quarry")+GATHER.stone*(a.stone||0))*b/60,
+           iron:(8*g("ironmine")+(hasTech("bronze")?GATHER.iron*(a.iron||0):0))*b/60,
+           food:(35*g("farm")*b+GATHER.food*(a.food||0)*b-5*S.workers)/60,
+           gold:((10*g("house")+18*g("market")+30*g("factory"))*b+GATHER.gold*(a.gold||0))/60 }; } // 每現實分鐘
 function produce(mins){ const r=rates(), c=cap();
   for(const k in r){ const lim=k==="gold"?999999:c, raw=S.res[k]+r[k]*mins;
     if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); // 滿倉溢出有紀錄，唔靜默丟棄
@@ -151,7 +164,7 @@ function nextEraHint(){ const i=ERAS.indexOf(currentEra()); if(i>=ERAS.length-1)
   e.tech.forEach(t=>{ if(!hasTech(t)) miss.push("研究"+techOf(t).name); });
   Object.entries(e.build).forEach(([id,n])=>{ if(builtCount(id)<n) miss.push("起"+BUILDINGS.find(b=>b.id===id).name); });
   return `下一時代「${e.name}」：${miss.join("、")||"就快到"}`; }
-function researchSecs(t){ const lab=S.lv.lab||0; return Math.max(10,Math.round(t.secs/(1+lab*0.25))); }
+function researchSecs(t){ const lab=S.lv.lab||0; return Math.max(10,Math.round(t.secs/((1+lab*0.25)*buildSpeedMul(S.workerAlloc||{})))); } // 建築工人加速研究
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
     S.tech[S.research.id]=true; S.research=null; save();
     toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}`); render(); renderBuildSheet(); renderTechSheet(); } }
@@ -186,7 +199,7 @@ function assistantCollect(scale=1){
   if(!orderActive()) return null;
   const pool=["wood","stone","food"]; if(hasTech("bronze")) pool.push("iron");
   const k=pool.sort((a,b)=>S.res[a]/cap()-S.res[b]/cap())[0];
-  const amt=Math.min(cap()-S.res[k],Math.max(1,Math.round((2+S.workers/2)*scale)));
+  const amt=Math.min(cap()-S.res[k],Math.max(1,Math.round((2+S.workers/2+(S.blackhole?S.blackhole.helpers:0))*scale))); // 黑洞移民3隻助手幫收集
   if(amt<=0) return null;
   S.res[k]+=amt; S.assistant.trips++;
   S.assistant.collected[k]=(S.assistant.collected[k]||0)+amt;
@@ -614,7 +627,7 @@ function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3�
   const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
   const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+["狼","豬","豹","蟲","魘","狐"][Math.floor(dnaRng()*6)]+"·第"+S.dna.gen+"代";
   S.dna.traits.push({gen:S.dna.gen,name,trait:t[0],effect:t[1],at:Date.now()});
-  save(); render(); toast34(`🧬 變異第${S.dna.gen}代：${name}【${t[0]}】${t[1]}（隨機生成，開發者都唔知）`); }
+  save(); render(); window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"surprised",ms:3000}})); toast34(`🧬 變異第${S.dna.gen}代：${name}【${t[0]}】${t[1]}（隨機生成，開發者都唔知）`); }
 const PLANETS20=Array.from({length:20},(_,i)=>({name:["春芽","夏海","秋楓","冬雪"][i%4]+"星"+(Math.floor(i/4)+1),
   season:["spring","summer","autumn","winter"][i%4],res:["wood","food","iron","stone"][i%4],
   bonus:1+((i*37)%5)*0.1,frag:0.15+((i*13)%4)*0.1}));
@@ -635,6 +648,42 @@ function robotCollect(){ const now=Date.now(); let got=0;
     const pl=PLANETS20[+i]; if(pl&&Math.random()<pl.frag){S.fragments++; toast34("🧩 機器人帶回碎片+1（總"+S.fragments+"）");}
     delete S.robots.missions[i]; } }
   if(got){save();render();toast34(`🤖 機器人回報資源 +${got}`);} return got; }
+
+// ---------- v45 工人分配＋黑洞移民 ----------
+// 工人分配（大綱第12條）：總數守恆，餘下待命；調配即刻影響產出/研究速度。
+function setWorkerJob(job,delta){ S.workerAlloc=adjustAlloc(S.workerAlloc,S.workers,job,delta); save(); render(); }
+function autoWorkers(){ S.workerAlloc=autoAlloc(S.workers); save(); render(); toast34("👷 工人已自動分配（伐木/農作/採石優先）"); }
+// 黑洞移民（大綱第8/9條模擬版）：里程碑分四步——顯示面板→申請→名單→FTL移民。
+// 真全球AENO流通量/真移民費/登入母鑰屬安全套最後，呢度只用金幣+碎片模擬，唔派真AENO。
+// 每步一次性 flag（stage 只進唔退），連撳/重載唔重複扣；確認要撳兩次（防誤撳），取消唔扣。
+const BH_STAGES=[
+ {name:"顯示全球資訊面板", tech:"engineering", frag:2, cost:{gold:300}},
+ {name:"接受移民申請", tech:"robotics", frag:5, cost:{gold:800,iron:200}},
+ {name:"決定移民名單", tech:"quantum", frag:8, cost:{gold:2000}},
+ {name:"FTL移民黑洞孤島", tech:"quantum", frag:12, tide:3, cost:{food:500}}, // 另收金幣1%手續費（最低1000，模擬）
+];
+let bhConfirmUntil=0;
+function bhNext(){ return BH_STAGES[S.blackhole.stage]||null; }
+function bhFee(){ return S.blackhole.stage===3?Math.max(1000,Math.ceil(S.res.gold*0.01)):0; }
+function bhCost(){ const n=bhNext(); if(!n) return {}; const c={...n.cost}; if(bhFee()) c.gold=(c.gold||0)+bhFee(); return c; }
+function bhBlocker(){ const n=bhNext(); if(!n) return "已移民黑洞孤島";
+  if(!hasTech(n.tech)) return "先研究"+techOf(n.tech).name;
+  if(S.fragments<n.frag) return `碎片 ${S.fragments}/${n.frag}（探索/機器人攞）`;
+  if(n.tide&&S.tideWins<n.tide) return `守城勝 ${S.tideWins}/${n.tide}`;
+  if(!canAfford(bhCost())) return "資源唔夠，要 "+costText(bhCost());
+  return ""; }
+function blackholeStep(){ const n=bhNext(); if(!n){ toast34("🕳️ 已移民黑洞孤島：自選地皮＋3隻AI助手＋產出+15%"); return; }
+  const block=bhBlocker(); if(block){ toast34("🕳️ 黑洞移民未合資格："+block); return; }
+  if(Date.now()>bhConfirmUntil){ bhConfirmUntil=Date.now()+10000; render();
+    toast34(`🕳️ 再撳一次確認「${n.name}」，扣 ${costText(bhCost())}（10秒內，唔撳就取消唔扣）`); return; }
+  bhConfirmUntil=0; pay(bhCost()); S.blackhole.stage++;
+  if(S.blackhole.stage===1) S.blackhole.appliedAt=Date.now();
+  if(S.blackhole.stage>=4){ S.blackhole.helpers=3; S.blackhole.migratedAt=Date.now();
+    window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"happy",ms:4000}}));
+    toast34("🕳️🎉 FTL移民成功！黑洞孤島自選地皮＋3隻AI動物助手，產出+15%（真AENO/登入安全套最後）"); }
+  else toast34(`🕳️ 黑洞里程碑完成：${n.name}（${S.blackhole.stage}/4）`);
+  save(); render(); }
+
 // ---------- 面板（≤1/4畫面，可收起） ----------
 let panel, bodyEl, resEl, mapCv, techSheet=null;
 function buildUI(){
@@ -750,12 +799,21 @@ function render(){ if(!panel) return;
    <div class="core-b"><span>📺🗣️ 廣告發音<small>廣告佔位今日${(learnReset(),S.learn.ad)}/3 · 發音${S.learn.pron}/5 · 跟讀 ${WORDS[(S.learn.word||0)%WORDS.length][0]}（${WORDS[(S.learn.word||0)%WORDS.length][1]}）</small></span>
     <button id="coreAd">睇廣告佔位</button><button id="coreSpeak">🔊聽</button>
     <input id="pronInput" placeholder="打英文跟讀" style="width:90px"><button id="corePron">發音評分</button></div>
+   <div class="core-b"><span>👷 工人分配 ${S.workers-allocIdle(S.workerAlloc,S.workers)}/${S.workers} · 待命${allocIdle(S.workerAlloc,S.workers)}<small>工人直接採集唔乘流速；建築工人加速研究；糧食消耗5/人/分鐘</small></span>
+    <button id="coreAutoWorkers">自動分配</button></div>
+   <div class="core-b worker-jobs">${JOBS.map(([k,n,i])=>`<span class="worker-job">${i}${n} <b>${S.workerAlloc[k]||0}</b>
+     <button data-job="${k}:-1" ${!(S.workerAlloc[k]>0)?"disabled":""}>−</button><button data-job="${k}:1" ${allocIdle(S.workerAlloc,S.workers)<=0?"disabled":""}>＋</button></span>`).join("")}</div>
+   <div class="core-b"><span>🕳️ 黑洞移民 ${S.blackhole.stage}/4${S.blackhole.stage>=4?" · 已移民·助手+3·產出+15%":""}<small>${(()=>{const n=bhNext();return n?`下一步「${n.name}」：${bhBlocker()||"合資格，要 "+costText(bhCost())}（金幣模擬，唔掂真AENO）`:"黑洞孤島已定居";})()}</small></span>
+    <button id="coreBlackhole" ${bhBlocker()&&S.blackhole.stage<4?"disabled":""}>${S.blackhole.stage>=4?"已移民":Date.now()<bhConfirmUntil?"再撳確認":"推進里程碑"}</button></div>
    <div class="core-b"><span>🤖 機器人派遣 ${Object.keys(S.robots.missions).length}/20星<small>${hasTech("robotics")?"抽領地資源20%作運作成本，帶回約45-80%×星球加成，每日上限400":"先研究機器人科技"}</small></span>
     <button id="coreRobot" ${!hasTech("robotics")?"disabled":""}>派遣下一星</button></div>`;
   const ex=bodyEl.querySelector("#coreExpand"); if(ex) ex.onclick=expandTerritory;
   const xp=bodyEl.querySelector("#coreExplore"); if(xp) xp.onclick=exploreTile;
   const mu=bodyEl.querySelector("#coreMutate"); if(mu) mu.onclick=mutateDNA;
   const rb=bodyEl.querySelector("#coreRobot"); if(rb) rb.onclick=()=>{robotDispatch();};
+  bodyEl.querySelectorAll("[data-job]").forEach(el=>el.onclick=()=>{const[k,d]=el.dataset.job.split(":");setWorkerJob(k,+d);});
+  const aw=bodyEl.querySelector("#coreAutoWorkers"); if(aw) aw.onclick=autoWorkers;
+  const bhb=bodyEl.querySelector("#coreBlackhole"); if(bhb) bhb.onclick=blackholeStep;
   const cl=bodyEl.querySelector("#coreClaim"); if(cl) cl.onclick=()=>claimTile();
   const cc=bodyEl.querySelector("#coreClaimCycle"); if(cc) cc.onclick=cycleClaim;
   updateClaimPreview3D();
@@ -777,7 +835,7 @@ function toast34(m){ const t=document.getElementById("toast"); if(t){t.textConte
 // ---------- 獸潮真射擊：上城牆第三身瞄準 ----------
 let tide=null;
 function startTide(){ if(S.wallPct<100||Date.now()<S.tideCooldownUntil||tide) return;
-  panel.classList.remove("open");
+  panel.classList.remove("open"); window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"battle",ms:6000}}));
   const wrap=document.createElement("div"); wrap.id="tideWrap";
   wrap.innerHTML=`<canvas id="tideCv"></canvas>
     <div id="tideHud"><span id="tideInfo"></span><button id="tideQuit">撤退</button></div>
@@ -877,11 +935,11 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:S.testPts,tideWins:S.tideWin
   assistant:{mode:assistMode(),trips:S.assistant.trips,built:S.assistant.built,upgraded:S.assistant.upgraded,log:[...S.assistant.log]}});
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 if(new URLSearchParams(location.search).get("test")==="1") window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,claim:claimTile,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots,
-    order:S.assistant.order,claimPreview:claimPreview()})};
+    order:S.assistant.order,workerAlloc:{...S.workerAlloc},workers:S.workers,blackhole:{...S.blackhole},claimPreview:claimPreview()})};
 setTimeout(()=>{ if(S.assistant.report) toast34("🐾 "+S.assistant.report);
   else if(!S.assistant.order) toast34("🐾 助手等主人工作單：開領地面板揀模式交低，佢先開工"); },2500);

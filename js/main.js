@@ -477,9 +477,15 @@ if (new URLSearchParams(location.search).has("petdebug")) {
 }
 saveState();
 
+// v45 Live2D 式半身表情：idle 先動態載入，失敗唔阻遊戲（退回冇表情畫面）
+(window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 1500 }) : cb => setTimeout(cb, 800))(() => {
+  import("./live2d.js").then(m => m.initLive2D())
+    .catch(e => console.warn("[aeno] Live2D 表情載入失敗，隱藏", e));
+});
+
 // PWA
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
   });
 }

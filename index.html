@@ -27,6 +27,7 @@
 
 <div id="loginScreen">
   <div class="login-card">
+    <canvas class="live2d-canvas" id="live2dLogin" aria-label="雪凛與動物助手"></canvas>
     <div class="login-logo">AENO<span>V3</span></div>
     <h1>量子星球文明模擬</h1>
     <p class="login-sub">探索 20 個語言星球 · 飼養 AI 動物助手 · 學語言賺測試分（真 AENO 安全套最後）</p>
@@ -39,7 +40,7 @@
 <div id="hud" class="hidden">
 
   <header id="topBar">
-    <div class="brand">AENO<span>V3</span><span id="buildTag" style="font-size:10px;opacity:.55;margin-left:6px;letter-spacing:.05em">v44-bigbatch-p0</span></div>
+    <div class="brand">AENO<span>V3</span><span id="buildTag" style="font-size:10px;opacity:.55;margin-left:6px;letter-spacing:.05em">v45-live2d-blackhole-workers</span></div>
     <div class="stats">
       <div class="stat" title="測試分（無價值，永不兌換真 AENO）"><i class="ico-aeno">◈</i><span id="statAeno">0</span></div>
       <div class="stat" title="文明等級"><i class="ico-civ">✦</i><span id="statCiv">Lv.1</span></div>
@@ -59,6 +60,7 @@
       <span id="assistantName">Lupus</span>
       <span id="assistantSpecies" class="tag">wolf</span>
     </div>
+    <canvas class="live2d-canvas" id="live2dAssist" aria-label="雪凛與動物助手表情"></canvas>
     <p id="assistantDialog">你好呀～我係 Lupus 🐺</p>
     <div class="assistant-actions">
       <button id="btnTalk">傾偈</button>

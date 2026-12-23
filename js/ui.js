@@ -86,6 +86,7 @@ export function refreshAssistant() {
   const { planet, assistant } = assistantFor(state.planetId);
   $("assistantName").textContent = assistant.name;
   $("assistantSpecies").textContent = assistant.species;
+  window.dispatchEvent(new CustomEvent("aeno:assistant", { detail: assistant })); // v45 表情層跟星球助手換色/耳型
   setDialog(pickDialog("greet", planet, assistant));
   return { planet, assistant };
 }
