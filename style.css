@@ -528,3 +528,9 @@ canvas { display: block; }
 .worker-jobs{flex-wrap:wrap;justify-content:flex-start}
 .worker-job{display:inline-flex;align-items:center;gap:4px;margin:2px 6px 2px 0}
 .worker-job button{min-width:36px;min-height:36px}
+
+/* v47 邊緣提示/離線彈窗/新手引導（≤1/4屏，唔遮搖桿） */
+#edgeHint47{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:57;display:flex;gap:8px;align-items:center;background:rgba(10,16,34,.94);border:1px solid #46e6a0;border-radius:999px;padding:8px 12px;font-size:13px;color:var(--txt);max-width:92vw}
+#edgeHint47 button{min-height:40px;padding:6px 14px;border-radius:999px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 13px var(--font)}
+#offline47,#tutorial47{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:65;max-height:25dvh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:rgba(10,16,34,.97);border:1px solid #ffd76a;border-radius:16px;padding:12px;color:var(--txt);font-size:13px;line-height:1.5}
+#offline47 button,#tutorial47 button{min-height:44px;border-radius:11px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 14px var(--font)}
