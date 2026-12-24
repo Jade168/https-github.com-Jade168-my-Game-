@@ -18,7 +18,11 @@ const BUILDINGS = [
   { id:"ironmine", name:"鐵礦場", icon:"⛏️", desc:"鐵產出", tech:"bronze", base:{wood:80,stone:60}, foot:2.0 },
   { id:"lab", name:"研究所", icon:"🔬", desc:"研究加速", tech:"writing", base:{wood:90,stone:70,iron:30}, foot:1.9 },
   { id:"market", name:"市集", icon:"🏪", desc:"金幣稅收", tech:"writing", base:{wood:80,stone:40}, foot:1.9 },
-  { id:"factory", name:"工廠", icon:"🏭", desc:"商品金幣產出", tech:"engineering", base:{stone:120,iron:80}, foot:2.4 },
+  { id:"factory", name:"工廠", icon:"🏭", desc:"商品金幣產出（要工人開工）", tech:"engineering", base:{stone:120,iron:80}, foot:2.4 },
+  { id:"barracks", name:"保安所·兵營", icon:"🛡️", desc:"保安駐守，獸潮減傷", tech:"masonry", base:{wood:90,stone:70}, foot:2.0 },
+  { id:"arsenal", name:"兵工廠", icon:"⚒️", desc:"鍛造武器，獸潮增傷（要兵工）", tech:"bronze", base:{stone:100,iron:60}, foot:2.1 },
+  { id:"watchtower", name:"瞭望塔", icon:"🗼", desc:"保安預警，擴土探索加速", tech:"masonry", base:{wood:70,stone:50}, foot:1.5 },
+  { id:"sawmill", name:"鋸木廠", icon:"🪚", desc:"木材加工加成（近伐木場更勁）", tech:"engineering", base:{wood:100,iron:40}, foot:2.2 },
 ];
 // 科技樹：前置未研究唔准跳級；兩條早期路線（生產 stoneTools / 糧食 agriculture）畀玩家揀
 const TECHS = [
@@ -26,10 +30,10 @@ const TECHS = [
   { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:30, cost:{wood:40,food:30}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
   { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:45, cost:{food:60,wood:30}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
   { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:90, cost:{stone:60,food:50}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
-  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:150, cost:{stone:120,wood:60}, unlock:"城牆", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
-  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:100}, unlock:"鐵礦場", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
+  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:150, cost:{stone:120,wood:60}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
+  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:100}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
   { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:240, cost:{food:100,gold:150}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
-  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:420, cost:{iron:80,stone:120,gold:250}, unlock:"工廠", desc:"機械生產，工廠出商品賺金幣" },
+  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:420, cost:{iron:80,stone:120,gold:250}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
   { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:720, cost:{iron:200,gold:600}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
   { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:1200, cost:{iron:400,gold:1500}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
 ];
@@ -56,7 +60,7 @@ let S = null;
 function fresh(){ return {
   schemaVersion:3, settlementId:0, lastSettledAt:Date.now(), overflow:{},
   res:{wood:400,stone:300,iron:100,food:400,gold:600}, // v53 開局小調：800太富，改400/300/100/400/金600（舊存檔唔受影響）
-  lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0},
+  lv:{house:2,farm:0,lumber:0,quarry:0,ironmine:0,warehouse:0,wall:0,lab:0,market:0,factory:0,barracks:0,arsenal:0,watchtower:0,sawmill:0},
   tech:{fire:true}, research:null, // v36 科技樹：只有用火，建築要研究先解鎖
   workers:4, pop:{recruited:0,lastRecruitAt:0}, quests:{claimed:{}}, offline47:null, tutorialSeen:false, wallSegs:Array(16).fill(0), workerAlloc:defaultAlloc(), blackhole:{stage:0,helpers:0,migratedAt:0,appliedAt:0}, wallPct:0, testPts:0, tideWins:0, tideCooldownUntil:0, tideNextAt:Date.now()+72*3600000, tideCycleMs:72*3600000, frozenReturnAt:0,
   placed:[], built:0, territory:{r:12,expansions:0,owned:null, explored:["0,0","1,0","-1,0","0,1","0,-1","1,1","1,-1","-1,1","-1,-1","2,0","-2,0","0,2","0,-2","2,1","2,-1","-2,1","-2,-1","1,2","1,-2","-1,2","-1,-2","3,0","-3,0","0,3","0,-3"]}, dna:{points:0,gen:0,traits:[],seed:Math.floor(Math.random()*1e9),lastAt:Date.now()}, robots:{missions:{},daily:{day:"",got:0}}, // v35 玩家親手放嘅建築 [{type,x,z,rot,lv}]，重開照樣喺場景
@@ -209,7 +213,7 @@ function claimOverflow(silent){ let got=0; if(!S.overflow) return 0;
     else toast34("📦 而家冇滿倉溢出可領"); }
   return got; }
 // v47 人口：房屋=人口上限，招募先加工人（大綱第12條統一）
-function popCap47(){ const lv=S.lv.house||2; return Math.max(4+Math.max(0,lv-2)*2, lv<=12?2*lv:24+4*(lv-12)); } // v49 後期人口加速
+function popCap47(){ const lv=S.lv.house||2; return Math.max(4+Math.max(0,lv-2)*2, lv<=12?2*lv:24+4*(lv-12)) + builtCount("house")*2; } // v58 每起一座新房屋+2人口上限，房屋真聯動人口
 function syncWorkers47(){ if(!S.pop) S.pop={recruited:0,lastRecruitAt:0};
   S.workers=Math.min(popCap47(),4+S.pop.recruited);
   if(S.workerAlloc) S.workerAlloc=sanitizeAlloc(S.workerAlloc,S.workers); }
@@ -241,18 +245,34 @@ const eraBonus=()=>{ const days=Math.max(0,(Date.now()-(Number.isFinite(+S.creat
 function bhMul(){ return S.blackhole&&S.blackhole.stage>=4?1.15:1; } // 黑洞移民後產出+15%（模擬，唔掂真AENO）
 const FOOD_PER_WORKER=0.5; // v50 糧食消耗唯一真相：0.5/人/分鐘，顯示同結算共用
 function isStarving(){ // v55 糧食見底＋淨消耗＝饑荒：產出打七折、招募停、助手停收集（唔死人唔刪檔）
-  return S.res.food<=0.5 && (1+8*(builtCount("farm")>0?Math.sqrt(builtCount("farm"))*Math.pow(Math.max(1,S.lv.farm),0.65):0)
+  return S.res.food<=0.5 && (8*(builtCount("farm")>0?Math.sqrt(builtCount("farm"))*Math.pow(Math.max(1,S.lv.farm),0.65):0)
     +GATHER.food*((S.workerAlloc||{}).food||0))*(1+eraBonus())*bhMul() < FOOD_PER_WORKER*S.workers; }
+// v58 相鄰加成（P4）：建築擺位有決策，近啱鄰居產出加成，封頂+40%，永遠唔係前置唔死鎖
+const ADJ58={lumber:{sawmill:.25,house:-.1},farm:{warehouse:.2,market:.15},quarry:{arsenal:.2,factory:.15},
+ ironmine:{arsenal:.25,factory:.15},market:{house:.2,farm:.1,market:-.1},factory:{market:.15,warehouse:.15},
+ barracks:{wall:.2,watchtower:.15},arsenal:{ironmine:.15,barracks:.15}};
+function adjBonus58(id){ const mine=S.placed.filter(p=>p.type===id); if(!mine.length||!ADJ58[id]) return 0;
+  let best=0; for(const p of mine){ let b=0;
+    for(const q of S.placed){ if(q===p) continue; const d=Math.hypot(p.x-q.x,p.z-q.z);
+      if(d<7&&ADJ58[id][q.type]) b+=ADJ58[id][q.type]*(d<4.5?1:.5); }
+    best=Math.max(best,b); }
+  return Math.max(-.2,Math.min(.4,best)); }
+// v58 資源綁工人勞動：建築冇工人開工就冇產出，唔係系統跌落嚟；每加1工人顯示產出
+const JOB_OF58={lumber:"wood",quarry:"stone",farm:"food",ironmine:"iron",market:"gold",factory:"gold",sawmill:"wood"};
+function laborMul58(id){ const job=JOB_OF58[id]; if(!job) return 1;
+  const need=Math.max(1,builtCount(id)), have=(S.workerAlloc||{})[job]||0;
+  return Math.min(1,have/need); }
+function security58(){ const guards=(S.workerAlloc||{}).guard||0, smiths=(S.workerAlloc||{}).smith||0;
+  const def=Math.min(.5, guards*.04 + builtCount("barracks")*.06*Math.min(1,guards/Math.max(1,builtCount("barracks"))) + builtCount("watchtower")*.03);
+  const atk=Math.min(.6, smiths*.05 + builtCount("arsenal")*.08*Math.min(1,smiths/Math.max(1,builtCount("arsenal"))));
+  return {guards,smiths,def,atk}; }
 function rates(){ const b=(1+eraBonus())*bhMul()*(isStarving()?0.7:1), a=S.workerAlloc||defaultAlloc();
-  // v50 產出/分鐘（唔再除60）：建築要真係起咗先有產出，座數開方遞減＋等級加成；
-  // 工人採集按 GATHER/分鐘；金幣只嚟自市集稅收工人/市集/工廠，冇來源就係0並寫明。
-  const g=id=>{ const n=builtCount(id); return n>0?Math.sqrt(n)*Math.pow(Math.max(1,S.lv[id]),0.65):0; };
-  // v53 起始營地微產出（零建築都有少少，唔好零產出死局）：木1/石0.8/糧1/金0.5 每分鐘
-  return { wood:(1+6*g("lumber")+GATHER.wood*(a.wood||0))*b,
-           stone:(0.8+5*g("quarry")+GATHER.stone*(a.stone||0))*b,
+  const g=id=>{ const n=builtCount(id); return n>0?Math.sqrt(n)*Math.pow(Math.max(1,S.lv[id]),0.65)*laborMul58(id)*(1+adjBonus58(id)):0; };
+  return { wood:(6*g("lumber")+3*g("sawmill")+GATHER.wood*(a.wood||0))*b,
+           stone:(5*g("quarry")+GATHER.stone*(a.stone||0))*b,
            iron:(3*g("ironmine")+(hasTech("bronze")?GATHER.iron*(a.iron||0):0))*b,
-           food:(1+8*g("farm")+GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
-           gold:0.5+(4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0) }; } // 每現實分鐘
+           food:(8*g("farm")+GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
+           gold:((4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0)) }; } // v58 冇免費底產出：木要人斬、石礦糧要人做
 function produce(mins){ claimOverflow(true); const r=rates(), c=cap(); // 有位先領回溢出，唔靜默丟
   for(const k in r){ const lim=k==="gold"?999999:c, raw=S.res[k]+r[k]*mins;
     if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); // 滿倉溢出有紀錄，唔靜默丟棄
@@ -573,7 +593,7 @@ function renderBuildSheet(){ if(!buildSheet) return;
       <small class="build-cost lack">先研究 ${t.icon}${t.name}（撳入科技樹）</small></button>`;
     return `<button class="build-card" data-build="${b.id}" ${ok?"":"disabled"}>
       <span class="build-ico">${b.icon}</span><b>${b.name}</b>
-      <small>${b.desc} · 已起${b.id==="house"?houseCount()+"座（起始"+START_HOUSES+"＋新起"+n+"）":n+"座"} · Lv.${S.lv[b.id]} · 佔地半徑${b.foot}</small>
+      <small>${b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始"+START_HOUSES+"＋新起"+n+"）":n+"座"} · Lv.${S.lv[b.id]} · 佔地半徑${b.foot}</small>
       <small class="${ok?"build-cost":"build-cost lack"}">${ok?"起一座 ":"資源唔夠 "}${costText(c)}</small></button>`; }).join("");
   buildSheet.querySelectorAll("[data-build]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.build));
   buildSheet.querySelectorAll("[data-locked]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.locked));
@@ -663,7 +683,7 @@ function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacem
 
 
 // ---------- v41 領土/變異/機器人 ----------
-const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.5,n); // v48 八步擴到44，成本1.5倍遞增幾十年節奏
+const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.32,n); // v58 十六步慢慢擴到44，成本1.32倍遞增
  return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(80*m)};};
 function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored||["0,0"]); const cand=[]; let beyond=0;
   const ringR=S.territory.r+4; // v55 探索只限領土+1環，唔再遠征淨賺
@@ -692,7 +712,7 @@ function expandTerritory(){ if(S.territory.r>=44){toast34("領土已到大城上
   if(!hasTech("masonry")){toast34("🔒 擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程，研究齊先擴得");openTechSheet(nextExpandTech()||"masonry");return;}
   const c=expandCost(); if(!canAfford(c)){toast34("擴土資源唔夠，要 "+costText(c));return;}
   const oldR=S.territory.r;
-  pay(c); S.territory.r=Math.min(44,S.territory.r+4); S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
+  pay(c); S.territory.r=Math.min(44,S.territory.r+2); // v58 領土慢慢擴：每次+2半徑，唔一步跳 S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
   updateShadow3D(); updateClaimPreview3D(); updateWallRing47();
   const mult=((S.territory.r/12)**2).toFixed(1);
   toast34(`🗺️ 擴土成功！邊界 ${oldR}→${S.territory.r}，面積約起始村${mult}倍；新地先探索→佔領→建造`); }
@@ -1111,7 +1131,7 @@ function expandStatusText(){
   if(S.territory.r>=44) return `領土半徑44/44 大城，面積約起始村${areaMult()}倍（已封頂）`;
   if(nt){ const t=techOf(nt);
     return `擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程；下一步研究${t.icon}${t.name}（${costText(t.cost)}，約${researchSecs(t)}秒），之後擴土要 ${costText(expandCost())}`; }
-  return `領土半徑${S.territory.r}/44，面積約起始村${areaMult()}倍；擴土到${Math.min(44,S.territory.r+4)}要 ${costText(expandCost())}${lackSuffix(expandCost())}`; }
+  return `領土半徑${S.territory.r}/44，面積約起始村${areaMult()}倍；擴土到${Math.min(44,S.territory.r+2)}要 ${costText(expandCost())}${lackSuffix(expandCost())}`; }
 // 單一下一步：任務、雙循環、擴土鏈全部收斂做一條，唔再互相打架
 function nextStep50(){
   if(S.research) return `等研究「${techOf(S.research.id).name}」完成（剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒）`;
@@ -1293,14 +1313,14 @@ function render(){ if(!panel) return;
   renderExpandBar();
   bodyEl.innerHTML=`<div class="core-b"><span>🎯 下一步（唯一引導）：${nextStep50()}<small>${expandStatusText()}</small></span></div>`+
    `<div class="core-b"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
-   dailyHtml57()+
+   dailyHtml57()+achHtml58()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（房屋共${houseCount()}座 Lv.${S.lv.house}，升級房屋 +2上限，招募加工人）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
-   `<div class="core-rates">產出/分鐘（工人採集＋已起建築；金幣嚟自市集稅收/市集/工廠；糧扣0.5/人/分鐘） 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
+   `<div class="core-rates">產出/分鐘（工人勞動先有產出，冇工人開工建築產出0；每加1伐木+2木/農作+2糧/採石+1.6石/採礦+0.8鐵/稅收+1金；糧扣0.5/人/分鐘） 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
    BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100, un=buildingUnlocked(b), t=techOf(b.tech);
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
-     return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
+     return `<div class="core-b"><span>${b.icon}${b.name} Lv.${S.lv[b.id]}<small>${b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
      <button data-new="${b.id}">🏗️起一座</button>
      <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)+lackSuffix(c)}</button></div>`;}).join("")+
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
@@ -1314,6 +1334,7 @@ function render(){ if(!panel) return;
     S.placed.forEach(p=>{ if(p.type===b.id) p.lv=S.lv[b.id]; }); // 場景入面同類建築一齊升樣放大
     save(); rebuildPlaced(); render(); toast34(`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}，場景建築已更新`); });
   const col47=bodyEl.querySelector("#coreCollect"); if(col47) col47.onclick=collectAll47;
+  bodyEl.querySelectorAll("[data-ach58]").forEach(el=>el.onclick=()=>claimAch58(el.dataset.ach58));
   bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
   const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
   const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
@@ -1337,7 +1358,7 @@ function render(){ if(!panel) return;
     <button id="coreFragEx" ${S.fragments<1?"disabled":""}>🧩碎片兌換（有${S.fragments}）</button>
     <button id="coreSpeak">🔊聽</button>
     <input id="pronInput" placeholder="聽音打英文" autocomplete="off" style="width:110px;min-height:44px"><button id="corePron">打字跟讀佔位模擬</button></div>
-   <div class="core-b" id="coreWorkers"><span>👷 工人分配 ${S.workers-allocIdle(S.workerAlloc,S.workers)}/${S.workers} · 待命${allocIdle(S.workerAlloc,S.workers)}<small>工人直接採集唔乘流速；建築工人加速研究；糧食消耗0.5/人/分鐘</small></span>
+   <div class="core-b" id="coreWorkers"><span>👷 工人分配 ${S.workers-allocIdle(S.workerAlloc,S.workers)}/${S.workers} · 待命${allocIdle(S.workerAlloc,S.workers)}<small>工人勞動先有產出；保安${security58().guards}人減傷${Math.round(security58().def*100)}%、兵工${security58().smiths}人增傷${Math.round(security58().atk*100)}%（城市保安唔使自己做）；糧食消耗0.5/人/分鐘</small></span>
     <button id="coreAutoWorkers">自動分配</button></div>
    <div class="core-b worker-jobs">${JOBS.map(([k,n,i])=>`<span class="worker-job">${i}${n} <b>${S.workerAlloc[k]||0}</b>
      <button data-job="${k}:-1" ${!(S.workerAlloc[k]>0)?"disabled":""}>−</button><button data-job="${k}:1" ${allocIdle(S.workerAlloc,S.workers)<=0?"disabled":""}>＋</button></span>`).join("")}</div>
@@ -1428,7 +1449,7 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
   let best=null,bd=1e9;
   for(const b of tide.beasts){ const d=Math.hypot(b.x-tide.aim.x,b.y-tide.aim.y); if(d<bd){bd=d;best=b;} }
   if(best&&bd<best.r+14){ const weak=tide.aim.y<best.y-best.r*0.3;
-    best.hp-=Math.round((weak?26:16)*tide.dmgMul); best.flash=now;
+    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now;
     if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best);
       if(best.king){ const got=tide.practice?0:tideRewardPts(50); toast34(`👑 擊殺獸王！測試分+${got}（每日上限100，真AENO安全套完成先派）`); } } }
 }
@@ -1453,7 +1474,7 @@ function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)
   const {ctx,cv}=tide, W=cv.width,H=cv.height, wallY=H*0.78;
   if(tide.spawned<tide.total && now-(tide.lastSpawn||0)>900 && tide.beasts.length<7){ spawnBeast(); tide.lastSpawn=now; }
   for(const b of tide.beasts){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700); b.x+=Math.sin(now/600+b.maxhp)*0.4;
-    if(b.y>wallY-10){ tide.wall-=b.dmg; b.y=wallY-40; b.hp-=999; tide.beasts=tide.beasts.filter(x=>x!==b); } }
+    if(b.y>wallY-10){ tide.wall-=b.dmg*(1-security58().def); b.y=wallY-40; b.hp-=999; tide.beasts=tide.beasts.filter(x=>x!==b); } }
   // 畫面：荒野→領地→城牆→雪凛背影(第三身)
   const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#1b2550"); sky.addColorStop(.6,"#7a4a6b"); sky.addColorStop(1,"#2f6b33");
   ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
@@ -1590,6 +1611,34 @@ function claimCheckin57(){ const d=dailyEnsure57(), day=dailyKey53();
   d.streak=(d.lastCheckin===y)?Math.min(7,(d.streak||0)+1):1; d.lastCheckin=day;
   const reward={gold:20*d.streak,food:10*d.streak}; grantRes57(reward); save(); render();
   toast34(`🗓️ 連續登入第${d.streak}日簽到 ${costText(reward)}`); flyReward57("🗓️ +"+costText(reward)); }
+
+// ---------- v58 P3 成就同圖鑑（低成本高黏性，獎勵碎片金幣唔派AENO保稀缺） ----------
+const ACH58=[
+ {id:"build5",label:"建築群5座",cur:()=>S.placed.length,need:5,reward:{gold:80}},
+ {id:"build15",label:"建築群15座",cur:()=>S.placed.length,need:15,reward:{gold:200}},
+ {id:"pop8",label:"人口8人",cur:()=>S.workers,need:8,reward:{food:100}},
+ {id:"pop16",label:"人口16人",cur:()=>S.workers,need:16,reward:{gold:250}},
+ {id:"land20",label:"領土半徑20（鎮）",cur:()=>S.territory.r,need:20,reward:{stone:150}},
+ {id:"land32",label:"領土半徑32（城）",cur:()=>S.territory.r,need:32,reward:{gold:400}},
+ {id:"tide1",label:"守城首勝",cur:()=>S.tideWins,need:1,reward:{gold:100}},
+ {id:"tide5",label:"守城5勝",cur:()=>S.tideWins,need:5,reward:{gold:300}},
+ {id:"dna1",label:"DNA變異第1代",cur:()=>S.dna.gen,need:1,reward:{food:80}},
+ {id:"dna3",label:"DNA變異第3代",cur:()=>S.dna.gen,need:3,reward:{gold:200}},
+ {id:"guard1",label:"起保安所·兵營",cur:()=>builtCount("barracks"),need:1,reward:{stone:80}},
+ {id:"arsenal1",label:"起兵工廠",cur:()=>builtCount("arsenal"),need:1,reward:{iron:60}},
+ {id:"explore40",label:"探索40格",cur:()=>(S.territory.explored||[]).length,need:40,reward:{gold:150}},
+ {id:"own40",label:"佔領40格",cur:()=>(S.territory.owned||[]).length,need:40,reward:{gold:250}},
+];
+function achHtml58(){ if(!S.ach58) S.ach58={claimed:{}};
+  const done=ACH58.filter(a=>a.cur()>=a.need), claimed=Object.keys(S.ach58.claimed).length;
+  const sp=S.dna.species||dnaSpecies(S.dna.gen);
+  const codex=`獸種圖鑑：${BEASTS.map(b=>S.tideWins>0||b.name.includes("影狼")?b.emoji+b.name:"❓未遇").join(" ")}<br>物種圖鑑：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}（DNA第${S.dna.gen}代）`;
+  return `<div class="core-b"><span>🏆 成就 ${claimed}/${ACH58.length} 已領 · 可領${done.filter(a=>!S.ach58.claimed[a.id]).length}<small>${ACH58.map(a=>`${S.ach58.claimed[a.id]?"✅":a.cur()>=a.need?"🎁":"⬜"}${a.label} ${Math.min(a.cur(),a.need)}/${a.need}`).join(" · ")}<br>${codex}</small></span>`+
+   ACH58.filter(a=>a.cur()>=a.need&&!S.ach58.claimed[a.id]).map(a=>`<button data-ach58="${a.id}">領${a.label} ${costText(a.reward)}</button>`).join("")+`</div>`; }
+function claimAch58(id){ const a=ACH58.find(x=>x.id===id); if(!a||!S.ach58||S.ach58.claimed[id]||a.cur()<a.need) return;
+  S.ach58.claimed[id]=Date.now(); for(const k in a.reward) S.res[k]=Math.min(k==="gold"?999999:cap(),S.res[k]+a.reward[k]);
+  if(id.startsWith("tide")||id.startsWith("dna")) S.fragments++;
+  save(); render(); toast34(`🏆 成就達成：${a.label}，獎勵 ${costText(a.reward)}`); }
 function dailyHtml57(){ const d=dailyEnsure57(), day=dailyKey53();
   const rows=d.ids.map(id=>{ const q=DAILY57.find(x=>x.id===id), pr=Math.min(q.need,dailyProg57(q)), done=!!d.claimed[id];
     return `<div class="core-b"><span>📅 ${q.label} ${pr}/${q.need}<small>對應${q.route} · 獎勵${costText(q.reward)}</small></span>

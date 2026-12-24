@@ -3,9 +3,10 @@
 // 純函數，唔掂 DOM/存檔；core34 import 佢。總數守恆：分配總和永遠 ≤ 工人上限，餘下係待命。
 export const JOBS = [
   ["wood", "伐木", "🪵"], ["stone", "採石", "🪨"], ["iron", "採礦", "⛏️"],
-  ["food", "農作", "🌾"], ["gold", "市集稅收", "🪙"], ["build", "建築施工", "🏗️"]
+  ["food", "農作", "🌾"], ["gold", "市集稅收", "🪙"], ["build", "建築施工", "🏗️"],
+  ["guard", "保安巡邏", "🛡️"], ["smith", "兵工鍛造", "⚒️"]
 ];
-export const defaultAlloc = () => ({ wood: 1, stone: 1, iron: 0, food: 1, gold: 0, build: 1 });
+export const defaultAlloc = () => ({ wood: 1, stone: 1, iron: 0, food: 1, gold: 0, build: 1, guard: 0, smith: 0 });
 
 export function sanitizeAlloc(raw, workers) {
   const cap = Math.max(0, Math.floor(+workers) || 0);
@@ -35,7 +36,7 @@ export function adjustAlloc(a, workers, job, delta) {
 }
 // 自動分配：按比例鋪滿（伐木/採石/農作優先，之後建築/稅收/採礦），玩家撳掣先用，唔覆寫手動
 export function autoAlloc(workers) {
-  const order = ["wood", "food", "stone", "build", "wood", "gold", "iron", "food", "stone", "build"];
+  const order = ["wood", "food", "stone", "build", "guard", "wood", "gold", "iron", "food", "smith", "stone", "build"];
   const out = sanitizeAlloc({}, workers);
   for (let i = 0; i < workers; i++) out[order[i % order.length]]++;
   return out;
