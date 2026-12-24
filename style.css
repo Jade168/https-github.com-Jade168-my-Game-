@@ -538,3 +538,29 @@ canvas { display: block; }
 /* v48 助手面板避開搖桿（觸控裝置搖桿頂208px） */
 @media (pointer:coarse){ #assistantPanel{ bottom:calc(216px + env(safe-area-inset-bottom,0px)); } }
 @media (pointer:coarse) and (max-height:500px){ #assistantPanel .live2d-canvas{ display:none; } }
+
+/* v50 一次過修：擴土主畫面常駐＋面板互斥唔遮掣（手機優先） */
+#expandBar50{position:fixed;left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:54;
+  background:rgba(10,16,34,.92);border:1px solid #46e6a0;border-radius:14px;padding:7px 9px;color:var(--txt);
+  font-size:12px;line-height:1.4;backdrop-filter:blur(10px)}
+#expandInfo50 b{display:block;font-size:13px}
+#expandInfo50 small{display:block;color:var(--txt-dim)}
+.expand-btns{display:flex;gap:6px;margin-top:6px}
+.expand-btns button{flex:1;min-height:44px;padding:6px 4px;border-radius:10px;border:1px solid var(--glass-brd);
+  background:rgba(56,189,248,.18);color:var(--txt);font:700 12px var(--font)}
+#expExpand{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none}
+/* 面板坐喺動作列同擴土列上面，唔遮底部掣；高度加大到可碌，互斥由JS保證 */
+#corePanel,#buildSheet,#techSheet{bottom:calc(196px + env(safe-area-inset-bottom,0px));max-height:42dvh;
+  border-radius:16px 16px 0 0;left:6px;right:6px}
+#edgeHint47{bottom:calc(206px + env(safe-area-inset-bottom,0px));z-index:53}
+#placeBar{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+@media (max-width:560px){
+  /* 助手面板縮細靠左上，唔再橫跨遮擴土列/搖桿/縮放掣 */
+  #assistantPanel{left:10px;right:auto;width:min(220px,58vw);bottom:auto;top:calc(118px + env(safe-area-inset-top,0px));padding:10px 12px}
+  #assistantPanel .live2d-canvas{height:56px}
+  #assistantDialog{min-height:0;font-size:12px}
+  #zoomBtns{bottom:calc(216px + env(safe-area-inset-bottom,0px))}
+  #joy{bottom:calc(216px + env(safe-area-inset-bottom,0px))}
+  #ctrlHint{display:none}
+}
+@media (pointer:coarse){ #assistantPanel{bottom:auto} }
