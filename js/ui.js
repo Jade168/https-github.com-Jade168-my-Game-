@@ -106,6 +106,7 @@ export function refreshStats() {
 
 let toastTimer = null;
 export function toast(msg, type = "") {
+  if(/測試分/.test(msg)&&!/永不兌換/.test(msg)) msg+="（測試分無價值，永不兌換真AENO）";
   const el = $("toast");
   el.textContent = msg;
   el.className = "show " + type;

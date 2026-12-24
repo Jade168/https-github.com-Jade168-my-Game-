@@ -603,3 +603,47 @@ canvas { display: block; }
 #expandBar50{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
 .expand-btns button{height:44px;min-height:44px;font-size:11px;overflow:hidden}
 #joy,#zoomBtns{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+
+/* v53-aeno-guard：AENO測試分常駐標示＋面板≤25dvh真展開＋可收起唔遮雪凛＋橫屏唔塌 */
+.aeno-test-label{font-size:10px;color:var(--gold);white-space:nowrap}
+#topBar{gap:8px;padding-left:10px;padding-right:10px}
+.stats{gap:5px}.stat{padding:5px 8px;font-size:12px;white-space:nowrap}
+@media (max-width:560px){ .brand{font-size:15px} #buildTag{display:none} .stat{font-size:11px;padding:4px 7px} }
+@media (min-width:561px){ #buildTag{display:inline} }
+/* 面板一律≤25dvh（連桌面），貼底真展開，入面碌；開面板收起底部列唔遮掣 */
+#corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{
+  left:6px;right:6px;top:auto;bottom:calc(6px + env(safe-area-inset-bottom,0px));
+  height:25dvh;max-height:25dvh;min-height:0;border-radius:16px;overflow:auto;overscroll-behavior:contain}
+body.sheet-open #expandBar50,body.sheet-open #actionBar{visibility:hidden;pointer-events:none}
+#coreQuick{position:sticky;top:-8px;z-index:5;display:flex;gap:6px;padding:6px 0;background:rgba(10,16,34,.97)}
+#coreQuick button{flex:1;min-height:44px;padding:6px 2px;border-radius:10px;border:1px solid var(--glass-brd);
+  background:rgba(70,230,160,.18);color:var(--txt);font:700 12px var(--font)}
+
+/* 助手/擴土列可收起 */
+#assistCollapse{margin-left:auto;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--glass-brd);
+  background:rgba(56,189,248,.16);color:var(--txt);font:700 11px var(--font)}
+#assistantPanel.collapsed .live2d-canvas,#assistantPanel.collapsed #assistantDialog,
+#assistantPanel.collapsed .assistant-actions{display:none}
+#assistantPanel.collapsed{width:auto;padding:8px 10px}
+#expandBar50.collapsed #expandInfo50,#expandBar50.collapsed .expand-btns button:not(#expCollapse){display:none}
+#expandBar50.collapsed{left:auto;right:8px;width:auto}
+#expCollapse{flex:0 0 64px}
+/* 橫屏唔塌：助手縮細、擴土列一行、面板仍25dvh可碌 */
+@media (max-height:500px){
+  #assistantPanel{top:calc(104px + env(safe-area-inset-top,0px));width:min(200px,44vw);padding:8px 10px}
+  #assistantPanel .live2d-canvas{display:none}
+  #expandBar50{bottom:calc(70px + env(safe-area-inset-bottom,0px));padding:4px 8px}
+  #expandInfo50 small{display:none}
+  .expand-btns button{height:38px;min-height:38px}
+  #joy,#zoomBtns{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  #corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{height:25dvh;max-height:25dvh}
+}
+@media (min-width:900px){
+  #corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{
+    left:auto;right:6px;width:min(820px,calc(100vw - 340px));height:25dvh;max-height:25dvh}
+}
+#toast{max-width:92vw;text-align:center}
+.core-head{flex-wrap:wrap}
+.core-head b{white-space:nowrap}
+#coreEra{flex:1 1 100%;order:3;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.core-head button{white-space:nowrap}
