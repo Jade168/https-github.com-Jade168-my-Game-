@@ -678,3 +678,16 @@ body.sheet-open #joy,body.sheet-open #zoomBtns{visibility:hidden;pointer-events:
   #corePanel,#buildSheet,#techSheet{height:62dvh;max-height:62dvh}
   #tutorial47,#offline47{top:calc(64px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 150px)}
 }
+
+/* v59 手機建築放置：大掣兩行、放置時收起擴土/動作列唔遮預覽 */
+body.placing59 #expandBar50,body.placing59 #actionBar,body.placing59 .action-bar{visibility:hidden}
+#placeBar{bottom:calc(12px + env(safe-area-inset-bottom,0px));flex-wrap:wrap;z-index:66}
+#placeInfo{flex:1 1 100%;font-size:15px;line-height:1.45}
+#placeBar button{flex:1 1 40%;min-height:56px;font-size:16px}
+#placeOk{flex:1 1 55%;font-size:18px}
+#placeCancel{background:rgba(255,95,126,.25)}
+
+/* v59b 建造表手機全高捲動：卡片唔再跌出畫面撳唔到（Peter實測瞭望塔建唔到根源之一） */
+#buildSheet.open{bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;height:74dvh;max-height:74dvh;z-index:67}
+#buildGrid{padding-bottom:8px}
+.build-card{min-height:84px}
