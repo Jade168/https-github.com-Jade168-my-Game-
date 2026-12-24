@@ -786,23 +786,69 @@ function tradeRes(k,sell){ if(dailyKey53()!==S.market.day){S.market={day:dailyKe
 const WORDS=[["apple","蘋果"],["river","河流"],["forest","森林"],["stone","石頭"],["planet","星球"],["robot","機器人"],["bridge","橋"],["garden","花園"]];
 function learnReset(){ if(dailyKey53()!==S.learn.day) S.learn={day:dailyKey53(),ad:0,pron:0,song:0,fragEx:0,word:S.learn.word||0,pronCdUntil:0,lastPronFeedback:""}; }
 let adRunning53=false; // v53 廣告計時器全域鎖，唔並行刷
-function watchAdSim(btn){ learnReset();
-  if(adRunning53){ toast34("📺 廣告佔位模擬進行中，唔可以並行"); return; }
-  if(S.learn.ad>=3){toast34("廣告佔位模擬今日已睇3次上限（20小時滾動窗，撥鐘唔重置）");return;}
-  adRunning53=true; if(btn) btn.disabled=true; let n=5; if(btn) btn.textContent=`廣告佔位模擬 ${n}s…`;
-  const iv=setInterval(()=>{ n--; if(n>0){ if(btn&&document.body.contains(btn)) btn.textContent=`廣告佔位模擬 ${n}s…`; return; }
-    clearInterval(iv); adRunning53=false; learnReset(); S.learn.ad++; const _got=addMainTestPts(5,"ad"); const _led=issueSimAeno("ad",Math.floor(_got)); save(); render();
-    toast34(`📺 廣告佔位模擬完成，測試分+${Math.floor(_got)}${_got<5?"（今日300上限截咗）":""}；發行帳睇廣告路入帳${_led.amount}，第${_led.era}期，今日已發${_led.dayIssued}/${_led.dayCap}，剩${_led.dayRemaining}（真廣告SDK安全套最後）`); },1000); }
-// v55 聽歌路實作（佔位模擬，唔係真廣告歌）：每日3次，入測試分300總上限＋發行帳song路
+// v56 廣告歌真播放（Peter指示：聽歌播廣告歌，俾廣告商入駐）：
+// 廣告位由 ads.json 遠端更新（廣告商入駐改呢個檔就得，唔使改碼）；
+// 有 audioUrl 就播真音檔，冇就用 WebAudio 即場合成原創廣告旋律，唔再佔位冇聲。
+const AD_SLOTS_FALLBACK=[
+ {advertiser:"AENO示範廣告位",title:"星球之歌（示範廣告歌）",lyric:"聽住歌，起文明，AENO陪你去2066",notes:[523,587,659,784,659,587,523,440,523,587,659,587,523,0,392,523]},
+ {advertiser:"廣告位招租",title:"文明進行曲（示範廣告歌）",lyric:"呢個位等廣告商入駐，你嘅歌會喺度播",notes:[392,440,494,587,494,440,392,330,392,440,494,440,392,0,330,392]},
+ {advertiser:"AENO示範廣告位",title:"獸潮戰吼（示範廣告歌）",lyric:"城牆起，獸潮嚟，唱住歌守住領地",notes:[440,440,523,440,587,523,440,392,440,440,523,659,587,523,440,0]}];
+let adSlots56=null;
+async function loadAdSlots56(){ if(adSlots56) return adSlots56;
+  try{ const r=await fetch("ads.json",{cache:"no-cache"}); const j=await r.json();
+    if(j&&Array.isArray(j.slots)&&j.slots.length) adSlots56=j.slots; }catch{}
+  if(!adSlots56) adSlots56=AD_SLOTS_FALLBACK; return adSlots56; }
+let audioCtx56=null;
+function playJingle56(slot,durSec){ // 回傳stop函數；真音檔優先，冇就合成旋律
+  if(slot.audioUrl){ const a=new Audio(slot.audioUrl); a.play().catch(()=>{});
+    return ()=>{ try{a.pause();}catch{} }; }
+  try{ audioCtx56=audioCtx56||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx56.state==="suspended") audioCtx56.resume();
+    const ctx=audioCtx56, notes=slot.notes&&slot.notes.length?slot.notes:AD_SLOTS_FALLBACK[0].notes;
+    const step=durSec/notes.length; let stopped=false; const oscs=[];
+    notes.forEach((f,i)=>{ if(!f) return; const o=ctx.createOscillator(), g=ctx.createGain();
+      o.type="triangle"; o.frequency.value=f;
+      const t=ctx.currentTime+i*step;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+step*0.95);
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t+step); oscs.push(o); });
+    return ()=>{ if(stopped) return; stopped=true; oscs.forEach(o=>{try{o.stop();}catch{}}); };
+  }catch{ return ()=>{}; } }
+// v56 修廣告掣卡死：舊版倒數完冇還原掣文字/disabled，快掣列唔重建所以永久卡住。
+// 而家完成/逾時都還原所有同名掣，另加看門狗逾時強制解鎖，timer死咗都唔卡。
+function restoreBtn56(sel,label){ document.querySelectorAll(sel).forEach(b=>{ b.disabled=false; b.textContent=label; }); }
+async function watchAdSim(btn){ learnReset();
+  if(adRunning53){ toast34("📺 廣告歌播放中，唔可以並行"); return; }
+  if(S.learn.ad>=3){toast34("廣告歌今日已聽3次上限（20小時滾動窗，撥鐘唔重置）");return;}
+  const slots=await loadAdSlots56(); const slot=slots[S.learn.ad%slots.length];
+  adRunning53=true; const DUR=15; let n=DUR;
+  document.querySelectorAll("#qAd,#coreAd").forEach(b=>{b.disabled=true;b.textContent=`📺${slot.title} ${n}s…`;});
+  toast34(`📺 廣告歌播放中：《${slot.title}》— ${slot.advertiser}｜${slot.lyric||""}`);
+  const stop=playJingle56(slot,DUR);
+  const finish=()=>{ clearInterval(iv); clearTimeout(wd); stop(); adRunning53=false; learnReset(); S.learn.ad++;
+    const _got=addMainTestPts(5,"ad"); const _led=issueSimAeno("ad",Math.floor(_got)); save(); render();
+    restoreBtn56("#qAd","📺廣告"); restoreBtn56("#coreAd","睇廣告歌");
+    toast34(`📺 廣告歌《${slot.title}》播完（${slot.advertiser}），測試分+${Math.floor(_got)}${_got<5?"（今日300上限截咗）":""}；發行帳睇廣告路入帳${_led.amount}，第${_led.era}期，今日已發${_led.dayIssued}/${_led.dayCap}，剩${_led.dayRemaining}`); };
+  const endAt=Date.now()+DUR*1000; // v56 時間戳倒數：後台分頁timer節流都唔卡死，返嚟即結算
+  const iv=setInterval(()=>{ n=Math.ceil((endAt-Date.now())/1000); if(n>0){ document.querySelectorAll("#qAd,#coreAd").forEach(b=>{if(document.body.contains(b))b.textContent=`📺${slot.title} ${n}s…`;}); return; } finish(); },500);
+  const wd=setTimeout(()=>{ if(adRunning53) finish(); },(DUR+10)*1000); }
+// v56 聽歌＝播廣告歌（廣告商入駐位）：揀歌輪播，每日3次，入測試分300總上限＋發行帳song路
 let songRunning55=false;
-function listenSongSim(btn){ learnReset();
-  if(songRunning55){ toast34("🎵 聽歌佔位模擬進行中，唔可以並行"); return; }
-  if((S.learn.song||0)>=3){ toast34("🎵 聽歌佔位模擬今日已3次上限（20小時滾動窗）"); return; }
-  songRunning55=true; if(btn) btn.disabled=true; let n=5; if(btn) btn.textContent=`聽歌佔位模擬 ${n}s…`;
-  const iv=setInterval(()=>{ n--; if(n>0){ if(btn&&document.body.contains(btn)) btn.textContent=`聽歌佔位模擬 ${n}s…`; return; }
-    clearInterval(iv); songRunning55=false; learnReset(); S.learn.song=(S.learn.song||0)+1;
+async function listenSongSim(btn){ learnReset();
+  if(songRunning55){ toast34("🎵 廣告歌播放中，唔可以並行"); return; }
+  if((S.learn.song||0)>=3){ toast34("🎵 聽歌今日已3次上限（20小時滾動窗）"); return; }
+  const slots=await loadAdSlots56(); const slot=slots[(S.learn.song||0)%slots.length];
+  songRunning55=true; const DUR=15; let n=DUR;
+  document.querySelectorAll("#coreSong").forEach(b=>{b.disabled=true;b.textContent=`🎵${slot.title} ${n}s…`;});
+  toast34(`🎵 廣告歌播放中：《${slot.title}》— ${slot.advertiser}｜${slot.lyric||""}（廣告商入駐位）`);
+  const stop=playJingle56(slot,DUR);
+  const finish=()=>{ clearInterval(iv); clearTimeout(wd); stop(); songRunning55=false; learnReset(); S.learn.song=(S.learn.song||0)+1;
     const got=addMainTestPts(5,"song"); const led=issueSimAeno("song",Math.floor(got)); save(); render();
-    toast34(`🎵 聽歌佔位模擬完成，測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}；發行帳廣告歌路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}（真廣告歌SDK安全套最後）`); },1000); }
+    restoreBtn56("#coreSong","🎵聽廣告歌");
+    toast34(`🎵 廣告歌《${slot.title}》聽完（${slot.advertiser}），測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}；發行帳廣告歌路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); };
+  const endAt=Date.now()+DUR*1000;
+  const iv=setInterval(()=>{ n=Math.ceil((endAt-Date.now())/1000); if(n>0){ document.querySelectorAll("#coreSong").forEach(b=>{if(document.body.contains(b))b.textContent=`🎵${slot.title} ${n}s…`;}); return; } finish(); },500);
+  const wd=setTimeout(()=>{ if(songRunning55) finish(); },(DUR+10)*1000); }
 // v55 碎片兌換實作：1碎片→5測試分，每日兌3次；上限滿唔扣碎片
 function exchangeFragment(){ learnReset();
   if((S.learn.fragEx||0)>=3){ toast34("🧩 碎片兌換今日已3次上限（20小時滾動窗）"); return; }
@@ -1281,9 +1327,9 @@ function render(){ if(!panel) return;
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
    <div class="core-b"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>
     ${["wood","stone","iron","food"].map(k=>`<button data-trade="${k}:1">賣${k}50@${marketPrice(k)}</button><button data-trade="${k}:0">買</button>`).join("")}</div>
-   <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告/發音/聽歌佔位模擬<small>廣告今日${(learnReset(),S.learn.ad)}/3 · 聽歌${S.learn.song||0}/3 · 打字跟讀${S.learn.pron}/5（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/3（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
+   <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告歌/發音/聽歌（廣告商入駐）<small>廣告今日${(learnReset(),S.learn.ad)}/3 · 聽歌${S.learn.song||0}/3 · 打字跟讀${S.learn.pron}/5（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/3（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
     <small id="pronFeedback" style="min-height:18px">${S.learn.lastPronFeedback||""}</small></span>
-    <button id="coreAd">睇廣告佔位模擬</button><button id="coreSong">🎵聽歌佔位模擬</button>
+    <button id="coreAd">睇廣告歌</button><button id="coreSong">🎵聽廣告歌</button>
     <button id="coreFragEx" ${S.fragments<1?"disabled":""}>🧩碎片兌換（有${S.fragments}）</button>
     <button id="coreSpeak">🔊聽</button>
     <input id="pronInput" placeholder="聽音打英文" autocomplete="off" style="width:110px;min-height:44px"><button id="corePron">打字跟讀佔位模擬</button></div>
