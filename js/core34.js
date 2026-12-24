@@ -5,7 +5,7 @@
 // 獨立存檔 aeno_v3_core34，唔郁舊存檔；AENO 真幣／登入／母鑰成套排最後，呢度只派測試分。
 import * as THREE from "three";
 import { JOBS, defaultAlloc, sanitizeAlloc, adjustAlloc, autoAlloc, allocIdle, GATHER, buildSpeedMul } from "./workers.js";
-import { state as mainState, addTestPts, loadState } from "./state.js"; // v53 測試分單一真相（同main同一module實例）
+import { state as mainState, addTestPts, loadState, issueSimAeno, aenoLedgerSummary } from "./state.js"; // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
   { id:"house", name:"茅屋·房屋", icon:"🏠", desc:"人口上限", tech:"fire", base:{wood:60,stone:40}, foot:1.6 },
@@ -702,8 +702,8 @@ function watchAdSim(btn){ learnReset();
   if(S.learn.ad>=3){toast34("廣告佔位模擬今日已睇3次上限（20小時滾動窗，撥鐘唔重置）");return;}
   adRunning53=true; if(btn) btn.disabled=true; let n=5; if(btn) btn.textContent=`廣告佔位模擬 ${n}s…`;
   const iv=setInterval(()=>{ n--; if(n>0){ if(btn&&document.body.contains(btn)) btn.textContent=`廣告佔位模擬 ${n}s…`; return; }
-    clearInterval(iv); adRunning53=false; learnReset(); S.learn.ad++; addMainTestPts(5); save(); render();
-    toast34("📺 廣告佔位模擬完成，測試分+5（真廣告SDK安全套最後）"); },1000); }
+    clearInterval(iv); adRunning53=false; learnReset(); S.learn.ad++; addMainTestPts(5); const _led=issueSimAeno("ad",5); save(); render();
+    toast34(`📺 廣告佔位模擬完成，測試分+5；發行帳睇廣告路入帳${_led.amount}，第${_led.era}期，今日已發${_led.dayIssued}/${_led.dayCap}，剩${_led.dayRemaining}（真廣告SDK安全套最後）`); },1000); }
 function pronounceCheck(){ learnReset();
   // v53 打字跟讀佔位模擬，唔冒充真發音評分（真STT留伺服器安全套）；答案唔同屏，錯答冷卻10秒
   if(Date.now()<(S.learn.pronCdUntil||0)){ toast34(`🗣️ 錯答冷卻中，${Math.ceil(((S.learn.pronCdUntil)-Date.now())/1000)}秒後再試`); return; }
@@ -712,18 +712,36 @@ function pronounceCheck(){ learnReset();
   const inp=bodyEl.querySelector("#pronInput"); const txt=(inp?inp.value:"").trim().toLowerCase();
   if(txt!==w[0]){ S.learn.pronCdUntil=Date.now()+10000; save();
     toast34("🗣️ 未中（佔位模擬）：撳🔊聽音再打，冷卻10秒，答案唔喺屏度抄"); render(); return; }
-  S.learn.pron++; S.learn.word=(S.learn.word||0)+1; addMainTestPts(5); save(); render();
-  toast34(`🗣️ 打字跟讀佔位模擬正確！測試分+5（唔係真發音評分）`); }
+  S.learn.pron++; S.learn.word=(S.learn.word||0)+1; addMainTestPts(5); const _led2=issueSimAeno("pron",5); save(); render();
+  toast34(`🗣️ 打字跟讀佔位模擬正確！測試分+5；發行帳發音路入帳${_led2.amount}，第${_led2.era}期，今日已發${_led2.dayIssued}/${_led2.dayCap}，剩${_led2.dayRemaining}（唔係真發音評分）`); }
 function speakWord(){ const w=WORDS[(S.learn.word||0)%WORDS.length];
   try{ const u=new SpeechSynthesisUtterance(w[0]); u.lang="en-US"; speechSynthesis.speak(u); }catch{} }
 const DNA_TRAITS=[["厚甲","獸潮獸HP+15%"],["疾風","獸速+15%"],["利爪","獸傷+20%"],["再生","獸王HP+30%"],["夜眼","戰吼增傷改+65%"],["巨體","獸體型+20%"]];
 function dnaRng(){ S.dna.seed=(S.dna.seed*1103515245+12345)%2147483648; return S.dna.seed/2147483648; }
-function mutateDNA(){ if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，每日周期攞點`);return;}
-  S.dna.points-=3; S.dna.gen++;
+// v54 真正DNA變異：人/動物/植物物種演化，唔只變色；成本3點+60秒冷卻，代數/物種/特徵/屬性/稀有度/時間全紀錄
+const DNA_SPECIES={animal:["原始狼","影狼","岩甲狼","疾風豹","晶角獸","星魘獸"],
+ plant:["原始蕨","棕櫚樹","闊葉喬木","櫻花古樹","晶葉樹","星光巨樹"],
+ human:["原始人","部落人","農耕人","工匠人","學者人","星際人"]};
+const DNA_RARITY=[[0.60,"普通"],[0.85,"稀有"],[0.96,"史詩"],[1.01,"傳說"]];
+function dnaSpecies(gen){ const i=Math.min(5,Math.floor(Math.max(0,gen)/2));
+ return {animal:DNA_SPECIES.animal[i],plant:DNA_SPECIES.plant[i],human:DNA_SPECIES.human[i],stage:i}; }
+function mutateDNA(){ const now=Date.now();
+  if(now<(S.dna.cdUntil||0)){toast34(`🧬 DNA變異冷卻中，${Math.ceil((S.dna.cdUntil-now)/1000)}秒後再試（防連撳）`);return;}
+  if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，每日周期攞點`);return;}
+  S.dna.points-=3; S.dna.gen++; S.dna.cdUntil=now+60000;
   const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
-  const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+["狼","豬","豹","蟲","魘","狐"][Math.floor(dnaRng()*6)]+"·第"+S.dna.gen+"代";
-  S.dna.traits.push({gen:S.dna.gen,name,trait:t[0],effect:t[1],at:Date.now()});
-  save(); render(); window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"surprised",ms:3000}})); toast34(`🧬 變異第${S.dna.gen}代：${name}【${t[0]}】${t[1]}（隨機生成，開發者都唔知）`); }
+  const roll=dnaRng(), rarity=(DNA_RARITY.find(r=>roll<r[0])||DNA_RARITY[3])[1];
+  const sp=dnaSpecies(S.dna.gen);
+  const name=["影","岩","疾","甲","夜","晶"][Math.floor(dnaRng()*6)]+sp.animal+"·第"+S.dna.gen+"代";
+  const stats={hp:Math.round((1+S.dna.gen*0.05)*100)/100,speed:Math.round((1+S.dna.gen*0.03)*100)/100,
+    attack:Math.round((1+S.dna.gen*0.04)*100)/100,size:Math.round(Math.min(1.3,1+S.dna.gen*0.03)*100)/100};
+  const rec={gen:S.dna.gen,name,trait:t[0],effect:t[1],rarity,species:sp,stats,at:now};
+  S.dna.traits.push(rec); S.dna.species=sp;
+  save(); render();
+  window.dispatchEvent(new CustomEvent("aeno:dna",{detail:rec}));
+  window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"surprised",ms:3000}}));
+  toast34(`🧬 變異第${S.dna.gen}代【${rarity}】${name} 特徵${t[0]} ${t[1]}；動物→${sp.animal} 植物→${sp.plant} 人→${sp.human}（體型x${stats.size}）`); }
+window.__aenoMutate=mutateDNA; // v54 底部DNA掣接通同一系統
 const PLANETS20=Array.from({length:20},(_,i)=>({name:["春芽","夏海","秋楓","冬雪"][i%4]+"星"+(Math.floor(i/4)+1),
   season:["spring","summer","autumn","winter"][i%4],res:["wood","food","iron","stone"][i%4],
   bonus:1+((i*37)%5)*0.1,frag:0.15+((i*13)%4)*0.1}));
@@ -1097,7 +1115,8 @@ function render(){ if(!panel) return;
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>黑影未探索唔建得；探索相鄰格揭地形攞資源，擴土先建得遠</small></span>
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
-   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）</small></span>
+   <div class="core-b"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();return `總量上限20,000,000 · 每4年減半（第1期10M→第2期5M→第3期2.5M）· 而家第${L.era}期 · 今日已發${L.dayIssued}/${L.dayCap} 剩${L.dayRemaining} · 累計已發${L.totalIssued.toLocaleString()}/20,000,000<br>`+L.routes.map(r=>`${r.name}${Math.round(r.share*100)}% 今日${r.issued}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${e.amount}（第${e.era}期，今日${e.dayIssued}/${e.dayCap}剩${e.dayRemaining}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
+   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異");})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，3D金框標住，撳之前睇清楚）`:"半徑內冇可佔領格，先探索或擴土";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>

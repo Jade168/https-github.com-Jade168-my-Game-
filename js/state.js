@@ -79,6 +79,37 @@ export function resetState() {
 
 // v53 測試分單一真相唯一入口：改 state＋即時存檔＋更新頂欄，原子完成。
 // core34 唔准再自己寫 localStorage（舊版被3秒tick沖走）。
+// v54 AENO發行帳（模擬帳目，唔係真AENO餘額；真發行/母鑰/登入最後成套）
+// 總量20,000,000，每4年減半：第1期10M→第2期5M→第3期2.5M…第1期每日池6,845
+// 分項封頂：廣告歌30%=2,054/日、睇廣告25%=1,711、發音25%=1,711、碎片20%=1,369（合計6,845）
+export const AENO_DAILY_CAPS={song:2054,ad:1711,pron:1711,fragment:1369};
+export const AENO_ROUTE_NAMES={song:"廣告歌",ad:"睇廣告",pron:"發音學習",fragment:"碎片"};
+function ensureLedger(){ if(!state.aenoLedger||typeof state.aenoLedger!=="object")
+  state.aenoLedger={era:1,day:new Date().toISOString().slice(0,10),issuedToday:{song:0,ad:0,pron:0,fragment:0},totalIssued:0,entries:[]};
+ const L=state.aenoLedger; L.era=Math.max(1,Math.floor(+L.era)||1);
+ L.issuedToday=L.issuedToday||{}; for(const k in AENO_DAILY_CAPS) L.issuedToday[k]=Math.max(0,+L.issuedToday[k]||0);
+ L.totalIssued=Math.max(0,+L.totalIssued||0); if(!Array.isArray(L.entries)) L.entries=[];
+ const today=new Date().toISOString().slice(0,10);
+ if(today>L.day){ L.day=today; L.issuedToday={song:0,ad:0,pron:0,fragment:0}; } // 只進唔退，撥鐘唔重置
+ return L; }
+export function aenoDailyCap(route,era){ const base=AENO_DAILY_CAPS[route]||0;
+ return Math.floor(base/Math.pow(2,Math.max(1,era||1)-1)); } // 減半：每期每日池減半
+export function issueSimAeno(route,amount){ if(!_loaded) loadState(); const L=ensureLedger();
+ const cap=aenoDailyCap(route,L.era), eraPool=AENO_ISSUANCE.totalCap/Math.pow(2,L.era);
+ const granted=Math.max(0,Math.min(Math.floor(amount)||0,cap-(L.issuedToday[route]||0),eraPool-L.totalIssued,AENO_ISSUANCE.totalCap-L.totalIssued));
+ L.issuedToday[route]=(L.issuedToday[route]||0)+granted; L.totalIssued+=granted;
+ const entry={at:new Date().toISOString(),route,routeName:AENO_ROUTE_NAMES[route]||route,amount:granted,era:L.era,
+   dayIssued:Object.values(L.issuedToday).reduce((a,b)=>a+b,0),dayCap:Object.keys(AENO_DAILY_CAPS).reduce((a,k)=>a+aenoDailyCap(k,L.era),0),
+   routeIssued:L.issuedToday[route],routeCap:cap,totalIssued:L.totalIssued,totalCap:AENO_ISSUANCE.totalCap,simulated:true};
+ entry.dayRemaining=entry.dayCap-entry.dayIssued;
+ L.entries.push(entry); if(L.entries.length>500) L.entries=L.entries.slice(-500);
+ saveState(); return entry; }
+export function aenoLedgerSummary(){ const L=ensureLedger();
+ const dayIssued=Object.values(L.issuedToday).reduce((a,b)=>a+b,0);
+ const dayCap=Object.keys(AENO_DAILY_CAPS).reduce((a,k)=>a+aenoDailyCap(k,L.era),0);
+ return {...L,dayIssued,dayCap,dayRemaining:dayCap-dayIssued,
+  routes:Object.keys(AENO_DAILY_CAPS).map(k=>({route:k,name:AENO_ROUTE_NAMES[k],share:AENO_ISSUANCE.routes[k],
+   issued:L.issuedToday[k]||0,cap:aenoDailyCap(k,L.era)}))}; }
 export function addTestPts(n) {
   if(!_loaded) loadState();
   state.testPts = Math.max(0, (Number.isFinite(state.testPts)?state.testPts:0) + (Number.isFinite(n)?n:0));

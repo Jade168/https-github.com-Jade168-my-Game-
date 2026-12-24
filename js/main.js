@@ -463,6 +463,14 @@ if (state.player) {
   toast(offlineGain > 0 ? `離線測試分 +${offlineGain}（無價值）` : `歡迎返嚟，${state.player}`, offlineGain > 0 ? "ok" : "");
 }
 
+window.addEventListener("aeno:dna", e=>{ // v54 變異畫面真變化：動物/人物體型跟代數，唔只變色
+  const sz=(e.detail&&e.detail.stats&&e.detail.stats.size)||1;
+  if(pet){ if(!pet.userData.dnaBaseScale) pet.userData.dnaBaseScale=pet.scale.x||1;
+    pet.scale.setScalar(pet.userData.dnaBaseScale*sz); }
+  if(playerCtl&&playerCtl.object){ const o=playerCtl.object;
+    if(!o.userData.dnaBaseScale) o.userData.dnaBaseScale=o.scale.x||1;
+    o.scale.setScalar(o.userData.dnaBaseScale*Math.min(1.15,sz)); }
+});
 window.addEventListener("aeno:login", () => {
   refreshStats();
   refreshAssistant();

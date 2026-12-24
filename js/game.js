@@ -1,6 +1,6 @@
 // js/game.js — 遊戲邏輯：動作處理、經濟結算
 import { assistantFor, pickDialog } from "./data.js";
-import { state, addTestPts, saveState, currentPlanet, unlockNext, bindPlanet, tryLevelUp, civThreshold } from "./state.js";
+import { state, addTestPts, issueSimAeno, saveState, currentPlanet, unlockNext, bindPlanet, tryLevelUp, civThreshold } from "./state.js";
 import { refreshStats, setDialog, toast, showUnlock, renderPlanets } from "./ui.js";
 
 export const handlers = {
@@ -43,10 +43,11 @@ function onAction(action) {
       break;
     }
     case "scan": {
-      const gain = 20 + Math.floor(Math.random() * 40);
-      addTestPts(gain * state.civ);
-      setDialog(`掃描 ${planet.name} 完成，搵到 ${gain} 單位 測試分！`);
-      toast(`掃描 +${gain * state.civ} 測試分`, "ok");
+      const gain = (20 + Math.floor(Math.random() * 40)) * state.civ; // v54 助手/入帳同一數字
+      addTestPts(gain);
+      const led=issueSimAeno("fragment",gain);
+      setDialog(`掃描 ${planet.name} 完成，搵到 ${gain} 單位 測試分！（發行帳碎片路入帳${led.amount}，第${led.era}期，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}）`);
+      toast(`掃描 +${gain} 測試分`, "ok");
       break;
     }
     case "build":
@@ -63,8 +64,9 @@ function onAction(action) {
       setDialog(pickDialog("study", planet, assistant));
       toast("去🏰領地面板做廣告發音，每日有上限", "ok");
       break;
-    case "mutate":
-      setDialog(pickDialog("mutate", planet, assistant));
+    case "mutate": // v54 底部掣接通領地DNA點系統，唔再只變色/免費連撳
+      if (window.__aenoMutate) window.__aenoMutate();
+      else setDialog(pickDialog("mutate", planet, assistant));
       break;
   }
   afterAction();
