@@ -1016,7 +1016,7 @@ function claimQuest47(){ const q=currentQuest47(); if(!q||!q.test()) return fals
   S.quests.claimed[q.id]=Date.now();
   for(const k in q.reward){ const lim=k==="gold"?999999:cap(), raw=S.res[k]+q.reward[k];
     if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); S.res[k]=Math.max(0,Math.min(lim,raw)); }
-  save(); render(); toast34(`🎯 任務完成「${q.label}」獎勵 ${costText(q.reward)}`); return true; }
+  save(); render(); toast34(`🎯 任務完成「${q.label}」獎勵 ${costText(q.reward)}`); flyReward57("🎯 +"+costText(q.reward)); return true; }
 function fmtCd47(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return s>=3600?Math.floor(s/3600)+"小時"+Math.floor(s%3600/60)+"分":s>=60?Math.floor(s/60)+"分"+(s%60)+"秒":s+"秒"; }
 function nextReady47(){ const items=[];
   if(S.research) items.push(["🔬研究"+techOf(S.research.id).name,S.research.doneAt]);
@@ -1293,6 +1293,7 @@ function render(){ if(!panel) return;
   renderExpandBar();
   bodyEl.innerHTML=`<div class="core-b"><span>🎯 下一步（唯一引導）：${nextStep50()}<small>${expandStatusText()}</small></span></div>`+
    `<div class="core-b"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
+   dailyHtml57()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（房屋共${houseCount()}座 Lv.${S.lv.house}，升級房屋 +2上限，招募加工人）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
    `<div class="core-rates">產出/分鐘（工人採集＋已起建築；金幣嚟自市集稅收/市集/工廠；糧扣0.5/人/分鐘） 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
@@ -1313,6 +1314,9 @@ function render(){ if(!panel) return;
     S.placed.forEach(p=>{ if(p.type===b.id) p.lv=S.lv[b.id]; }); // 場景入面同類建築一齊升樣放大
     save(); rebuildPlaced(); render(); toast34(`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}，場景建築已更新`); });
   const col47=bodyEl.querySelector("#coreCollect"); if(col47) col47.onclick=collectAll47;
+  bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
+  const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
+  const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
   const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
   const rep=bodyEl.querySelector("#coreRepair");
   if(rep) rep.onclick=()=>{ repairWall47();
@@ -1529,3 +1533,68 @@ if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move
     order:S.assistant.order,assistantMode:assistMode(),learn:{...S.learn},tideDaily:S.tideDaily,dailyGuard:S.dailyGuard,overflow:{...S.overflow},cap:cap(),createdAt:S.createdAt,placedArchive:(S.placedArchive||[]).length,workerAlloc:{...S.workerAlloc},workers:S.workers,pop:{...S.pop},popCap:popCap47(),wallSegs:[...S.wallSegs],quests:S.quests,blackhole:{...S.blackhole},claimPreview:claimPreview()})};
 setTimeout(()=>{ if(S.assistant.report) toast34("🐾 "+S.assistant.report);
   else toast34("🐾 助手永遠自動收集；建造/升級開領地面板交工作單"); },2500);
+
+// ---------- v57 P1新手5分鐘回饋＋P2每日循環（只新增，唔改大綱唔刪功能，舊存檔照用） ----------
+function flyReward57(text){ try{ const el=document.createElement("div"); el.className="fly57"; el.textContent=text;
+  el.style.cssText="position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:9999;font-size:26px;font-weight:800;color:#ffd54a;text-shadow:0 2px 8px #000;pointer-events:none;transition:all 1.2s ease-out";
+  document.body.appendChild(el); requestAnimationFrame(()=>{el.style.top="22%";el.style.opacity="0";});
+  setTimeout(()=>el.remove(),1300);
+  const AC=window.AudioContext||window.webkitAudioContext; if(AC){ const ac=flyReward57._ac||(flyReward57._ac=new AC());
+    [880,1318].forEach((f,i)=>{ const o=ac.createOscillator(),g=ac.createGain(); o.frequency.value=f; o.type="sine";
+      g.gain.setValueAtTime(.12,ac.currentTime+i*.12); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.12+.25);
+      o.connect(g).connect(ac.destination); o.start(ac.currentTime+i*.12); o.stop(ac.currentTime+i*.12+.3); }); }
+ }catch(e){} }
+const DAILY57=[
+ {id:"explore2",label:"探索2格黑影",w:10,route:"碎片路",cur:()=>(S.territory.explored||[]).length,need:2,reward:{food:40}},
+ {id:"claim1",label:"佔領1格",w:8,route:"碎片路",cur:()=>(S.territory.owned||[]).length,need:1,reward:{gold:40}},
+ {id:"tech1",label:"研究1項科技",w:8,route:"—",cur:()=>Object.keys(S.tech||{}).length,need:1,reward:{stone:50}},
+ {id:"build1",label:"起/升級建築1次",w:10,route:"—",cur:()=>S.built||0,need:1,reward:{wood:50}},
+ {id:"song1",label:"聽廣告歌1首",w:10,route:"聽歌30%上限3.0",cur:()=>(learnReset(),S.learn.song||0),need:1,abs:true,reward:{gold:30}},
+ {id:"ad1",label:"睇廣告歌1次",w:10,route:"廣告25%上限2.5",cur:()=>(learnReset(),S.learn.ad||0),need:1,abs:true,reward:{gold:30}},
+ {id:"pron5",label:"發音跟讀5題",w:10,route:"發音25%上限2.5",cur:()=>(learnReset(),S.learn.pron||0),need:5,abs:true,reward:{food:40}},
+ {id:"frag1",label:"碎片兌換1次",w:6,route:"碎片20%上限2.0",cur:()=>(learnReset(),S.learn.fragEx||0),need:1,abs:true,reward:{gold:25}},
+ {id:"tide1d",label:"守獸潮勝1次",w:5,route:"碎片池",cur:()=>S.tideWins||0,need:1,reward:{gold:80,food:40}},
+ {id:"recruit1d",label:"招募工人1個",w:6,route:"—",cur:()=>S.pop?S.pop.recruited:0,need:1,reward:{food:50}},
+ {id:"wall1",label:"修復城牆1次(完整度升)",w:6,route:"—",cur:()=>Math.floor(S.wallPct||0),need:10,reward:{stone:50}},
+ {id:"expand1",label:"擴土1次",w:4,route:"碎片路",cur:()=>S.territory.expansions||0,need:1,reward:{stone:80}},
+ {id:"dna1",label:"DNA變異1代",w:4,route:"—",cur:()=>S.dna.gen||0,need:1,reward:{gold:60}},
+ {id:"collect1",label:"一鍵收集(溢出領回)",w:8,route:"—",cur:()=>Object.keys(S.overflow||{}).length,need:0,abs:true,reward:{wood:30}},
+ {id:"song3",label:"聽廣告歌3首做滿",w:5,route:"聽歌30%上限3.0",cur:()=>(learnReset(),S.learn.song||0),need:3,abs:true,reward:{gold:60}},
+];
+function dailyEnsure57(){ const day=dailyKey53();
+  if(!S.daily57||typeof S.daily57!=="object") S.daily57={day:"",ids:[],base:{},claimed:{},chest:false,streak:0,lastCheckin:""};
+  const d=S.daily57;
+  if(d.day!==day){ // 20小時滾動窗同其他每日一致，撥鐘唔刷
+    let seed=0; for(const c of day) seed=(seed*31+c.charCodeAt(0))>>>0;
+    const pool=[...DAILY57], ids=[];
+    while(ids.length<3&&pool.length){ const tot=pool.reduce((a,x)=>a+x.w,0); let r=(seed=(seed*1103515245+12345)>>>0)%tot;
+      const i=pool.findIndex(x=>(r-=x.w)<0); ids.push(pool.splice(Math.max(0,i),1)[0].id); }
+    d.day=day; d.ids=ids; d.claimed={}; d.chest=false; d.base={};
+    for(const id of ids){ const q=DAILY57.find(x=>x.id===id); d.base[id]=q.abs?0:q.cur(); }
+    save(); }
+  return d; }
+function dailyProg57(q){ const d=dailyEnsure57(); return Math.max(0,q.cur()-(q.abs?0:(d.base[q.id]||0))); }
+function grantRes57(reward){ for(const k in reward){ const lim=k==="gold"?999999:cap(), raw=S.res[k]+reward[k];
+  if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); S.res[k]=Math.max(0,Math.min(lim,raw)); } }
+function claimDaily57(id){ const d=dailyEnsure57(), q=DAILY57.find(x=>x.id===id);
+  if(!q||d.claimed[id]||dailyProg57(q)<q.need) return;
+  d.claimed[id]=Date.now(); grantRes57(q.reward); save(); render();
+  toast34(`📅 每日任務「${q.label}」獎勵 ${costText(q.reward)}（唔直接派AENO，保稀缺）`); flyReward57("📅 +"+costText(q.reward)); }
+function claimChest57(){ const d=dailyEnsure57();
+  if(d.chest||!d.ids.every(id=>d.claimed[id])) return;
+  d.chest=true; S.fragments=(S.fragments||0)+1; grantRes57({gold:100}); save(); render();
+  toast34("🎁 每日寶箱：碎片+1 金幣+100"); flyReward57("🎁 碎片+1 🪙+100"); }
+function claimCheckin57(){ const d=dailyEnsure57(), day=dailyKey53();
+  if(d.lastCheckin===day) return;
+  const y=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  d.streak=(d.lastCheckin===y)?Math.min(7,(d.streak||0)+1):1; d.lastCheckin=day;
+  const reward={gold:20*d.streak,food:10*d.streak}; grantRes57(reward); save(); render();
+  toast34(`🗓️ 連續登入第${d.streak}日簽到 ${costText(reward)}`); flyReward57("🗓️ +"+costText(reward)); }
+function dailyHtml57(){ const d=dailyEnsure57(), day=dailyKey53();
+  const rows=d.ids.map(id=>{ const q=DAILY57.find(x=>x.id===id), pr=Math.min(q.need,dailyProg57(q)), done=!!d.claimed[id];
+    return `<div class="core-b"><span>📅 ${q.label} ${pr}/${q.need}<small>對應${q.route} · 獎勵${costText(q.reward)}</small></span>
+    <button data-daily57="${id}" ${done||pr<q.need?"disabled":""}>${done?"已領":pr>=q.need?"領獎勵":"未完成"}</button></div>`; }).join("");
+  const allDone=d.ids.every(id=>d.claimed[id]);
+  return `<div class="core-b"><span>🌅 每日循環（明日返嚟有新3條）<small>連續登入${d.streak||0}/7日 · 每日任務同AENO四路上限對應，獎勵唔直接派AENO</small></span>
+    <button id="coreCheckin57" ${d.lastCheckin===day?"disabled":""}>${d.lastCheckin===day?"今日已簽到":"🗓️簽到"}</button>
+    <button id="coreChest57" ${!allDone||d.chest?"disabled":""}>${d.chest?"寶箱已開":"🎁每日寶箱(做晒3條)"}</button></div>`+rows; }
