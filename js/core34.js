@@ -499,7 +499,7 @@ function assistantTick(){
   const now=Date.now(), mode=assistMode();
   let acted=null;
   if(now-(S.assistant.lastCollect||0)>=60000){ S.assistant.lastCollect=now; acted=assistantCollect(1); } // 永遠收集，唔理模式/工作單
-  if((orderActive()||(S.assistant.autoDispatch&&["auto","build","upgrade"].includes(mode)))&&now-(S.assistant.lastWork||0)>=20000){ S.assistant.lastWork=now;
+  if(!placing&&(orderActive()||(S.assistant.autoDispatch&&["auto","build","upgrade"].includes(mode)))&&now-(S.assistant.lastWork||0)>=20000){ S.assistant.lastWork=now;
     const done=assistantWork(); if(done){ acted=done; rebuildPlaced(true); } }
   if(acted){ assistLog(acted); save(); if(panel&&panel.classList.contains("open")) render();
     /* v60 唔重建建造表DOM，否則卡片detach玩家撳唔到瞭望塔 */ }
