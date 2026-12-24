@@ -6,7 +6,7 @@ import { createCharacter, updateCharacter } from "./characters3d.js";
 import { createPlayer } from "./player3d.js";
 import { createPetModel } from "./pet3d.js";
 import { assistantFor } from "./data.js";
-import { loadState, saveState, state, currentPlanet } from "./state.js";
+import { loadState, saveState, state, currentPlanet, TEST_MODE } from "./state.js";
 import { initUI, showGame, hideLoading, refreshStats, refreshAssistant, renderPlanets } from "./ui.js";
 import { handlers, startTicking } from "./game.js";
 import { createPostFX } from "./postfx.js";
@@ -150,7 +150,7 @@ function applyLighting() {
   renderer.toneMappingExposure = L.exposure;
   window.__aenoLighting = world.season ? world.season.id : "";
 }
-function switchPlanet(planet) { if(state.boundPlanet&&planet.id!==state.boundPlanet&&!new URLSearchParams(location.search).has("test")) return; // v46 綁定鎖死，switchPlanet 只限測試
+function switchPlanet(planet) { if(state.boundPlanet&&planet.id!==state.boundPlanet&&!TEST_MODE) return; // v46 綁定鎖死，switchPlanet 只限測試
   rebuildIsland(world, planet);
   applyLighting();
   placePet();
@@ -470,6 +470,13 @@ window.addEventListener("aeno:dna", e=>{ // v54 變異畫面真變化：動物/�
   if(playerCtl&&playerCtl.object){ const o=playerCtl.object;
     if(!o.userData.dnaBaseScale) o.userData.dnaBaseScale=o.scale.x||1;
     o.scale.setScalar(o.userData.dnaBaseScale*Math.min(1.15,sz)); }
+  // v55 變異外觀：助手面板光暈色相跟變異走（建築色調喺core34重建）
+  const hue=e.detail&&Number.isFinite(+e.detail.hue)?+e.detail.hue:null;
+  if(hue!==null){ document.documentElement.style.setProperty("--dna-hue",hue);
+    const ap=document.getElementById("assistantPanel");
+    if(ap){ ap.style.boxShadow=`0 0 0 2px hsl(${hue} 90% 65%), 0 10px 34px hsla(${hue},90%,60%,.45)`;
+      const sp=document.getElementById("assistantSpecies");
+      if(sp&&e.detail.name) sp.textContent=e.detail.name; } }
 });
 window.addEventListener("aeno:login", () => {
   refreshStats();

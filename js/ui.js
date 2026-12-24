@@ -1,7 +1,7 @@
 // js/ui.js — HUD 綁定：數值、星球列、助手對話、toast、選單
 import { PLANETS, assistantFor, pickDialog } from "./data.js";
 import { seasonForPlanet } from "./seasons.js";
-import { state, saveState, resetState, currentPlanet, planetIndex, unlockNext, tryLevelUp } from "./state.js";
+import { state, saveState, resetState, currentPlanet, planetIndex, unlockNext, tryLevelUp, TEST_MODE } from "./state.js";
 
 let onPlanetChange = null;
 
@@ -48,7 +48,7 @@ export function hideLoading() {
 export function renderPlanets() {
   const list = $("planetList");
   list.innerHTML = "";
-  const testMode=new URLSearchParams(location.search).has("test");
+  const testMode=TEST_MODE; // v55 公開網站 ?test=1 唔開
   (testMode?PLANETS:PLANETS.filter(p=>p.id===(state.boundPlanet||state.planetId))).forEach(p => {
     const locked = !testMode&&state.boundPlanet&&p.id!==state.boundPlanet;
     const chip = document.createElement("button");
@@ -70,7 +70,7 @@ export function renderPlanets() {
   if (active) active.scrollIntoView({ inline: "center", block: "nearest" });
 }
 
-function stepPlanet(dir) { if(state.boundPlanet&&!new URLSearchParams(location.search).has("test")){toast("已綁定母星，唔可以跳星；只有機器人去其他星","warn");return;}
+function stepPlanet(dir) { if(state.boundPlanet&&!TEST_MODE){toast("已綁定母星，唔可以跳星；只有機器人去其他星","warn");return;}
   const unlocked = PLANETS.filter(p => state.unlocked.includes(p.id));
   const i = unlocked.findIndex(p => p.id === state.planetId);
   const next = unlocked[(i + dir + unlocked.length) % unlocked.length];
@@ -92,10 +92,9 @@ export function refreshAssistant() {
   return { planet, assistant };
 }
 
-export function setDialog(text) {
+export function setDialog(text) { // v55 即時顯示，唔再慢一拍；長文可碌唔靜默截走
   const el = $("assistantDialog");
-  el.style.opacity = "0";
-  setTimeout(() => { el.textContent = text; el.style.opacity = "1"; }, 140);
+  el.style.opacity = "1"; el.textContent = text; el.title = text; el.scrollTop = 0;
 }
 
 export function refreshStats() {
@@ -104,14 +103,18 @@ export function refreshStats() {
   $("statPlanets").textContent = `${state.unlocked.length}/${PLANETS.length}`;
 }
 
-let toastTimer = null;
-export function toast(msg, type = "") {
+let toastTimer = null; const toastQueue55=[];
+export function toast(msg, type = "") { // v55 排隊顯示，唔再後訊息靜默冚走前訊息；長訊息停耐啲
   if(/測試分/.test(msg)&&!/永不兌換/.test(msg)) msg+="（測試分無價值，永不兌換真AENO）";
-  const el = $("toast");
-  el.textContent = msg;
-  el.className = "show " + type;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = ""; }, 2200);
+  if(toastQueue55.length>=3) toastQueue55.shift();
+  toastQueue55.push([msg,type]);
+  if(toastTimer) return;
+  const showNext=()=>{ const cur=toastQueue55.shift();
+    if(!cur){ toastTimer=null; const el=$("toast"); if(el) el.className=""; return; }
+    const el = $("toast"); if(!el){ toastTimer=null; return; }
+    el.textContent = cur[0]; el.className = "show " + cur[1];
+    toastTimer=setTimeout(showNext, Math.min(6000,Math.max(2400,cur[0].length*70))); };
+  showNext();
 }
 
 export function showUnlock(planet) {

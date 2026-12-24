@@ -37,32 +37,34 @@ function onAction(action) {
       setDialog(pickDialog("idle", planet, assistant));
       break;
     case "feed": {
-      addTestPts(12 * state.civ);
-      setDialog(`${assistant.name} 食飽飽，開心咁叫咗一聲 ${assistant.emoji}（+${12 * state.civ} 測試分）`);
-      toast(`+${12 * state.civ} 測試分`, "ok");
+      const got=addTestPts(12 * state.civ,"feed");
+      setDialog(got>0?`${assistant.name} 食飽飽，開心咁叫咗一聲 ${assistant.emoji}（+${Math.floor(got)} 測試分，今日上限300）`
+        :`${assistant.name} 食飽飽 ${assistant.emoji}（今日測試分已到300上限，唔再派；測試分唔係真AENO）`);
+      toast(got>0?`+${Math.floor(got)} 測試分`:"今日測試分已到300上限", got>0?"ok":"warn");
       break;
     }
     case "scan": {
-      const gain = (20 + Math.floor(Math.random() * 40)) * state.civ; // v54 助手/入帳同一數字
-      addTestPts(gain);
-      const led=issueSimAeno("fragment",gain);
-      setDialog(`掃描 ${planet.name} 完成，搵到 ${gain} 單位 測試分！（發行帳碎片路入帳${led.amount}，第${led.era}期，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}）`);
-      toast(`掃描 +${gain} 測試分`, "ok");
+      const gain = (20 + Math.floor(Math.random() * 40)) * state.civ;
+      const got=addTestPts(gain,"scan"); // v55 入每日300總上限，顯示實際入帳
+      const led=issueSimAeno("fragment",Math.floor(got));
+      setDialog(`掃描 ${planet.name} 完成，測試分 +${Math.floor(got)}${got<gain?"（今日300上限截咗）":""}（發行帳碎片路入帳${led.amount}，第${led.era}期，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}）`);
+      toast(got>0?`掃描 +${Math.floor(got)} 測試分`:"今日測試分已到300上限", got>0?"ok":"warn");
       break;
     }
     case "build":
       // v35：建造交 core34 建造表（揀建築→放位→3D起），唔再扣100 測試分扮起好
-      if (window.__aenoBuild35) window.__aenoBuild35.open();
+      if (window.__aenoOpenBuild) window.__aenoOpenBuild();
       else toast("建造系統載入中，等陣再撳", "warn");
       break;
-    case "robot":
-      // v44：單一派遣入口喺領地面板（要科技+抽20%成本+每日上限），舊入口唔再免費派分防刷
-      setDialog("🤖 機器人派遣去領地面板：研究機器人科技後抽資源20%作成本先出發。");
-      toast("去🏰領地面板派遣機器人", "ok");
+    case "robot": // v55 同名同效：直接開領地面板去到機器人行，唔淨係出字叫玩家自己搵
+      setDialog("🤖 機器人派遣：研究機器人科技後抽資源20%作成本先出發。");
+      if(window.__aenoOpenCore) window.__aenoOpenCore("coreRobotRow");
+      else toast("領地系統載入中，等陣再撳", "warn");
       break;
-    case "study":
+    case "study": // v55 直接開去廣告/發音/聽歌行
       setDialog(pickDialog("study", planet, assistant));
-      toast("去🏰領地面板做廣告發音，每日有上限", "ok");
+      if(window.__aenoOpenCore) window.__aenoOpenCore("coreLearnRow");
+      else toast("領地系統載入中，等陣再撳", "warn");
       break;
     case "mutate": // v54 底部掣接通領地DNA點系統，唔再只變色/免費連撳
       if (window.__aenoMutate) window.__aenoMutate();
@@ -89,7 +91,7 @@ let tickTimer = null;
 export function startTicking() {
   clearInterval(tickTimer);
   tickTimer = setInterval(() => {
-    addTestPts(0.05 * state.civ * 3);
+    addTestPts(0.05 * state.civ * 3,"tick"); // 入每日300總上限
     afterAction();
   }, 3000);
 }

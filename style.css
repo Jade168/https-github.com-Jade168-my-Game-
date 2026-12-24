@@ -647,3 +647,34 @@ body.sheet-open #expandBar50,body.sheet-open #actionBar{visibility:hidden;pointe
 .core-head b{white-space:nowrap}
 #coreEra{flex:1 1 100%;order:3;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .core-head button{white-space:nowrap}
+
+/* v55-playfix：教學唔遮底部、建造/科技唔空白、掣唔貼邊、對話唔截走 */
+#corePanel,#buildSheet,#techSheet{height:min(48dvh,520px);max-height:min(48dvh,520px);
+  padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));scrollbar-gutter:stable}
+#tutorial47,#offline47{left:8px;right:8px;top:calc(108px + env(safe-area-inset-top,0px));bottom:auto;
+  height:auto;max-height:calc(100dvh - 330px);overflow:auto;z-index:66}
+#tutorial47 button,#offline47 button{position:sticky;bottom:0;flex:0 0 auto;min-height:48px}
+.core-head{position:sticky;top:-10px;z-index:6;background:rgba(10,16,34,.98);padding:6px 0}
+.core-head button,.core-b button{min-height:44px;padding:8px 12px}
+.core-b{flex-wrap:wrap}
+.core-b>span{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.core-b button{flex:0 1 auto}
+#coreQuick{top:34px;flex-wrap:wrap}
+#coreQuick button{flex:1 1 22%;min-height:44px;font-size:11px}
+#buildRes{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding-bottom:4px}
+.build-card{min-height:78px}
+.build-ico{font-size:24px}
+.tech-node{padding:7px 9px;margin:5px 0}
+.assist-modes button{min-height:44px;padding:8px 12px;font-size:12px}
+.assist-head span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.assist-log{min-height:54px}
+.worker-job button{min-width:44px;min-height:44px}
+#assistantDialog{max-height:58px;overflow-y:auto;overflow-wrap:anywhere}
+#placeBar{bottom:calc(196px + env(safe-area-inset-bottom,0px));z-index:67}
+body.sheet-open #joy,body.sheet-open #zoomBtns{visibility:hidden;pointer-events:none}
+@keyframes shake55{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.shake55{animation:shake55 .3s ease 2}
+@media (max-height:500px){
+  #corePanel,#buildSheet,#techSheet{height:62dvh;max-height:62dvh}
+  #tutorial47,#offline47{top:calc(64px + env(safe-area-inset-top,0px));max-height:calc(100dvh - 150px)}
+}
