@@ -402,6 +402,9 @@ playerLoadingEl.textContent = "主角載入中…";
 playerLoadingEl.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:rgba(20,16,40,.78);color:#fff;font:13px/1.4 sans-serif;padding:6px 14px;border-radius:999px;pointer-events:none";
 document.body.appendChild(playerLoadingEl);
 window.__aenoPlayerState = "loading";
+window.addEventListener("aeno:player-progress", () => {
+  playerLoadingEl.textContent = `雪凛載入中 ${window.__aenoPlayerProgress || 0}%…`;
+});
 createPlayer().then(ctl => {
   playerLoadingEl.remove();
   window.__aenoPlayerState = "ready";

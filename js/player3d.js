@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TOON_RAMP } from "./toon.js"; // 第 2 步：GLB 後備公仔同世界共用同一條 3 段 ramp
 
-const XUELIN_B64_PARTS = 16; // v31 雪凛（connector 只推 UTF-8 且單檔有大小上限，二進制 VRM 拆 16 份 base64 文字入倉，載入時合併解碼）
+const XUELIN_B64_PARTS = 16; // v52 分檔同源並行載入顯示進度（connector 唔推二進制）
 const GLB_URL = "./assets/models/player.glb";
 const TARGET_HEIGHT = 1.68;
 
@@ -28,34 +28,39 @@ function normalizeHeight(model, target) {
 // 用 pixiv three-vrm 載入：先啟用到真・動漫渲染 MToon（平面色階/描邊）、
 // 頭髮與衫擺嘅 SpringBone 物理、標準化人形骨骼（normalized bones，跨模型一致）、
 // 表情管理器（blink/happy）。three-vrm 用動態 import 載入，CDN 出事會自動退 GLB 後備。
+async function importVrmLib() {
+  const urls = ["@pixiv/three-vrm", "../vendor/three-vrm.module.min.js?v=52"];
+  let err;
+  for (const u of urls) { try { return await import(u); } catch (e) { err = e; } }
+  throw err;
+}
+async function fetchXuelin() {
+  let done = 0;
+  const parts = await Promise.all(Array.from({length:XUELIN_B64_PARTS}, async (_,i)=>{
+    const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2,"0")}`;
+    let err;
+    for (let a=0;a<3;a++){ try{
+      const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),20000);
+      const r=await fetch(a?`${url}?v=52r${a}`:url,{signal:ctl.signal}); clearTimeout(t);
+      if(!r.ok) throw new Error("雪凛分檔"+i+" HTTP "+r.status);
+      const txt=await r.text(); done++;
+      window.__aenoPlayerProgress=Math.round(done/XUELIN_B64_PARTS*100);
+      window.dispatchEvent(new CustomEvent("aeno:player-progress"));
+      return txt;
+    }catch(e){err=e;} }
+    throw err;
+  }));
+  const bin = atob(parts.join("").replace(/\s/g,""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i+=8192){ const end=Math.min(i+8192,bin.length);
+    for(let j=i;j<end;j++) bytes[j]=bin.charCodeAt(j); }
+  return bytes.buffer;
+}
 async function createVrmPlayer() {
-  const { VRMLoaderPlugin, VRMUtils } = await import("@pixiv/three-vrm");
-
+  const [{ VRMLoaderPlugin, VRMUtils }, buffer] = await Promise.all([importVrmLib(), fetchXuelin()]);
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
-  // v33 修主角唔見：分檔 fetch 加逾時＋重試（舊版無逾時，SW 更新/慢網時
-  // 一份 hang 住成個主角永遠唔出）；失敗唔再退 10.8MB player.vrm（更慢），
-  // 直接 throw 由 createPlayer 退 GLB 後備，主角一定出到。
-  async function fetchPart(i) {
-    const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2, "0")}`;
-    let lastErr;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 20000);
-      try {
-        const r = await fetch(attempt ? `${url}?v=33r${attempt}` : url, { signal: ctl.signal });
-        if (!r.ok) throw new Error("雪凛分檔 " + i + " HTTP " + r.status);
-        return await r.text();
-      } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
-    }
-    throw lastErr || new Error("雪凛分檔 " + i + " 載入失敗");
-  }
-  const parts = await Promise.all(Array.from({ length: XUELIN_B64_PARTS }, (_, i) => fetchPart(i)));
-  const b64 = parts.join("").replace(/\s/g, "");
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const gltf = await loader.parseAsync(bytes.buffer, "");
+  const gltf = await loader.parseAsync(buffer, "");
   const vrm = gltf.userData.vrm;
   if (!vrm) throw new Error("player.vrm 解析唔到 VRM 資料");
   if (vrm.meta && vrm.meta.metaVersion === "0") VRMUtils.rotateVRM0(vrm); // 0.x 模型面向修正
@@ -240,15 +245,16 @@ async function createGlbPlayer() {
 
   const model = gltf.scene;
   normalizeHeight(model, 1.75);
-  const toonFor = name => new THREE.MeshToonMaterial({
-    color: new THREE.Color(/joint/i.test(name || "") ? 0x51486e : 0xe9e4f8),
+  const toonFor = (name, y=0.5) => new THREE.MeshToonMaterial({
+    color: new THREE.Color(/joint/i.test(name || "") ? 0x51486e : y > 0.82 ? 0xe8eef7 : y > 0.45 ? 0x6e1423 : y > 0.18 ? 0x24304d : 0x5c1a2a),
     gradientMap: TOON_RAMP
   });
   model.traverse(o => {
     if (o.isMesh) {
       o.castShadow = true;
       o.frustumCulled = false;
-      o.material = Array.isArray(o.material) ? o.material.map(m => toonFor(m.name)) : toonFor(o.material.name);
+      const bb = new THREE.Box3().setFromObject(o); const yy = Math.max(0, Math.min(1, (bb.min.y + bb.max.y) / 2 / 1.75));
+      o.material = Array.isArray(o.material) ? o.material.map(m => toonFor(m.name, yy)) : toonFor(o.material.name, yy);
     }
   });
 
@@ -304,10 +310,12 @@ async function createGlbPlayer() {
 
 // ---------- 入口：VRM 優先，GLB 後備 ----------
 export async function createPlayer() {
-  try {
-    return await createVrmPlayer();
-  } catch (e) {
-    console.warn("VRM 公仔載入失敗，改用 GLB 後備：", e);
-    return await createGlbPlayer();
+  let err;
+  for (let i = 0; i < 2; i++) {
+    try { const ctl = await createVrmPlayer(); window.__aenoPlayerKind = "xuelin-vrm"; return ctl; }
+    catch (e) { err = e; console.warn("雪凛載入第" + (i+1) + "次失敗，重試：", e); }
   }
+  console.warn("雪凛重試仍失敗，改用彩色 GLB 後備（唔再全白）：", err);
+  window.__aenoPlayerKind = "glb-fallback";
+  return await createGlbPlayer();
 }

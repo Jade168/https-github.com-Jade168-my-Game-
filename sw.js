@@ -4,10 +4,11 @@
 // v33：大檔唔入 precache——舊版 install 預載 16 份雪凛分檔＋GLB 約 11MB，
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
-const CACHE = "aeno-v3-51-fixbar";
+const CACHE = "aeno-v3-52-xuelin-fast";
 const ASSETS = [
   "./", "./index.html", "./style.css",
   "./manifest.json", "./planets.json",
+  "./vendor/three.module.min.js", "./vendor/three-vrm.module.min.js",
   "./js/main.js", "./js/data.js", "./js/state.js",
   "./js/ui.js", "./js/game.js", "./js/world3d.js", "./js/characters3d.js",
   "./js/player3d.js",  "./js/pet3d.js", "./js/toon.js", "./js/paint.js", "./js/terrain.js", "./js/clouds.js", "./js/seasons.js", "./js/core34.js"
@@ -34,8 +35,8 @@ self.addEventListener("fetch", e => {
     // 大檔：cache-first
     e.respondWith(
       caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
-        const copy = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+        if (resp.ok) { const copy = resp.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}); }
         return resp;
       }))
     );
