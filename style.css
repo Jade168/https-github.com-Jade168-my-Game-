@@ -564,3 +564,42 @@ canvas { display: block; }
   #ctrlHint{display:none}
 }
 @media (pointer:coarse){ #assistantPanel{bottom:auto} }
+
+/* v51-fixbar：主畫面探索/佔領/擴土常駐＋面板永不遮底部掣（幾何分區，唔靠z-index）
+   底部區（由下而上）：動作列0-76｜擴土列76-184｜搖桿/縮放192-296｜面板304起向上
+   頂部區：頂欄0-62｜星球列/領地掣62-104｜Lupus面板112-272｜面板頂唔過282 */
+#planetBar{top:calc(62px + env(safe-area-inset-top,0px));bottom:auto;left:0;right:118px;padding:0 8px}
+#coreBtn{top:calc(62px + env(safe-area-inset-top,0px))}
+#assistantPanel{left:10px;right:auto;width:min(220px,58vw);top:calc(112px + env(safe-area-inset-top,0px));bottom:auto;padding:10px 12px;z-index:61}
+#assistantPanel .live2d-canvas{height:48px}
+#assistantDialog{font-size:12px;line-height:1.35;margin:2px 0 6px;max-height:33px;overflow:hidden}
+.assistant-actions button{padding:7px 0}
+#expandBar50{bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:61;padding:6px 9px}
+#expandInfo50 b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#expandInfo50 small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:1.3}
+#joy{bottom:calc(192px + env(safe-area-inset-bottom,0px));left:14px;width:96px;height:96px;z-index:61}
+#zoomBtns{bottom:calc(192px + env(safe-area-inset-bottom,0px));right:14px;gap:8px;z-index:61}
+#zoomBtns button{width:48px;height:48px}
+#corePanel,#buildSheet,#techSheet{bottom:calc(304px + env(safe-area-inset-bottom,0px));top:auto;
+  max-height:calc(100dvh - 586px);min-height:0;left:6px;right:6px;border-radius:16px}
+#offline47,#tutorial47{bottom:calc(304px + env(safe-area-inset-bottom,0px));top:auto;
+  max-height:calc(100dvh - 586px)}
+#placeBar{bottom:calc(304px + env(safe-area-inset-bottom,0px))}
+#edgeHint47{bottom:calc(304px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 190px)}
+#ctrlHint{bottom:calc(304px + env(safe-area-inset-bottom,0px))}
+@media (max-height:700px){
+  #assistantPanel .live2d-canvas,#assistantDialog{display:none}
+  #corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{max-height:calc(100dvh - 514px)}
+}
+@media (min-width:900px){
+  #assistantPanel{width:300px}
+  #corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{left:322px;right:6px;top:calc(112px + env(safe-area-inset-top,0px));
+    bottom:calc(304px + env(safe-area-inset-bottom,0px));max-height:none}
+  #expandBar50{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100vw - 16px))}
+}
+/* v51b：收起面板真隱藏（bottom304時translateY唔再推出畫面）＋底部間距 */
+#corePanel:not(.open),#buildSheet:not(.open),#techSheet:not(.open){visibility:hidden;pointer-events:none}
+#corePanel,#buildSheet,#techSheet{transition:transform .25s,visibility .25s}
+#expandBar50{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+.expand-btns button{height:44px;min-height:44px;font-size:11px;overflow:hidden}
+#joy,#zoomBtns{bottom:calc(196px + env(safe-area-inset-bottom,0px))}

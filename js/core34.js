@@ -893,7 +893,7 @@ function nextStep50(){
   return "升級建築、招募工人，守獸潮攞DNA";
 }
 let expandBar=null;
-function buildExpandBar(){
+function buildExpandBar(){ if(expandBar&&document.body.contains(expandBar)){ renderExpandBar(); return; }
   expandBar=document.createElement("div"); expandBar.id="expandBar50";
   expandBar.innerHTML=`<div id="expandInfo50"></div><div class="expand-btns">
     <button id="expExplore">🧭探索 🌾30🪙20</button>
@@ -957,6 +957,7 @@ function buildUI(){
   document.body.appendChild(edgeHintEl);
   { const waitLogin47=setInterval(()=>{ const ls=document.getElementById("loginScreen");
       if(!ls||ls.classList.contains("hidden")){ clearInterval(waitLogin47); showOffline47(); showTutorial47(); } },500); } // 登入畫面未走唔彈，唔擋登入
+  buildExpandBar(); // v51 修根源：v50 只定義冇呼叫，主畫面三掣從未出現
   const oldBuild=document.querySelector('[data-action="build"]');
   if(oldBuild){ const nb=oldBuild.cloneNode(true); nb.innerHTML="<span>🏗️</span>建造";
     oldBuild.replaceWith(nb); nb.addEventListener("click",openBuildSheet); }
