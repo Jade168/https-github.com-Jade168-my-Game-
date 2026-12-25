@@ -723,3 +723,4 @@ body.show-adv68 .adv68{display:block!important}
 #assistantDialog{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .assist-log{min-height:0}
 body.sheet-open #nextTask68,body.sheet-open #resBar68{visibility:hidden}
+#arenaDash63{position:absolute;right:12px;bottom:calc(190px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:2px solid #7ef0ff;background:rgba(10,16,34,.88);color:#fff;font:800 15px var(--font);z-index:2}
