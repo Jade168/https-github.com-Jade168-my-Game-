@@ -707,3 +707,19 @@ body.placing59 #expandBar50,body.placing59 #actionBar,body.placing59 .action-bar
 #arenaChoice63{position:absolute;left:14px;right:14px;top:32%;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:rgba(10,16,34,.96);border:2px solid #ffd76a;color:#fff;text-align:center;z-index:3}
 #arenaChoice63.hidden{display:none}
 #arenaChoice63 button{min-height:54px;border-radius:14px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 16px var(--font)}
+
+/* v68 UI簡化：城市佔70%，主畫面4圖示+一條任務+3資源，進階收入更多 */
+#corePanel,#techSheet{height:30dvh;max-height:30dvh}
+#buildSheet.open{height:55dvh;max-height:55dvh}
+#expandBar50{display:none}
+#expandBar50.show68{display:block}
+#nextTask68{position:fixed;left:50%;transform:translateX(-50%);top:calc(112px + env(safe-area-inset-top,0px));z-index:58;max-width:92vw;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid #46e6a0;background:rgba(10,16,34,.92);color:var(--txt);font:800 13px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#resBar68{position:fixed;left:50%;transform:translateX(-50%);top:calc(162px + env(safe-area-inset-top,0px));z-index:57;display:flex;gap:14px;padding:5px 14px;border-radius:999px;background:rgba(10,16,34,.78);color:#fff;font:800 13px var(--font)}
+#coreMore68{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+#coreMore68[hidden]{display:none}
+#coreMore68 button{flex:1 1 30%;min-height:44px;border-radius:10px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.16);color:var(--txt);font:700 12px var(--font)}
+.adv68{display:none!important}
+body.show-adv68 .adv68{display:block!important}
+#assistantDialog{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.assist-log{min-height:0}
+body.sheet-open #nextTask68,body.sheet-open #resBar68{visibility:hidden}

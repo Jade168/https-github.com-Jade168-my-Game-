@@ -42,7 +42,7 @@ export function makeClouds(season) {
   const clouds = [];
   const count = cloudCount();
   for (let i = 0; i < count; i++) {
-    const mesh = new THREE.Mesh(geo, mats[Math.floor(rand() * mats.length)]);
+    const mesh = new THREE.Mesh(geo, mats[Math.floor(rand() * mats.length)].clone()); // v68 逐朵材質，近鏡降透明度唔遮畫面
     // 分佈闊而扁：近 2 成係主角雲（半徑 38–75，睇得清三色調同花椰菜輪廓），
     // 其餘 8 成係遠景雲（半徑 75–130，霧會將佢哋溶成淡色地平線雲，唔搶主角雲）；
     // 唔入島上空中心（半徑 < 38 唔擺），唔遮開場鏡頭／唔擋公仔。
@@ -77,6 +77,8 @@ export function makeClouds(season) {
       if (c.position.z > WRAP_Z) c.position.z -= WRAP_Z * 2;
       else if (c.position.z < -WRAP_Z) c.position.z += WRAP_Z * 2;
       c.position.y = c.userData.baseY + Math.sin(t * 0.3 + c.userData.phase) * 1.2;
+      const dc = c.position.distanceTo(camera.position);
+      c.material.opacity = Math.max(0.07, Math.min(0.6, (dc - 25) / 90 * 0.6)); // v68 近景雲霧淡出
       c.quaternion.copy(camera.quaternion);
       c.rotateZ(c.userData.spin * t + c.userData.phase);
     }

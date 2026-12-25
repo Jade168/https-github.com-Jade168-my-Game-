@@ -709,7 +709,7 @@ function makeBuildingMesh(type,lv){
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
   const b=BUILDINGS.find(x=>x.id===type);
-  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.position.y=type==="wall"||type==="factory"?4.1:type==="watchtower"?6.3:3.55; g.add(lab);
+  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=type==="wall"||type==="factory"?4.1:type==="watchtower"?6.3:3.55; g.add(lab);
   // v55 建築變異標記：DNA代數>0，屋頂浮一粒跟變異色相嘅光球，代數越高越大
   if(S&&S.dna&&S.dna.gen>0){ const hue=((+S.dna.hue||160)%360+360)%360;
     const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22+Math.min(0.3,S.dna.gen*0.03),14,10),
@@ -734,6 +734,10 @@ function rebuildPlaced(animateLast=false){
   window.__aenoColliders=S.placed.filter(p=>p.type!=="farm").map(p=>({x:p.x,z:p.z,r:((BUILDINGS.find(b=>b.id===p.type)||{}).foot||1.8)*0.85})); // v48 碰撞圈俾main推開主角/寵物
   return true;
 }
+function updateLabels68(){ if(!placedGroup) return; const br=bridge(), cam=br&&br.camera;
+  const items=placedGroup.children.map(g=>({g,lab:g.getObjectByName("bLabel68"),
+    d:cam?Math.hypot(g.position.x-cam.position.x,g.position.z-cam.position.z):0})).filter(x=>x.lab);
+  items.sort((a,b)=>a.d-b.d); items.forEach((x,i)=>{ x.lab.visible=i<3; }); } // v68 標籤只顯示最近3個，唔再疊埋
 function waitBridge(){ if(rebuildPlaced()) return; let n=0;
   const iv=setInterval(()=>{ if(rebuildPlaced()||++n>60) clearInterval(iv); },250); }
 // 起建築動畫：由地台彈起，唔係憑空閃出嚟
@@ -1371,7 +1375,8 @@ function buildUI(){
   panel=document.createElement("section"); panel.id="corePanel";
   panel.innerHTML=`<div class="core-head"><b>🏰 領地 · 雪凛文明</b><span id="coreEra"></span>
     <button id="coreTide">🐺 獸潮</button><button id="coreClose">收起</button></div>
-    <div id="coreQuick"><button id="qExplore">🧭探索</button><button id="qBuild">🏗️建造</button><button id="qTech">🔬科技樹</button><button id="qClaim">🚩佔領</button><button id="qAd">📺廣告</button><button id="qWorkers">👷自動分配工人</button><button id="qTidePractice">🐺練習獸潮</button><button id="qArena63">🏹射擊場</button></div>
+    <div id="coreQuick"><button id="qBuild">🏗️建造</button><button id="qTech">🔬科技</button><button id="qTerritory68">🗺️領土</button><button id="qArena63">⚔️戰鬥</button><button id="qMore68">⋯更多</button></div>
+    <div id="coreMore68" hidden><button id="qExplore">🧭探索</button><button id="qClaim">🚩佔領</button><button id="qAd">📺廣告</button><button id="qWorkers">👷工人</button><button id="qTidePractice">🐺練習獸潮</button><button id="qAdv68">📊進階數字</button></div>
     <div id="coreRes"></div><div id="coreAssist"></div><div class="core-row"><canvas id="coreMap" width="120" height="84"></canvas>
     <div id="coreBody"></div></div>`;
   document.body.appendChild(panel);
@@ -1390,13 +1395,17 @@ function buildUI(){
   panel.querySelector("#qTech").onclick=()=>openTechSheet();
   panel.querySelector("#qTidePractice").onclick=()=>startTidePractice();
   panel.querySelector("#qArena63").onclick=()=>startArena63(); // v63 射擊場同獸潮分開，獸潮原玩法唔郁
+  panel.querySelector("#qTerritory68").onclick=()=>toggleTerritory68();
+  panel.querySelector("#qMore68").onclick=()=>{ const m=panel.querySelector("#coreMore68"); m.hidden=!m.hidden; };
+  panel.querySelector("#qAdv68").onclick=()=>{ document.body.classList.toggle("show-adv68"); render(); };
   panel.querySelector("#qWorkers").onclick=()=>{ autoWorkers(); // v55 快掣真執行同名動作，唔淨係捲面板
     const el=panel.querySelector("#coreWorkers");
     if(el) panel.scrollTop=Math.max(0,el.offsetTop-70); };
   // 助手面板可收起唔遮雪凛
   { const ap=document.getElementById("assistantPanel");
     if(ap&&!document.getElementById("assistCollapse")){ const b=document.createElement("button");
-      b.id="assistCollapse"; b.textContent="收起▾"; b.setAttribute("aria-label","收起助手面板");
+      ap.classList.add("collapsed"); // v68 助手預設全自動，指令收入頭像，撳先展開
+      b.id="assistCollapse"; b.textContent="助手▴"; b.setAttribute("aria-label","展開助手面板");
       ap.querySelector(".assistant-head").appendChild(b);
       b.onclick=()=>{ const c=ap.classList.toggle("collapsed"); b.textContent=c?"助手▴":"收起▾"; }; } }
   // 開面板時收起底部擴土/動作列，面板25dvh真展開唔遮掣
@@ -1441,6 +1450,38 @@ function buildUI(){
   if(oldBuild){ const nb=oldBuild.cloneNode(true); nb.innerHTML="<span>🏗️</span>建造";
     oldBuild.replaceWith(nb); nb.addEventListener("click",openBuildSheet); }
 }
+// v68 UI簡化：主畫面4底部圖示（建造/科技/領土或戰鬥/更多），城市佔主；新手只見建造科技領土，砌石後領土位變戰鬥
+function toggleTerritory68(){ buildExpandBar(); const bar=document.getElementById("expandBar50");
+  if(bar){ bar.classList.toggle("show68"); renderExpandBar(); } }
+function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(!bar||!S) return;
+  const battle=hasTech("masonry");
+  if(bar.dataset.v68===(battle?"battle":"newbie")) return; bar.dataset.v68=battle?"battle":"newbie";
+  bar.innerHTML=`<button class="action" id="mbBuild68"><span>🏗️</span>建造</button>
+    <button class="action" id="mbTech68"><span>🔬</span>科技</button>
+    ${battle?`<button class="action" id="mbBattle68"><span>⚔️</span>戰鬥</button>`
+            :`<button class="action" id="mbTerr68"><span>🗺️</span>領土</button>`}
+    <button class="action" id="mbMore68"><span>⋯</span>更多</button>`;
+  bar.querySelector("#mbBuild68").onclick=openBuildSheet;
+  bar.querySelector("#mbTech68").onclick=()=>openTechSheet();
+  const bt=bar.querySelector("#mbBattle68"); if(bt) bt.onclick=()=>startArena63();
+  const tr=bar.querySelector("#mbTerr68"); if(tr) tr.onclick=toggleTerritory68;
+  bar.querySelector("#mbMore68").onclick=()=>{ closeAllSheets50(); panel.classList.add("open"); render();
+    const m=panel.querySelector("#coreMore68"); if(m) m.hidden=false; }; }
+function nextTaskGo68(){ const t=nextStep50();
+  if(/研究|科技/.test(t)) return openTechSheet();
+  if(/探索|擴土|佔領|領土/.test(t)) return toggleTerritory68();
+  if(/獸潮|守城|城牆/.test(t)) return hasTech("masonry")?startArena63():openBuildSheet();
+  if(/招募|工人|人口/.test(t)){ closeAllSheets50(); panel.classList.add("open"); render();
+    const el=panel.querySelector("#coreWorkers"); if(el) panel.scrollTop=Math.max(0,el.offsetTop-70); return; }
+  if(/領|獎勵/.test(t)){ claimQuest47(); return; }
+  return openBuildSheet(); }
+function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
+  let tb=document.getElementById("nextTask68");
+  if(!tb){ tb=document.createElement("button"); tb.id="nextTask68"; tb.onclick=nextTaskGo68; document.body.appendChild(tb); }
+  tb.textContent="🎯 下一步："+nextStep50()+" ›";
+  let rb=document.getElementById("resBar68");
+  if(!rb){ rb=document.createElement("div"); rb.id="resBar68"; document.body.appendChild(rb); }
+  rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`; } // 主畫面只顯示3樣，其餘入進階
 function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); }
 function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
   if(techSheet){ techSheet.classList.add("open");
@@ -1479,7 +1520,7 @@ function drawMap(){ if(!mapCv) return; const x=mapCv.getContext("2d"); // v67 �
 function render(){ if(!panel) return;
   const _pronOld=bodyEl?bodyEl.querySelector("#pronInput"):null;
   const _pronVal=_pronOld?_pronOld.value:"", _scrollOld=panel.scrollTop;
-  panel.querySelector("#coreEra").textContent=`🌍${currentEra().name}·${currentEra().age} · 工人${S.workers} · ◈${Math.floor(mainState.testPts).toLocaleString()} AENO測試分`;
+  panel.querySelector("#coreEra").textContent=`🌍${currentEra().name} · 工人${S.workers} · 測試分 ${Math.floor(mainState.testPts).toLocaleString()}（非真AENO）`; refreshTaskRes68();
   { const ov=Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
     const tp=testPtsDailySummary();
     resEl.innerHTML=RES.map(([k,n,i])=>`<span>${i}${n} ${Math.floor(S.res[k])}${k!=="gold"?"/"+cap():""}</span>`).join("")
@@ -1497,7 +1538,7 @@ function render(){ if(!panel) return;
   if(ab&&(_rebuild53||ab.dataset.sig55!==_assistSig)){ ab.dataset.sig55=_assistSig; ab.innerHTML=`<div class="assist-head">🐾 <b>動物助手</b> <span>${S.assistant.report||"永遠自動收資源，半自動建造/升級；你唔上線佢照做"}</span></div>
     <div class="assist-order">${S.assistant.order?`📋 工作單 ${S.assistant.order.mode==="stop"?"已暫停（預算保留，唔重置）":S.assistant.order.mode} · 已用${Math.floor(S.assistant.order.spent||0)}/${S.assistant.order.budget} · 到期${new Date(S.assistant.order.expiresAt).toLocaleString()} · 收集今日${S.assistant.collectDay?S.assistant.collectDay.total:0}/240`:"📋 未有工作單：助手照永遠收集；撳模式交工作單先建造/升級（預算900）"}${Object.keys(S.overflow||{}).length?` · ⚠️滿倉溢出 ${Object.entries(S.overflow).map(([k,v])=>k+Math.floor(v)).join(" ")} <button id="coreClaimOverflow">📦領回溢出</button>`:""}${S.migrationNote?` · ${S.migrationNote}`:""}${(S.placedArchive||[]).length?` · 檔案庫建築${S.placedArchive.length}座（保留唔刪）`:""}</div>
     <div class="assist-modes">${ASSIST_MODES.map(([m,l])=>`<button data-amode="${m}" class="${assistMode()===m?"on":""}">${l}</button>`).join("")}</div>
-    <div class="assist-log">${(S.assistant.log||[]).slice(0,3).map(x=>`<div>• ${x}</div>`).join("")||"<div>• 助手準備開工</div>"}</div>`;
+    <div class="assist-log">${(S.assistant.log||[]).slice(0,1).map(x=>`<div>• ${x}</div>`).join("")||"<div>• 助手準備開工</div>"}</div>`;
     ab.querySelectorAll("[data-amode]").forEach(el=>el.onclick=()=>setAssistantMode(el.dataset.amode));
     const co=ab.querySelector("#coreClaimOverflow"); if(co) co.onclick=()=>claimOverflow(false); }
   syncWorkers47(); syncWallSegs47();
@@ -1506,12 +1547,12 @@ function render(){ if(!panel) return;
   const dc47=dualCycle47();
   renderExpandBar();
   bodyEl.innerHTML=`<div class="core-b"><span>🎯 下一步（唯一引導）：${nextStep50()}<small>${expandStatusText()}</small></span></div>`+
-   `<div class="core-b"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
+   `<div class="core-b adv68"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
    (()=>{try{return bottleneckHtml63()}catch(e){return ""}})()+
    (()=>{try{return dailyHtml57()+achHtml58()}catch(e){return ""}})()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（${houseTierName61()}共${houseCount()}幢 Lv.${S.lv.house}，升級房屋向高樓發展：茅屋2人→木屋4→石屋10→樓房20→高樓60→摩天200/幢）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
-   `<div class="core-rates">產出/遊戲日（公開基準現實1日=遊戲10年、1分鐘=2.54遊戲日；幾十億年前分段減速追到2066，真倍率保密唔顯示；工人勞動先有產出，冇工人開工建築產出0；糧扣0.20/人/遊戲日，倉容${cap()}跟人口走） 🪵${(r.wood/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪨${(r.stone/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🔩${(r.iron/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🌾${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪙${(r.gold/GAME_DAYS_PER_REAL_MIN).toFixed(1)}（即每遊戲年×365）</div>`+
+   `<div class="core-rates adv68">產出/遊戲日（公開基準現實1日=遊戲10年、1分鐘=2.54遊戲日；幾十億年前分段減速追到2066，真倍率保密唔顯示；工人勞動先有產出，冇工人開工建築產出0；糧扣0.20/人/遊戲日，倉容${cap()}跟人口走） 🪵${(r.wood/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪨${(r.stone/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🔩${(r.iron/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🌾${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪙${(r.gold/GAME_DAYS_PER_REAL_MIN).toFixed(1)}（即每遊戲年×365）</div>`+
    BUILDINGS.map(b=>{ const c=costOf(b), max=false, un=buildingUnlocked(b), t=techOf(b.tech); // v67 無限升級冇滿級
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
@@ -1541,12 +1582,12 @@ function render(){ if(!panel) return;
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>半徑內空地全部起得，唔使逐格探索佔領；探索相鄰格攞資源碎片，擴土擴大可建範圍</small></span>
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
-   <div class="core-b"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
+   <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s 色相${agg.hue}°（獸變色變形、助手光暈、建築光球）`:"");})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
-   <div class="core-b"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>
+   <div class="core-b adv68"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>
     ${["wood","stone","iron","food"].map(k=>`<button data-trade="${k}:1">賣${k}50@${marketPrice(k)}</button><button data-trade="${k}:0">買</button>`).join("")}</div>
    <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告歌/發音/聽歌（廣告商入駐）<small>廣告今日${(learnReset(),S.learn.ad)}/3 · 聽歌${S.learn.song||0}/3 · 打字跟讀${S.learn.pron}/5（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/3（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
     <small id="pronFeedback" style="min-height:18px">${S.learn.lastPronFeedback||""}</small></span>
@@ -2078,7 +2119,7 @@ function endArena63(dead){ if(!arena||arena.over) return; arena.over=true;
   render(); }
 
 
-load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000);
+load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68();
 setInterval(()=>{ try{autoClaimContracts63()}catch(e){} // v63 每日3契約順手完成即自動領
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
@@ -2095,7 +2136,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
   explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,over:arena.over}:null,bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
-  goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
+  ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots,
