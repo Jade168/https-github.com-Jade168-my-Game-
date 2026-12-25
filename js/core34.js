@@ -979,7 +979,7 @@ async function watchAdSim(btn){ learnReset();
   toast34(`📺 廣告歌播放中：《${slot.title}》— ${slot.advertiser}｜${slot.lyric||""}`);
   const stop=playJingle56(slot,DUR);
   const finish=()=>{ clearInterval(iv); clearTimeout(wd); stop(); adRunning53=false; learnReset(); S.learn.ad++;
-    const _got=addMainTestPts(5,"ad"); const _led=issueSimAeno("ad",Math.floor(_got)); save(); render();
+    const _got=addMainTestPts(5,"ad"); const _led=issueSimAeno("ad",1); save(); render(); // v64 1支廣告×0.25
     restoreBtn56("#qAd","📺廣告"); restoreBtn56("#coreAd","睇廣告歌");
     toast34(`📺 廣告歌《${slot.title}》播完（${slot.advertiser}），測試分+${Math.floor(_got)}${_got<5?"（今日300上限截咗）":""}；發行帳睇廣告路入帳${_led.amount}，第${_led.era}期，今日已發${_led.dayIssued}/${_led.dayCap}，剩${_led.dayRemaining}`); };
   const endAt=Date.now()+DUR*1000; // v56 時間戳倒數：後台分頁timer節流都唔卡死，返嚟即結算
@@ -996,7 +996,7 @@ async function listenSongSim(btn){ learnReset();
   toast34(`🎵 廣告歌播放中：《${slot.title}》— ${slot.advertiser}｜${slot.lyric||""}（廣告商入駐位）`);
   const stop=playJingle56(slot,DUR);
   const finish=()=>{ clearInterval(iv); clearTimeout(wd); stop(); songRunning55=false; learnReset(); S.learn.song=(S.learn.song||0)+1;
-    const got=addMainTestPts(5,"song"); const led=issueSimAeno("song",Math.floor(got)); save(); render();
+    const got=addMainTestPts(5,"song"); const led=issueSimAeno("song",DUR/60); save(); render(); // v64 聽歌15秒=0.25分鐘×0.05
     restoreBtn56("#coreSong","🎵聽廣告歌");
     toast34(`🎵 廣告歌《${slot.title}》聽完（${slot.advertiser}），測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}；發行帳廣告歌路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); };
   const endAt=Date.now()+DUR*1000;
@@ -1008,7 +1008,7 @@ function exchangeFragment(){ learnReset();
   if(S.fragments<1){ toast34("🧩 冇碎片：探索格/機器人/守城先有"); return; }
   if(testPtsDailySummary().remaining<5){ toast34("🧩 今日測試分已近300上限，唔扣碎片，聽日再兌"); return; }
   S.fragments--; S.learn.fragEx=(S.learn.fragEx||0)+1;
-  const got=addMainTestPts(5,"fragment"); const led=issueSimAeno("fragment",Math.floor(got)); save(); render();
+  const got=addMainTestPts(5,"fragment"); const led=issueSimAeno("fragment",1); save(); render(); // v64 1碎片×0.1
   toast34(`🧩 碎片兌換完成：-1碎片（剩${S.fragments}），測試分+${Math.floor(got)}；發行帳碎片路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); }
 function pronFeedback55(msg,ok){ S.learn.lastPronFeedback=msg;
   const fb=bodyEl&&bodyEl.querySelector("#pronFeedback");
@@ -1030,7 +1030,7 @@ function pronounceCheck(){ learnReset();
     pronFeedback55(`❌ 未中「${txt}」：意思係「${w[1]}」，撳🔊再聽，冷卻10秒，答案唔喺屏度抄`,false);
     toast34("🗣️ 未中（佔位模擬）：撳🔊聽音再打，冷卻10秒"); return; } // 唔render重建，保留輸入同回饋
   S.learn.pron++; S.learn.word=(S.learn.word||0)+1;
-  const got=addMainTestPts(5,"pron"); const _led2=issueSimAeno("pron",Math.floor(got)); save();
+  const got=addMainTestPts(5,"pron"); const _led2=issueSimAeno("pron",1); save(); // v64 1題×0.05
   pronFeedback55(`✅ 正確！測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}，下一題意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}`,true);
   toast34(`🗣️ 打字跟讀佔位模擬正確！測試分+${Math.floor(got)}；發行帳發音路入帳${_led2.amount}，第${_led2.era}期，今日已發${_led2.dayIssued}/${_led2.dayCap}，剩${_led2.dayRemaining}（唔係真發音評分）`);
   setTimeout(()=>render(),900); }
@@ -1490,7 +1490,7 @@ function render(){ if(!panel) return;
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>黑影未探索唔建得；探索相鄰格揭地形攞資源，擴土先建得遠</small></span>
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
-   <div class="core-b"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();return `總量上限20,000,000 · 每4年減半（現實4年定遊戲年待Peter拍板，未接通真發行）· 而家第${L.era}期 · 今日已發${L.dayIssued}/${L.dayCap} 剩${L.dayRemaining} · 累計已發${L.totalIssued.toLocaleString()}/20,000,000<br>`+L.routes.map(r=>`${r.name}${Math.round(r.share*100)}% 今日${r.issued}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${e.amount}（第${e.era}期，今日${e.dayIssued}/${e.dayCap}剩${e.dayRemaining}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
+   <div class="core-b"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s 色相${agg.hue}°（獸變色變形、助手光暈、建築光球）`:"");})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，3D金框標住，撳之前睇清楚）`:"半徑內冇可佔領格，先探索或擴土";})()}</small></span>

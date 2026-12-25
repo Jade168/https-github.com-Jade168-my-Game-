@@ -46,7 +46,7 @@ function onAction(action) {
     case "scan": {
       const gain = (20 + Math.floor(Math.random() * 40)) * state.civ;
       const got=addTestPts(gain,"scan"); // v55 入每日300總上限，顯示實際入帳
-      const led=issueSimAeno("fragment",Math.floor(got));
+      const led=issueSimAeno("fragment",1); // v64 掃描搵到1碎片單位×0.1，唔再用測試分數當AENO
       setDialog(`掃描 ${planet.name} 完成，測試分 +${Math.floor(got)}${got<gain?"（今日300上限截咗）":""}（發行帳碎片路入帳${led.amount}，第${led.era}期，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}）`);
       toast(got>0?`掃描 +${Math.floor(got)} 測試分`:"今日測試分已到300上限", got>0?"ok":"warn");
       break;
