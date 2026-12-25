@@ -1320,7 +1320,7 @@ function buildUI(){
   panel=document.createElement("section"); panel.id="corePanel";
   panel.innerHTML=`<div class="core-head"><b>🏰 領地 · 雪凛文明</b><span id="coreEra"></span>
     <button id="coreTide">🐺 獸潮</button><button id="coreClose">收起</button></div>
-    <div id="coreQuick"><button id="qExplore">🧭探索</button><button id="qBuild">🏗️建造</button><button id="qTech">🔬科技樹</button><button id="qClaim">🚩佔領</button><button id="qAd">📺廣告</button><button id="qWorkers">👷自動分配工人</button><button id="qTidePractice">🐺練習獸潮</button></div>
+    <div id="coreQuick"><button id="qExplore">🧭探索</button><button id="qBuild">🏗️建造</button><button id="qTech">🔬科技樹</button><button id="qClaim">🚩佔領</button><button id="qAd">📺廣告</button><button id="qWorkers">👷自動分配工人</button><button id="qTidePractice">🐺練習獸潮</button><button id="qArena63">🏹射擊場</button></div>
     <div id="coreRes"></div><div id="coreAssist"></div><div class="core-row"><canvas id="coreMap" width="120" height="84"></canvas>
     <div id="coreBody"></div></div>`;
   document.body.appendChild(panel);
@@ -1338,6 +1338,7 @@ function buildUI(){
   panel.querySelector("#qAd").onclick=e=>watchAdSim(e.currentTarget);
   panel.querySelector("#qTech").onclick=()=>openTechSheet();
   panel.querySelector("#qTidePractice").onclick=()=>startTidePractice();
+  panel.querySelector("#qArena63").onclick=()=>startArena63(); // v63 射擊場同獸潮分開，獸潮原玩法唔郁
   panel.querySelector("#qWorkers").onclick=()=>{ autoWorkers(); // v55 快掣真執行同名動作，唔淨係捲面板
     const el=panel.querySelector("#coreWorkers");
     if(el) panel.scrollTop=Math.max(0,el.offsetTop-70); };
@@ -1455,6 +1456,7 @@ function render(){ if(!panel) return;
   renderExpandBar();
   bodyEl.innerHTML=`<div class="core-b"><span>🎯 下一步（唯一引導）：${nextStep50()}<small>${expandStatusText()}</small></span></div>`+
    `<div class="core-b"><span>🔁 育成建築雙循環<small>A生產：${dc47.a}（下一步：${dc47.nextA}）</small><small>B擴張：${dc47.b}（下一步：${dc47.nextB}）</small><small>A出資源餵B擴張，B開地/科技解鎖A新建築，兩邊輪住推</small></span></div>`+
+   (()=>{try{return bottleneckHtml63()}catch(e){return ""}})()+
    (()=>{try{return dailyHtml57()+achHtml58()}catch(e){return ""}})()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（${houseTierName61()}共${houseCount()}幢 Lv.${S.lv.house}，升級房屋向高樓發展：茅屋2人→木屋4→石屋10→樓房20→高樓60→摩天200/幢）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
@@ -1479,6 +1481,7 @@ function render(){ if(!panel) return;
   bodyEl.querySelectorAll("[data-ach58]").forEach(el=>el.onclick=()=>claimAch58(el.dataset.ach58));
   bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
   const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
+  const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>startArena63();
   const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
   const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
   const rep=bodyEl.querySelector("#coreRepair");
@@ -1723,6 +1726,7 @@ function rebuildWorkerVisuals60(force=false){
       workerFigs60.push({fig,job,site,home,phase:(workerFigs60.length*0.37)%1,...fig.userData}); } }
   return true; }
 (function workerLoop60(){ requestAnimationFrame(workerLoop60);
+  if(document.getElementById("arenaWrap63")||document.getElementById("tideWrap")) return; // v63 全屏戰鬥時停工人動畫省效能
   if(!S||!workerFigs60.length){ if(S) rebuildWorkerVisuals60(); return; }
   const t=performance.now()/1000;
   for(const w of workerFigs60){
@@ -1740,8 +1744,292 @@ function rebuildWorkerVisuals60(force=false){
     w.bar.scale.x=Math.max(0.03,prog); w.bar.position.x=-0.43*(1-prog);
   } })();
 
+// ---------- v63 領地射擊場（Peter糾正）：獸潮歸獸潮，冇獸潮時入森林迷宮練射擊 ----------
+// 同獸潮完全分開：獸潮保留原玩法（城牆100%觸發/上牆瞄準/獎勵上限唔郁）；
+// 射擊場係領地入面圍住好多動物嘅森林迷宮，主角入去一直走一直射，現代手遊式：
+// 左搖桿走位（唔郁就自動走位風箏）、自動瞄準最近動物邊走邊射、4類武器換住打、
+// 動物分角色（快獸/坦克/疾風突進/甲獸/獸王）、回合升級三選一、掉落材料每日封頂唔派AENO。
+const WEAPONS63=[
+ {id:"assault",name:"突擊",icon:"🔫",dmg:16,rate:170,range:480,spd:760,pellets:1,spread:0.035,pierce:0,splash:0,desc:"平均連射"},
+ {id:"shotgun",name:"霰彈",icon:"💥",dmg:10,rate:520,range:300,spd:680,pellets:6,spread:0.34,pierce:0,splash:0,desc:"近身群體"},
+ {id:"sniper",name:"狙擊",icon:"🎯",dmg:58,rate:780,range:640,spd:1100,pellets:1,spread:0.004,pierce:2,splash:0,desc:"弱點暴擊穿透"},
+ {id:"heavy",name:"重型",icon:"🚀",dmg:34,rate:620,range:460,spd:560,pellets:1,spread:0.02,pierce:0,splash:86,desc:"破甲爆炸"},
+];
+let arena=null;
+function arenaEnsure63(){ if(!S.arena63||typeof S.arena63!=="object") S.arena63={day:"",got:0,kills:0,best:0,plays:0};
+  const d=dailyKey53(); if(S.arena63.day!==d){S.arena63.day=d;S.arena63.got=0;}
+  for(const k of ["got","kills","best","plays"]) S.arena63[k]=Math.max(0,Math.floor(+S.arena63[k])||0);
+  return S.arena63; }
+// 工作單3瓶頸診斷：入嚟先睇邊度卡，改一張工作單就知下一步（育成決定上限）
+function bottlenecks63(){ const out=[], r=rates(), ov=Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
+  const add=(score,title,detail)=>out.push({score,title,detail});
+  if(ov.length) add(100,"📦 倉庫爆倉",`溢出 ${ov.map(([k,v])=>k+Math.floor(v)).join(" ")} 領唔回——起/升倉庫或者先用資源，唔好俾產出浪費`);
+  else if(["wood","stone","iron","food"].some(k=>S.res[k]>=cap()*0.92)) add(78,"📦 倉庫就滿","有資源貼近倉容——升倉庫/房屋向高樓（倉容跟人口走）或者開工用料");
+  if(isStarving()) add(98,"🌾 糧食見底饑荒","產出打七折、招募停——派農作工人、起農田，糧耗0.20/人/遊戲日");
+  else if(r.food<0) add(84,"🌾 糧食淨消耗",`糧產出扣消耗後 ${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)}/遊戲日——加農作工人或農田先養得起人口`);
+  syncWorkers47();
+  if(S.workers>=popCap47()) add(82,"👷 人口滿",`工人 ${S.workers}/${popCap47()}——升房屋向高樓（茅屋2人→摩天200人/幢）或者起多幢細屋`);
+  const idle=allocIdle(S.workerAlloc,S.workers);
+  if(idle>0) add(70,"👷 有工人待命",`待命 ${idle} 人冇開工建築產出0——撳自動分配工人，助手派去現場做嘢`);
+  if(S.res.gold<200&&builtCount("market")<1&&builtCount("factory")<1) add(76,"🪙 金幣冇收入",`金幣 ${Math.floor(S.res.gold)} 只跌唔升——研究文字起市集派稅收工，或者起工廠`);
+  if(hasTech("masonry")&&S.wallPct<100) add(72,"🧱 城牆未滿",`完整度 ${Math.floor(S.wallPct)}%——修復最弱段到100%先開正式獸潮（獸潮同射擊場分開）`);
+  if(!hasTech("masonry")){ const nt=nextExpandTech(); if(nt) add(66,"🔬 科技鏈未通",`下一步研究${techOf(nt).name}${matLack60(nt)?"；"+matLack60(nt):""}——通到砌石工程先擴土起牆`); }
+  if(builtCount("arsenal")<1&&hasTech("bronze")) add(60,"⚒️ 未有兵工廠","獸潮增傷同武器鍛造要兵工——起兵工廠派兵工工人");
+  const pv=claimPreview(); if(pv) add(58,"🚩 有格可佔領",`已探索格 ${pv.k} 未佔——佔領先建得，領土慢慢擴`);
+  if(!S.assistant.autoDispatch) add(64,"🐾 助手自動派工停咗","工人唔會自己去現場——開返自動派工，助手做事你解瓶頸");
+  out.sort((a,b)=>b.score-a.score);
+  const fill=[["🎯 下一步",nextStep50()],["📜 每日3契約","正常玩順手完成即自動領，唔使打卡"],
+    ["🏹 射擊場練功","冇獸潮時入森林迷宮邊走邊射，練手感攞材料（每日封頂）"]];
+  for(const f of fill){ if(out.length>=3) break; if(!out.some(o=>o.title===f[0])) out.push({score:0,title:f[0],detail:f[1]}); }
+  return out.slice(0,3); }
+function bottleneckHtml63(){ const bs=bottlenecks63();
+  return `<div class="core-b"><span>🧭 工作單3瓶頸（先解呢3樣）<small>${bs.map((b,i)=>`${i+1}. ${b.title}：${b.detail}`).join("<br>")}</small></span>
+    <button id="coreArena63">🏹射擊場</button></div>`; }
+function autoClaimContracts63(){ const d=dailyEnsure57(); let got=[];
+  for(const id of d.ids){ const q=DAILY57.find(x=>x.id===id);
+    if(q&&!d.claimed[id]&&q.need>0&&dailyProg57(q)>=q.need){ d.claimed[id]=Date.now(); grantRes57(q.reward); got.push(q.label+" "+costText(q.reward)); } }
+  if(got.length){ save(); toast34("📜 契約順手完成自動領："+got.join("；")); try{flyReward57("📜 "+got[0])}catch(e){}
+    if(panel&&panel.classList.contains("open")) render(); }
+  if(!d.chest&&d.ids.length&&d.ids.every(id=>d.claimed[id])) claimChest57(); }
+// 迷宮：世界1200x1600，樹籬牆段圍住動物，鏡頭跟主角（直屏手機）
+const ARENA_W63=1200, ARENA_H63=1600;
+const MAZE63=[ // [x,y,w,h] 樹籬迷宮牆，留走廊俾主角同動物走位
+ [0,0,1200,36],[0,1564,1200,36],[0,0,36,1600],[1164,0,36,1600],
+ [180,240,520,34],[700,240,34,360],[180,240,34,360],[180,566,360,34],
+ [500,430,34,330],[500,726,470,34],[936,430,34,330],
+ [180,900,420,34],[566,760,34,330],[180,900,34,360],[180,1226,520,34],
+ [830,900,34,360],[830,1226,334,34],[360,1060,300,34],[360,1060,34,300],
+ [660,1360,340,34],[180,1400,300,34]];
+const TREES63=(()=>{ let seed=63; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
+  const t=[]; for(let i=0;i<90;i++) t.push({x:60+rnd()*1080,y:60+rnd()*1480,s:26+rnd()*30,e:["🌲","🌳","🌴"][i%3]}); return t; })();
+function arenaCollide63(o){ o.x=Math.max(o.r,Math.min(ARENA_W63-o.r,o.x)); o.y=Math.max(o.r,Math.min(ARENA_H63-o.r,o.y));
+  for(const [x,y,w,h] of MAZE63){ const cx=Math.max(x,Math.min(x+w,o.x)), cy=Math.max(y,Math.min(y+h,o.y));
+    const dx=o.x-cx, dy=o.y-cy, d2=dx*dx+dy*dy;
+    if(d2<o.r*o.r){ if(d2>0.01){ const d=Math.sqrt(d2); o.x=cx+dx/d*o.r; o.y=cy+dy/d*o.r; }
+      else { const l=o.x-x,r2=x+w-o.x,t2=o.y-y,b2=y+h-o.y,m=Math.min(l,r2,t2,b2);
+        if(m===l)o.x=x-o.r; else if(m===r2)o.x=x+w+o.r; else if(m===t2)o.y=y-o.r; else o.y=y+h+o.r; } } } }
+function arenaLos63(x1,y1,x2,y2){ const steps=Math.max(4,Math.floor(Math.hypot(x2-x1,y2-y1)/26));
+  for(let i=1;i<steps;i++){ const x=x1+(x2-x1)*i/steps, y=y1+(y2-y1)*i/steps;
+    for(const [rx,ry,rw,rh] of MAZE63) if(x>rx&&x<rx+rw&&y>ry&&y<ry+rh) return false; } return true; }
+function startArena63(){ if(arena||tide) return; panel.classList.remove("open");
+  const st=arenaEnsure63(); st.plays++; save();
+  const wrap=document.createElement("div"); wrap.id="arenaWrap63";
+  wrap.innerHTML=`<canvas id="arenaCv63"></canvas>
+    <div id="arenaHud63"><span id="arenaInfo63"></span><button id="arenaQuit63">離開射擊場</button></div>
+    <div id="arenaHint63">🏹 森林迷宮射擊場：左搖桿走位，主角自動邊走邊射；唔郁就自動走位。獸潮係另一回事，唔喺度打。</div>
+    <div id="arenaJoy63"><div id="arenaKnob63"></div></div>
+    <div id="arenaWeapons63">${WEAPONS63.map((w,i)=>`<button data-wep63="${i}" title="${w.desc}">${w.icon}${w.name}</button>`).join("")}
+      <button id="arenaAuto63">🤖自動走位:開</button></div>
+    <div id="arenaChoice63" class="hidden"></div>`;
+  document.body.appendChild(wrap);
+  const cv=wrap.querySelector("#arenaCv63"), ctx=cv.getContext("2d");
+  const resize=()=>{cv.width=innerWidth;cv.height=innerHeight;}; resize(); addEventListener("resize",resize);
+  arena={wrap,cv,ctx,resize,hero:{x:600,y:820,r:22,hp:120,maxhp:120,face:-Math.PI/2,speed:225},
+    animals:[],bullets:[],drops:[],fx:[],round:0,kills:0,shots:0,queue:0,spawnAt:0,last:performance.now(),
+    weapon:0,lastShot:0,auto:true,joy:{x:0,y:0,id:null},keys:{},moved:0,level:1,xp:0,dmgMul:1,slow:0,pierceBonus:0,
+    paused:false,over:false,t0:Date.now(),shake:0,roundClearAt:0};
+  { const bg=document.createElement("canvas"); bg.width=ARENA_W63; bg.height=ARENA_H63;
+    const c=bg.getContext("2d"), g=c.createLinearGradient(0,0,0,ARENA_H63);
+    g.addColorStop(0,"#173d2a"); g.addColorStop(1,"#0e2a1e"); c.fillStyle=g; c.fillRect(0,0,ARENA_W63,ARENA_H63);
+    c.strokeStyle="rgba(255,255,255,.05)"; c.lineWidth=1;
+    for(let x=0;x<=ARENA_W63;x+=80){c.beginPath();c.moveTo(x,0);c.lineTo(x,ARENA_H63);c.stroke();}
+    for(let y=0;y<=ARENA_H63;y+=80){c.beginPath();c.moveTo(0,y);c.lineTo(ARENA_W63,y);c.stroke();}
+    c.textAlign="center";
+    for(const t of TREES63){ c.font=`${t.s}px sans-serif`; c.globalAlpha=0.75; c.fillText(t.e,t.x,t.y); }
+    c.globalAlpha=1;
+    for(const [x,y,w2,h2] of MAZE63){ c.fillStyle="#245c38"; c.fillRect(x,y,w2,h2);
+      c.fillStyle="#2f7a48"; c.fillRect(x,y,w2,7); c.font="20px sans-serif";
+      for(let tx=x+16;tx<x+w2;tx+=42) c.fillText("🌿",tx,y+h2/2+7);
+      for(let ty=y+22;ty<y+h2;ty+=42) c.fillText("🌿",x+w2/2,ty); }
+    arena.bg=bg; }
+  const setWep=i=>{ arena.weapon=i; wrap.querySelectorAll("[data-wep63]").forEach((b,j)=>b.classList.toggle("on",j===i));
+    toast34(`${WEAPONS63[i].icon} 換${WEAPONS63[i].name}：${WEAPONS63[i].desc}`); };
+  wrap.querySelectorAll("[data-wep63]").forEach(b=>b.onclick=()=>setWep(+b.dataset.wep63)); setWep(0);
+  wrap.querySelector("#arenaAuto63").onclick=e=>{ arena.auto=!arena.auto;
+    e.currentTarget.textContent=arena.auto?"🤖自動走位:開":"🤖自動走位:關"; };
+  wrap.querySelector("#arenaQuit63").onclick=()=>endArena63(false);
+  const joy=wrap.querySelector("#arenaJoy63"), knob=wrap.querySelector("#arenaKnob63");
+  const joyMove=e=>{ if(arena.joy.id!==e.pointerId) return; const r=joy.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+    const d=Math.hypot(dx,dy), max=r.width/2-8; if(d>max){dx*=max/d;dy*=max/d;}
+    arena.joy.x=dx/max; arena.joy.y=dy/max;
+    knob.style.transform=`translate(${dx}px,${dy}px)`; };
+  joy.addEventListener("pointerdown",e=>{ arena.joy.id=e.pointerId; try{joy.setPointerCapture(e.pointerId);}catch{} joyMove(e); e.preventDefault(); });
+  joy.addEventListener("pointermove",joyMove);
+  const joyEnd=e=>{ if(arena.joy.id===e.pointerId){ arena.joy={x:0,y:0,id:null}; knob.style.transform=""; } };
+  joy.addEventListener("pointerup",joyEnd); joy.addEventListener("pointercancel",joyEnd);
+  arena.keyDown=e=>{ arena.keys[e.key.toLowerCase()]=true;
+    if(["1","2","3","4"].includes(e.key)) setWep(+e.key-1);
+    if(e.key==="Escape") endArena63(false); };
+  arena.keyUp=e=>{ arena.keys[e.key.toLowerCase()]=false; };
+  addEventListener("keydown",arena.keyDown); addEventListener("keyup",arena.keyUp);
+  nextArenaRound63(); requestAnimationFrame(arenaLoop63); }
+function nextArenaRound63(){ arena.round++; arena.queue=5+arena.round*3; arena.spawnAt=0; arena.roundClearAt=0;
+  toast34(`🏹 射擊場第${arena.round}回合：${arena.queue}隻動物困喺森林迷宮，邊走邊射清晒佢哋`); }
+function spawnArenaAnimal63(){ const round=arena.round, boss=arena.queue===1&&round%5===0;
+  const roll=Math.random();
+  const role=boss?"king":roll<0.34?"fast":roll<0.56?"tank":roll<0.76?"dash":roll<0.92?"armor":"healer";
+  const base={fast:BEASTS[0],tank:BEASTS[1],dash:BEASTS[2],armor:BEASTS[3],healer:BEASTS[0],king:BEASTS[4]}[role];
+  const agg=dnaParamsAgg(), hpMul=(1+(round-1)*0.16)*agg.hpMul;
+  let x=600,y=200,tries=0;
+  do{ const ang=Math.random()*Math.PI*2, dist=330+Math.random()*210; // 喺主角周圍迷宮走廊出，困住但好快埋身開打
+    x=Math.max(70,Math.min(ARENA_W63-70,arena.hero.x+Math.cos(ang)*dist));
+    y=Math.max(70,Math.min(ARENA_H63-70,arena.hero.y+Math.sin(ang)*dist)); tries++; }
+  while(tries<24&&(Math.hypot(x-arena.hero.x,y-arena.hero.y)<270||MAZE63.some(([rx,ry,rw,rh])=>x>rx-24&&x<rx+rw+24&&y>ry-24&&y<ry+rh+24)));
+  const a={...base,role,x,y,r:(boss?46:role==="tank"||role==="armor"?36:29)*agg.sizeMul,
+    hp:Math.round(base.hp*(role==="healer"?0.8:1)*hpMul),spd:base.spd*9.5*agg.spdMul*(role==="fast"?1.25:1),
+    dmg:Math.round(base.dmg*(1+(round-1)*0.06)*agg.dmgMul),flash:0,atkAt:0,dashAt:0,healAt:0,vx:0,vy:0,
+    hue:(agg.hue+arena.kills*47)%360};
+  a.maxhp=a.hp; arena.animals.push(a); arena.queue--; }
+function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
+  if(now-arena.lastShot<w.rate) return;
+  let best=null,bd=1e18;
+  for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
+    if(d<w.range+a.r&&d<bd&&arenaLos63(h.x,h.y,a.x,a.y)){bd=d;best=a;} }
+  if(!best) return; arena.lastShot=now; h.face=Math.atan2(best.y-h.y,best.x-h.x);
+  for(let i=0;i<w.pellets;i++){ const ang=h.face+(Math.random()-0.5)*2*w.spread+(w.pellets>1?(i/(w.pellets-1)-0.5)*w.spread*1.6:0);
+    arena.bullets.push({x:h.x+Math.cos(ang)*26,y:h.y+Math.sin(ang)*26,vx:Math.cos(ang)*w.spd,vy:Math.sin(ang)*w.spd,
+      dmg:w.dmg*arena.dmgMul*(1+security58().atk),pierce:w.pierce+arena.pierceBonus,splash:w.splash,weapon:w.id,life:w.range/w.spd,hit:new Set()});
+    arena.shots++; }
+  arena.fx.push({x:h.x+Math.cos(h.face)*34,y:h.y+Math.sin(h.face)*34,t:now,txt:"✦",col:"#ffe9a8"}); }
+function arenaDamage63(a,dmg,weapon,now){ let mul=1,crit=false;
+  if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.45; // 甲獸逼換重型/狙擊，換啱有獎勵感唔懲罰
+  if(weapon==="sniper"&&Math.random()<0.35){mul*=1.9;crit=true;}
+  if(weapon==="shotgun"&&Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y)<150) mul*=1.35;
+  const real=Math.max(1,Math.round(dmg*mul)); a.hp-=real; a.flash=now;
+  arena.fx.push({x:a.x,y:a.y-a.r-8,t:now,txt:(crit?"暴擊 ":"")+real,col:crit?"#ffd76a":"#fff"});
+  if(crit&&navigator.vibrate) navigator.vibrate(18);
+  if(a.hp<=0&&!a.dead){ a.dead=true; arena.kills++; arena.xp+=a.role==="king"?8:1;
+    arena.drops.push({x:a.x,y:a.y,vx:(Math.random()-0.5)*60,vy:(Math.random()-0.5)*60,
+      kind:["wood","stone","food","gold"][Math.floor(Math.random()*4)],amt:a.role==="king"?30:4+Math.floor(Math.random()*6)});
+    if(a.role==="king") toast34("👑 射擊場獸王倒下！材料掉落，執起佢"); } }
+function arenaChoice63(){ arena.paused=true; const box=arena.wrap.querySelector("#arenaChoice63");
+  const opts=[["🔥 火力+20%",()=>arena.dmgMul*=1.2],["👟 移速+12%",()=>arena.hero.speed*=1.12],
+    ["❤️ 回復40血",()=>arena.hero.hp=Math.min(arena.hero.maxhp,arena.hero.hp+40)],
+    ["🧊 子彈減速動物",()=>arena.slow=Math.min(0.45,arena.slow+0.15)],
+    ["➹ 穿透+1",()=>arena.pierceBonus++],["🛡️ 血量上限+25",()=>{arena.hero.maxhp+=25;arena.hero.hp+=25;}]];
+  const picks=[]; while(picks.length<3){ const o=opts[Math.floor(Math.random()*opts.length)]; if(!picks.includes(o)) picks.push(o); }
+  box.innerHTML=`<b>⬆️ 練功升級 Lv.${arena.level} — 揀一樣</b>`+picks.map((o,i)=>`<button data-choice63="${i}">${o[0]}</button>`).join("");
+  box.classList.remove("hidden");
+  box.querySelectorAll("[data-choice63]").forEach(b=>b.onclick=()=>{ picks[+b.dataset.choice63][1]();
+    box.classList.add("hidden"); arena.paused=false; arena.last=performance.now(); }); }
+function arenaLoop63(now){ if(!arena||arena.over) return;
+  const dt=Math.max(0,Math.min(0.05,(now-arena.last)/1000)); arena.last=now;
+  const {ctx,cv}=arena,W=cv.width,H=cv.height,h=arena.hero;
+  if(!arena.paused){
+    // 主角一直走：搖桿/鍵盤優先，唔郁就自動走位（風箏最近動物＋繞圈），射擊唔停
+    let mx=arena.joy.x,my=arena.joy.y;
+    if(arena.keys["a"]||arena.keys["arrowleft"])mx-=1; if(arena.keys["d"]||arena.keys["arrowright"])mx+=1;
+    if(arena.keys["w"]||arena.keys["arrowup"])my-=1; if(arena.keys["s"]||arena.keys["arrowdown"])my+=1;
+    const manual=Math.hypot(mx,my)>0.12;
+    if(!manual&&arena.auto){ let near=null,nd=1e18;
+      for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y); if(d<nd){nd=d;near=a;}}
+      const t=now/1000;
+      if(near&&nd<330){ const away=Math.atan2(h.y-near.y,h.x-near.x), orbit=away+Math.PI/2*(Math.sin(t*0.7)>0?1:-1);
+        mx=Math.cos(away)*0.45+Math.cos(orbit)*0.9; my=Math.sin(away)*0.45+Math.sin(orbit)*0.9; }
+      else if(near){ mx=(near.x-h.x)/nd; my=(near.y-h.y)/nd; } // 冇獸埋身就主動走去搵獸打，唔企定等
+      else { mx=Math.cos(t*0.55); my=Math.sin(t*0.55)*0.8; }
+      if(h.x<170)mx+=0.9; if(h.x>ARENA_W63-170)mx-=0.9; if(h.y<170)my+=0.9; if(h.y>ARENA_H63-170)my-=0.9; }
+    const ml=Math.hypot(mx,my);
+    if(ml>0.05){ const sp=h.speed*Math.min(1,ml); h.x+=mx/ml*sp*dt; h.y+=my/ml*sp*dt; arena.moved+=sp*dt;
+      if(!arena.animals.length) h.face=Math.atan2(my,mx); }
+    arenaCollide63(h);
+    if(arena.queue>0&&now>arena.spawnAt&&arena.animals.length<9){ spawnArenaAnimal63(); arena.spawnAt=now+650; }
+    arenaFire63(now);
+    // 子彈
+    for(const b of arena.bullets){ b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
+      if(MAZE63.some(([x,y,w2,h2])=>b.x>x&&b.x<x+w2&&b.y>y&&b.y<y+h2)) b.life=0;
+      for(const a of arena.animals){ if(a.dead||b.hit.has(a)) continue;
+        if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+5){ b.hit.add(a); arenaDamage63(a,b.dmg,b.weapon,now);
+          if(b.splash) for(const o of arena.animals) if(o!==a&&!o.dead&&Math.hypot(o.x-b.x,o.y-b.y)<b.splash) arenaDamage63(o,b.dmg*0.55,b.weapon,now);
+          if(b.pierce>0)b.pierce--; else b.life=0; break; } } }
+    arena.bullets=arena.bullets.filter(b=>b.life>0);
+    // 動物追主角（困喺迷宮入面），角色分工
+    for(const a of arena.animals){ if(a.dead) continue;
+      const dx=h.x-a.x,dy=h.y-a.y,d=Math.max(1,Math.hypot(dx,dy));
+      let sp=a.spd*(1-arena.slow);
+      if(a.role==="dash"&&d<300&&d>120&&now>a.dashAt){ a.dashAt=now+2600; a.vx=dx/d*430; a.vy=dy/d*430; }
+      if(a.role==="healer"){ if(now>a.healAt){ a.healAt=now+1800;
+          for(const o of arena.animals) if(o!==a&&!o.dead&&Math.hypot(o.x-a.x,o.y-a.y)<190) o.hp=Math.min(o.maxhp,o.hp+7); }
+        if(d<230) sp*=-0.55; } // 輔助獸退後回血，逼玩家追入去先打佢
+      a.vx=(a.vx||0)*0.86+dx/d*sp*0.14; a.vy=(a.vy||0)*0.86+dy/d*sp*0.14;
+      { const px=a.x+a.vx*0.45, py=a.y+a.vy*0.45; // 迷宮繞牆：前面係樹籬就沿牆邊走，唔卡死喺牆後
+        if(MAZE63.some(([rx,ry,rw,rh])=>px>rx-18&&px<rx+rw+18&&py>ry-18&&py<ry+rh+18)){
+          const side=(a.x-h.x)*(a.y-h.y)>0?1:-1, tx=-a.vy*side, ty=a.vx*side;
+          a.vx=a.vx*0.25+tx*0.95; a.vy=a.vy*0.25+ty*0.95; } }
+      a.x+=a.vx*dt; a.y+=a.vy*dt; arenaCollide63(a);
+      if(d<a.r+h.r+4&&now>a.atkAt){ a.atkAt=now+900;
+        const dmg=Math.max(1,Math.round(a.dmg*(1-security58().def)));
+        h.hp-=dmg; arena.shake=7; arena.fx.push({x:h.x,y:h.y-42,t:now,txt:"-"+dmg,col:"#ff8fa3"});
+        if(navigator.vibrate) navigator.vibrate(30);
+        h.x+=dx/d*26; h.y+=dy/d*26; arenaCollide63(h); } }
+    arena.animals=arena.animals.filter(a=>!a.dead);
+    // 掉落磁吸執起，每日封頂唔派AENO
+    const st=arenaEnsure63();
+    for(const dr of arena.drops){ const d=Math.hypot(h.x-dr.x,h.y-dr.y);
+      if(d<190){ dr.x+=(h.x-dr.x)*dt*5; dr.y+=(h.y-dr.y)*dt*5; }
+      if(d<38&&!dr.got){ dr.got=true; const room=Math.max(0,240-st.got), amt=Math.min(dr.amt,room);
+        if(amt>0){ st.got+=amt; const lim=dr.kind==="gold"?999999:cap();
+          const raw=S.res[dr.kind]+amt; if(raw>lim)S.overflow[dr.kind]=(S.overflow[dr.kind]||0)+(raw-lim);
+          S.res[dr.kind]=Math.min(lim,raw); save(); }
+        arena.fx.push({x:h.x,y:h.y-52,t:now,txt:amt>0?`+${amt} ${dr.kind}`:"今日材料封頂",col:"#46e6a0"}); } }
+    arena.drops=arena.drops.filter(d2=>!d2.got);
+    if(arena.xp>=6+arena.level*4){ arena.xp=0; arena.level++; arenaChoice63(); }
+    if(h.hp<=0) return endArena63(true);
+    if(arena.queue===0&&arena.animals.length===0&&!arena.paused){
+      if(!arena.roundClearAt) arena.roundClearAt=now;
+      else if(now-arena.roundClearAt>1400) nextArenaRound63(); }
+  }
+  // 畫面：鏡頭跟主角，森林迷宮
+  const camX=Math.max(0,Math.min(ARENA_W63-W,h.x-W/2)), camY=Math.max(0,Math.min(ARENA_H63-H,h.y-H/2));
+  const shx=arena.shake?(Math.random()-0.5)*arena.shake:0, shy=arena.shake?(Math.random()-0.5)*arena.shake:0;
+  arena.shake=Math.max(0,arena.shake-dt*26);
+  ctx.save(); ctx.translate(-camX+shx,-camY+shy);
+  ctx.drawImage(arena.bg,camX,camY,W,H,camX,camY,W,H); ctx.textAlign="center";
+  for(const dr of arena.drops){ ctx.font="24px sans-serif";
+    ctx.fillText({wood:"🪵",stone:"🪨",food:"🌾",gold:"🪙"}[dr.kind],dr.x,dr.y+8); }
+  for(const a of arena.animals){ if(S.dna.gen>0){ ctx.fillStyle=`hsla(${a.hue},90%,60%,.30)`;
+      ctx.beginPath();ctx.arc(a.x,a.y,a.r*1.08,0,7);ctx.fill(); }
+    if(now-a.flash<90){ctx.fillStyle="rgba(255,80,80,.5)";ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,7);ctx.fill();}
+    ctx.font=`${a.r*1.65}px sans-serif`;
+    try{ctx.filter=S.dna.gen>0?`hue-rotate(${a.hue}deg) saturate(1.6)`:"none";}catch{}
+    ctx.fillText(a.emoji,a.x,a.y+a.r*0.58); try{ctx.filter="none";}catch{}
+    ctx.fillStyle="#000a";ctx.fillRect(a.x-a.r,a.y-a.r-15,a.r*2,6);
+    ctx.fillStyle=a.role==="king"?"#ff5f7e":a.role==="healer"?"#7ee787":"#46e6a0";
+    ctx.fillRect(a.x-a.r,a.y-a.r-15,a.r*2*Math.max(0,a.hp/a.maxhp),6);
+    ctx.fillStyle="#fff";ctx.font="11px sans-serif";
+    ctx.fillText({fast:"快獸",tank:"坦克獸",dash:"突進獸",armor:"甲獸·用重型",healer:"回血獸·先打",king:"獸王"}[a.role]+" "+a.name,a.x,a.y-a.r-19); }
+  ctx.strokeStyle="#ffe9a8";ctx.lineWidth=3;ctx.lineCap="round";
+  for(const b of arena.bullets){ctx.beginPath();ctx.moveTo(b.x-b.vx*0.018,b.y-b.vy*0.018);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  // 主角邊走邊射：身體＋槍向最近動物，腳步彈跳
+  const bob=Math.abs(Math.sin(now/105))*5;
+  ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.ellipse(h.x,h.y+24,24,8,0,0,7);ctx.fill();
+  ctx.font="54px sans-serif";ctx.fillText("👧🏻",h.x,h.y+18-bob);
+  ctx.save();ctx.translate(h.x,h.y-4-bob);ctx.rotate(h.face);
+  ctx.font="30px sans-serif";ctx.fillText(WEAPONS63[arena.weapon].icon,30,10);ctx.restore();
+  ctx.fillStyle="#000a";ctx.fillRect(h.x-34,h.y-52-bob,68,8);
+  ctx.fillStyle="#ff5f7e";ctx.fillRect(h.x-34,h.y-52-bob,68*Math.max(0,h.hp/h.maxhp),8);
+  arena.fx=arena.fx.filter(f=>now-f.t<750);
+  for(const f of arena.fx){ctx.globalAlpha=1-(now-f.t)/750;ctx.fillStyle=f.col;ctx.font="bold 17px sans-serif";
+    ctx.fillText(f.txt,f.x,f.y-(now-f.t)/28);}
+  ctx.globalAlpha=1; ctx.restore();
+  const st2=arenaEnsure63(), secs=Math.floor((Date.now()-arena.t0)/1000);
+  arena.wrap.querySelector("#arenaInfo63").textContent=
+    `🏹射擊場 第${arena.round}回合 · 擊倒${arena.kills} · 剩${arena.animals.length+arena.queue}隻 · ❤️${Math.max(0,Math.ceil(h.hp))}/${h.maxhp} · Lv.${arena.level} · ${WEAPONS63[arena.weapon].icon}${WEAPONS63[arena.weapon].name} · ${secs}s · 今日材料${st2.got}/240`;
+  requestAnimationFrame(arenaLoop63); }
+function endArena63(dead){ if(!arena||arena.over) return; arena.over=true;
+  const kills=arena.kills, round=arena.round, st=arenaEnsure63();
+  st.kills+=kills; st.best=Math.max(st.best,round); save();
+  removeEventListener("resize",arena.resize); removeEventListener("keydown",arena.keyDown);
+  removeEventListener("keyup",arena.keyUp); arena.wrap.remove(); arena=null;
+  toast34(dead?`🏹 射擊場練功結束（第${round}回合擊倒${kills}隻，材料已保留，唔損城牆唔扣資源；獸潮照原玩法）`
+    :`🏹 離開射擊場：第${round}回合擊倒${kills}隻，材料今日已攞${st.got}/240（獸潮照原玩法，城牆100%先觸發）`);
+  render(); }
+
+
 load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000);
-setInterval(()=>{ // 發音冷卻倒數即時顯示
+setInterval(()=>{ try{autoClaimContracts63()}catch(e){} // v63 每日3契約順手完成即自動領
+  // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
   if(_pf&&_cd>0) _pf.textContent=`❌ 冷卻中，${_cd}秒後再試（撳🔊聽清楚先打）`;
   updateEdgeHint47(); updateWallRing47(); produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save();
@@ -1755,7 +2043,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,over:arena.over}:null,bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
@@ -1788,7 +2076,7 @@ const DAILY57=[
  {id:"wall1",label:"修復城牆1次(完整度升)",w:6,route:"—",cur:()=>Math.floor(S.wallPct||0),need:10,reward:{stone:50}},
  {id:"expand1",label:"擴土1次",w:4,route:"碎片路",cur:()=>S.territory.expansions||0,need:1,reward:{stone:80}},
  {id:"dna1",label:"DNA變異1代",w:4,route:"—",cur:()=>S.dna.gen||0,need:1,reward:{gold:60}},
- {id:"collect1",label:"一鍵收集(溢出領回)",w:8,route:"—",cur:()=>Object.keys(S.overflow||{}).length,need:0,abs:true,reward:{wood:30}},
+ {id:"collect1",label:"一鍵收集(溢出領回)",w:8,route:"—",cur:()=>Object.keys(S.overflow||{}).length,need:1,abs:true,reward:{wood:30}},
  {id:"song3",label:"聽廣告歌3首做滿",w:5,route:"聽歌30%上限3.0",cur:()=>(learnReset(),S.learn.song||0),need:3,abs:true,reward:{gold:60}},
 ];
 function dailyEnsure57(){ const day=dailyKey53();
@@ -1850,9 +2138,9 @@ function claimAch58(id){ const a=ACH58.find(x=>x.id===id); if(!a||!S.ach58||S.ac
   save(); render(); toast34(`🏆 成就達成：${a.label}，獎勵 ${costText(a.reward)}`); }
 function dailyHtml57(){ const d=dailyEnsure57(), day=dailyKey53();
   const rows=d.ids.map(id=>{ const q=DAILY57.find(x=>x.id===id), pr=Math.min(q.need,dailyProg57(q)), done=!!d.claimed[id];
-    return `<div class="core-b"><span>📅 ${q.label} ${pr}/${q.need}<small>對應${q.route} · 獎勵${costText(q.reward)}</small></span>
-    <button data-daily57="${id}" ${done||pr<q.need?"disabled":""}>${done?"已領":pr>=q.need?"領獎勵":"未完成"}</button></div>`; }).join("");
+    return `<div class="core-b"><span>📜 契約 ${q.label} ${pr}/${q.need}<small>正常玩順手完成即自動領 · 對應${q.route} · 獎勵${costText(q.reward)}</small></span>
+    <button data-daily57="${id}" ${done||pr<q.need?"disabled":""}>${done?"已自動領":pr>=q.need?"領獎勵":"未完成"}</button></div>`; }).join("");
   const allDone=d.ids.every(id=>d.claimed[id]);
-  return `<div class="core-b"><span>🌅 每日循環（明日返嚟有新3條）<small>連續登入${d.streak||0}/7日 · 每日任務同AENO四路上限對應，獎勵唔直接派AENO</small></span>
+  return `<div class="core-b"><span>📜 每日3契約（明日返嚟有新3張）<small>連續登入${d.streak||0}/7日 · 正常玩順手完成即自動領，唔使打卡苦工 · 獎勵唔直接派AENO</small></span>
     <button id="coreCheckin57" ${d.lastCheckin===day?"disabled":""}>${d.lastCheckin===day?"今日已簽到":"🗓️簽到"}</button>
     <button id="coreChest57" ${!allDone||d.chest?"disabled":""}>${d.chest?"寶箱已開":"🎁每日寶箱(做晒3條)"}</button></div>`+rows; }

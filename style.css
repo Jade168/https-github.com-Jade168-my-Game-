@@ -691,3 +691,19 @@ body.placing59 #expandBar50,body.placing59 #actionBar,body.placing59 .action-bar
 #buildSheet.open{bottom:calc(8px + env(safe-area-inset-bottom,0px));top:auto;height:74dvh;max-height:74dvh;z-index:67}
 #buildGrid{padding-bottom:8px}
 .build-card{min-height:84px}
+
+/* v63 領地射擊場（同獸潮分開）：森林迷宮、左搖桿走位、右武器掣 */
+#arenaWrap63{position:fixed;inset:0;z-index:81;background:#0e2a1e;touch-action:none;overflow:hidden}
+#arenaCv63{width:100%;height:100%;display:block;touch-action:none}
+#arenaHud63{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 10px;background:linear-gradient(180deg,rgba(0,0,0,.72),transparent);font-weight:700;font-size:13px;color:#fff}
+#arenaHud63 button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--glass-brd);background:rgba(10,16,34,.88);color:var(--txt);font-family:inherit;flex:0 0 auto}
+#arenaHint63{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));left:10px;right:10px;padding:7px 10px;border-radius:10px;background:rgba(10,16,34,.72);color:#dff5e6;font-size:12px;pointer-events:none}
+#arenaJoy63{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:132px;height:132px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.10);touch-action:none}
+#arenaKnob63{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,215,106,.88);box-shadow:0 4px 16px rgba(0,0,0,.4);pointer-events:none}
+#arenaWeapons63{position:absolute;right:12px;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr 1fr;gap:8px;width:168px}
+#arenaWeapons63 button{min-height:52px;padding:8px 4px;border-radius:14px;border:1px solid var(--glass-brd);background:rgba(10,16,34,.88);color:var(--txt);font:800 14px var(--font)}
+#arenaWeapons63 button.on{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f}
+#arenaAuto63{grid-column:1/-1;min-height:44px!important}
+#arenaChoice63{position:absolute;left:14px;right:14px;top:32%;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:rgba(10,16,34,.96);border:2px solid #ffd76a;color:#fff;text-align:center;z-index:3}
+#arenaChoice63.hidden{display:none}
+#arenaChoice63 button{min-height:54px;border-radius:14px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 16px var(--font)}

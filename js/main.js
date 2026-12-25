@@ -342,6 +342,7 @@ function updateCameraFollow(dt) {
 
 function animate() {
   requestAnimationFrame(animate);
+  if (document.getElementById("arenaWrap63") || document.getElementById("tideWrap")) return; // v63 全屏射擊場/獸潮時停3D渲染，手機唔卡、唔燒電
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.getElapsedTime();
   updateMovement(dt);
