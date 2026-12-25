@@ -660,7 +660,8 @@ function makeBuildingMesh(type,lv){
       const cols=floors<=2?2:3;
       for(let i=0;i<cols;i++) bx(g,0.3,0.42,0.06,0xffdf8e,-W/2+W*(i+0.5)/cols,0.24+fh/2+f*fh,W*0.46+0.03); }
     const topY=0.24+floors*fh;
-    if(floors<=3) cone(g,W*0.82,0.95,0xe4572e,0,topY+0.45,0);
+    if(floors<=3){ const roof=cone(g,W*0.82,0.95,0xe4572e,0,topY+0.45,0); // v70 屋頂材質/色跟DNA基因（只裝飾）
+      if(S&&S.dna&&S.dna.gen>0) roof.material=new THREE.MeshLambertMaterial({color:new THREE.Color(`hsl(${dnaGenomeCurrent70().building.roofHue},60%,48%)`)}); }
     else { bx(g,W+0.25,0.22,W*0.92+0.25,0x5b6470,0,topY+0.11,0);
       if(floors>=9) cyl(g,0.05,0.09,1.3,0xd7dde8,0,topY+0.85,0,6); } // 高樓天線
     bx(g,0.5,0.95,0.08,0x7a4a2b,0,0.72,W*0.46+0.04); }
@@ -1104,6 +1105,67 @@ function dnaSpecies(gen){ const i=Math.min(5,Math.floor(Math.max(0,gen)/2));
 // v55 程序生成變異：參數隨機組合，唔再6固定特質抽完就算；舊traits紀錄保留兼容
 const DNA_SYL_A=["影","岩","疾","甲","夜","晶","嵐","焰","霜","雷","霧","星","血","骨","羽","鱗","角","爪","瞳","鬃"];
 const DNA_SYL_B=["牙","翼","尾","角","鱗","鬃","瞳","爪","骨","焰","霜","雷","霧","晶","影","風","岩","血","星","月"];
+// v70 DNA基因參數驅動外形（唔只變色）：植物葉形/數量/樹冠/樹幹/花瓣/果實、動物體型/耳/尾/斑紋/角、
+// 建築屋頂材質窗型（只裝飾）、人物髮/眼/飾品；基因參數存入每代紀錄，可重生圖鑑歷史
+function dnaGenome70(rng){ const r=rng||dnaRng, pick=a=>a[Math.floor(r()*a.length)], n=(lo,hi)=>Math.round((lo+r()*(hi-lo))*100)/100;
+  return { plant:{leafShape:pick(["圓葉","尖葉","針葉","掌葉"]),leafCount:Math.floor(n(5,16)),canopy:n(0.8,1.7),trunkH:n(0.8,1.9),trunkW:n(0.7,1.5),petals:Math.floor(n(0,9)),fruit:Math.floor(n(0,8)),hue:Math.floor(r()*360)},
+    animal:{body:n(0.8,1.5),ear:n(0.5,1.8),tail:n(0.5,2),pattern:pick(["無紋","條紋","斑點","背甲"]),horn:Math.floor(n(0,3)),hue:Math.floor(r()*360)},
+    building:{roofHue:Math.floor(r()*360),material:pick(["茅草","木板","石磚","琉璃瓦","晶石"]),window:pick(["方窗","圓窗","長窗","拱窗"])},
+    human:{hairHue:Math.floor(r()*360),eyeHue:Math.floor(r()*360),accessory:pick(["羽飾","晶墜","花冠","耳環","頭巾"]) } }; }
+function dnaGenomeCurrent70(){ if(!S.dna.genome){ let seed=(S.dna.seed||1234567)>>>0;
+    const rng=()=>{ seed=(Math.imul(seed,1103515245)+12345)>>>0; return seed/4294967296; };
+    S.dna.genome=dnaGenome70(rng); } return S.dna.genome; }
+function dnaGenomeText70(g){ g=g||dnaGenomeCurrent70();
+  return `🌳${g.plant.leafShape}×${g.plant.leafCount} 樹冠${g.plant.canopy} 幹高${g.plant.trunkH} 花瓣${g.plant.petals} 果${g.plant.fruit} · 🐺體型${g.animal.body} 耳${g.animal.ear} 尾${g.animal.tail} ${g.animal.pattern} 角${g.animal.horn} · 🏠${g.building.material}屋頂 ${g.building.window} · 👧髮色相${g.human.hairHue}° 眼${g.human.eyeHue}° ${g.human.accessory}`; }
+let dnaProto70=null;
+function rebuildDnaProto70(){ const br=bridge(); if(!br) return false; const g=dnaGenomeCurrent70();
+  if(dnaProto70){ br.scene.remove(dnaProto70); disposeObj(dnaProto70,true); }
+  const grp=new THREE.Group(); grp.name="dnaPrototype70";
+  const col=h=>new THREE.Color(`hsl(${h},65%,45%)`), matH=h=>new THREE.MeshLambertMaterial({color:col(h)});
+  // 同一棵樹：樹幹高/粗、樹冠大小、葉形數量、花瓣、果實全部跟基因
+  const tree=new THREE.Group(); tree.position.set(-8,groundY(-8,-8),-8);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22*g.plant.trunkW,0.34*g.plant.trunkW,2.4*g.plant.trunkH,8),
+    new THREE.MeshLambertMaterial({color:0x6b4a2f})); trunk.position.y=1.2*g.plant.trunkH; trunk.castShadow=true; tree.add(trunk);
+  const topY=2.4*g.plant.trunkH;
+  for(let i=0;i<g.plant.leafCount;i++){ const a=i/g.plant.leafCount*Math.PI*2, rr=1.15*g.plant.canopy*(i%3?0.75:0.35);
+    const geo=g.plant.leafShape==="針葉"?new THREE.ConeGeometry(0.55,1.5,7)
+      :g.plant.leafShape==="尖葉"?new THREE.ConeGeometry(0.62,1.05,5)
+      :g.plant.leafShape==="掌葉"?new THREE.SphereGeometry(0.62,7,5)
+      :new THREE.SphereGeometry(0.66,10,8);
+    const leaf=new THREE.Mesh(geo,matH((g.plant.hue+i*9)%360));
+    leaf.position.set(Math.cos(a)*rr,topY+0.55*g.plant.canopy+((i*37)%10)/14,Math.sin(a)*rr);
+    leaf.scale.setScalar(g.plant.canopy*(g.plant.leafShape==="掌葉"?1.25:1)); leaf.castShadow=true; tree.add(leaf); }
+  for(let i=0;i<g.plant.petals;i++){ const a=i/Math.max(1,g.plant.petals)*Math.PI*2;
+    const pet=new THREE.Mesh(new THREE.SphereGeometry(0.17,8,6),matH((g.plant.hue+140)%360));
+    pet.position.set(Math.cos(a)*1.5*g.plant.canopy,topY+0.25,Math.sin(a)*1.5*g.plant.canopy); tree.add(pet); }
+  for(let i=0;i<g.plant.fruit;i++){ const a=i*2.4;
+    const fr=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6),matH((g.plant.hue+40)%360));
+    fr.position.set(Math.cos(a)*1.25*g.plant.canopy,topY-0.15-(i%3)*0.28,Math.sin(a)*1.25*g.plant.canopy); tree.add(fr); }
+  grp.add(tree);
+  // 同一隻動物：體型、耳長、尾長、斑紋、角跟基因
+  const an=new THREE.Group(); an.position.set(-5.2,groundY(-5.2,-8),-8); an.rotation.y=0.7;
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.72,14,10),matH(g.animal.hue));
+  body.scale.set(1.35*g.animal.body,0.85*g.animal.body,0.8*g.animal.body); body.position.y=0.78*g.animal.body; body.castShadow=true; an.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.42*g.animal.body,12,9),matH((g.animal.hue+18)%360));
+  head.position.set(1.05*g.animal.body,1.12*g.animal.body,0); an.add(head);
+  for(const side of [-1,1]){ const ear=new THREE.Mesh(new THREE.ConeGeometry(0.15,0.62*g.animal.ear,6),matH(g.animal.hue));
+    ear.position.set(0.95*g.animal.body,1.5*g.animal.body+0.2*g.animal.ear,side*0.24*g.animal.body); ear.rotation.x=side*0.25; an.add(ear);
+    for(const lx of [-0.62,0.62]){ const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.72*g.animal.body,6),matH((g.animal.hue+30)%360));
+      leg.position.set(lx*g.animal.body,0.36*g.animal.body,side*0.34*g.animal.body); an.add(leg); } }
+  const tail=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.13,1.05*g.animal.tail,6),matH((g.animal.hue+50)%360));
+  tail.position.set(-1.15*g.animal.body,0.95*g.animal.body,0); tail.rotation.z=1.05; an.add(tail);
+  for(let i=0;i<g.animal.horn;i++){ const horn=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.66,6),
+      new THREE.MeshLambertMaterial({color:0xf5eeda}));
+    horn.position.set(1.12*g.animal.body,1.62*g.animal.body,(i-(g.animal.horn-1)/2)*0.26); horn.rotation.z=-0.25; an.add(horn); }
+  if(g.animal.pattern==="條紋") for(let i=0;i<4;i++){ const band=new THREE.Mesh(new THREE.TorusGeometry(0.62*g.animal.body,0.07,6,18),matH((g.animal.hue+180)%360));
+      band.position.set((-0.55+i*0.38)*g.animal.body,0.78*g.animal.body,0); band.rotation.y=Math.PI/2; band.scale.y=0.82; an.add(band); }
+  else if(g.animal.pattern==="斑點") for(let i=0;i<7;i++){ const spot=new THREE.Mesh(new THREE.SphereGeometry(0.14,7,5),matH((g.animal.hue+180)%360));
+      spot.position.set(Math.cos(i*2.2)*0.72*g.animal.body,0.95*g.animal.body+(i%3)*0.18,Math.sin(i*2.2)*0.5*g.animal.body); an.add(spot); }
+  else if(g.animal.pattern==="背甲"){ const shell=new THREE.Mesh(new THREE.SphereGeometry(0.78,12,7,0,Math.PI*2,0,Math.PI/2),matH((g.animal.hue+120)%360));
+      shell.scale.set(1.3*g.animal.body,0.75*g.animal.body,0.85*g.animal.body); shell.position.y=0.82*g.animal.body; an.add(shell); }
+  grp.add(an);
+  const lab=labelSprite(`🧬DNA第${S.dna.gen}代原型`); lab.position.set(-6.6,4.6,-8); grp.add(lab);
+  dnaProto70=grp; br.scene.add(grp); return true; }
 function mutateDNA(){ const now=Date.now();
   if(now<(S.dna.cdUntil||0)){toast34(`🧬 DNA變異冷卻中，${Math.ceil((S.dna.cdUntil-now)/1000)}秒後再試（防連撳）`);return;}
   if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，每日周期攞點`);return;}
@@ -1120,13 +1182,14 @@ function mutateDNA(){ const now=Date.now();
     sizeMul:rnd(0.88,1.16*rareMul),regen:Math.floor(dnaRng()*4*rareMul),hue:Math.floor(dnaRng()*360)};
   const stats={hp:params.hpMul,speed:params.spdMul,attack:params.dmgMul,
     size:Math.round(Math.min(1.45,params.sizeMul*(1+S.dna.gen*0.02))*100)/100};
-  const rec={gen:S.dna.gen,name,trait:t[0],effect:t[1],rarity,species:sp,stats,params,hue:params.hue,at:now};
-  S.dna.traits.push(rec); S.dna.species=sp; S.dna.hue=params.hue;
+  const genome=dnaGenome70(); // v70 每代新基因參數，外形真變唔只變色
+  const rec={gen:S.dna.gen,name,trait:t[0],effect:t[1],rarity,species:sp,stats,params,genome,hue:params.hue,at:now};
+  S.dna.traits.push(rec); S.dna.species=sp; S.dna.hue=params.hue; S.dna.genome=genome;
   document.documentElement.style.setProperty("--dna-hue",params.hue);
-  save(); render(); rebuildPlaced(); // 建築變異光球即刻換色
+  save(); render(); rebuildPlaced(); rebuildDnaProto70(); // 建築裝飾+原型樹動物即刻跟新基因變形
   window.dispatchEvent(new CustomEvent("aeno:dna",{detail:rec}));
   window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"surprised",ms:3000}}));
-  toast34(`🧬 變異第${S.dna.gen}代【${rarity}】${name} ${t[0]}；HPx${params.hpMul} 速x${params.spdMul} 傷x${params.dmgMul} 體型x${stats.size} 再生${params.regen}/s 色相${params.hue}°；動物→${sp.animal} 植物→${sp.plant} 人→${sp.human}`); }
+  toast34(`🧬 變異第${S.dna.gen}代【${rarity}】${name} ${t[0]}；${dnaGenomeText70(genome)}`); }
 // 聚合程序變異參數（封頂防爆）；舊紀錄冇params就用返舊trait計法，唔雙重計
 function dnaParamsAgg(){ let hp=1,spd=1,dmg=1,size=1,regen=0;
   for(const t of S.dna.traits){ if(!t.params) continue;
@@ -1583,7 +1646,7 @@ function render(){ if(!panel) return;
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
    <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
-   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s 色相${agg.hue}°（獸變色變形、助手光暈、建築光球）`:"");})()}</small></span>
+   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s`:"")+`<br>🧬基因外形：${dnaGenomeText70()}<br>圖鑑歷史：${S.dna.traits.slice(-5).map(t=>"第"+t.gen+"代"+(t.genome?" "+dnaGenomeText70(t.genome):" "+t.trait)).join("；")||"未有"}`;})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
@@ -2150,7 +2213,7 @@ function endArena63(dead){ if(!arena||arena.over) return; arena.over=true;
   render(); }
 
 
-load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68();
+load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68(); { let n70=0; const iv70=setInterval(()=>{ if(rebuildDnaProto70()||++n70>40) clearInterval(iv70); },500); }
 setInterval(()=>{ try{autoClaimContracts63()}catch(e){} // v63 每日3契約順手完成即自動領
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
@@ -2167,7 +2230,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
   explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over}:null,bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
-  ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
+  dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots,
