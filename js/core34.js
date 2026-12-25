@@ -397,9 +397,13 @@ function assistantCollect(scale=1){
   const rn=RES.find(r=>r[0]===k);
   return `助手收集咗 ${rn[2]}${rn[1]} +${amt}`;
 }
-function findFreeSpot(type){ for(let r=5;r<=(S.territory.r-1);r+=1.4) for(let i=0;i<24;i++){
-    const a=i/24*Math.PI*2+r*0.7, x=Math.cos(a)*r, z=Math.sin(a)*r;
-    if(!validSpot(x,z,type)) return {x:+x.toFixed(2),z:+z.toFixed(2)}; } return null; }
+function findFreeSpot(type){ // v65 全格搜尋：半徑內2單位格逐格查，唔再稀疏螺旋漏咗明明有嘅空位
+  const R=S.territory?S.territory.r:12, cand=[];
+  for(let x=-R;x<=R;x+=2) for(let z=-R;z<=R;z+=2){ const d=Math.hypot(x,z);
+    if(d>=4&&d<=R) cand.push([d,x,z]); }
+  cand.sort((a,b)=>a[0]-b[0]);
+  for(const [,x,z] of cand) if(!validSpot(x,z,type)) return {x,z};
+  return null; }
 function assistantBuildOne(b){
   if(S.placed.length>=200) return null; // v55 上限起時擋，唔載入先刪
   const c=newCost(b); if(!buildingUnlocked(b)||!canAfford(c)||!reserveOk(c)) return null;
@@ -469,9 +473,8 @@ function assistantNeeds61(){
   // 自動探索→佔領（冷卻3分鐘，離線結算唔受冷卻限）；擠迫（冇位起嘢）先擴土
   const now=Date.now();
   if(_offlineOrderOverride||now-(S.assistant.lastExplore61||0)>=180000){
-    if(claimCandidates().length){ const claimed=claimTile(true);
-      if(claimed){ S.assistant.lastExplore61=now; return claimed+"（助手自動佔領擴版圖）"; } }
-    if(exploreTile(true)){ S.assistant.lastExplore61=now; return "助手自動探索新格（跟住會佔領）"; }
+    // v65 佔領唔再係建造前置，助手唔再自動俾錢佔領（Peter截圖一格725）；探索攞資源照舊
+    if(exploreTile(true)){ S.assistant.lastExplore61=now; return "助手自動探索新格攞資源（半徑內空地本身起得）"; }
     if(hasTech("masonry")&&S.territory.r<44&&!findFreeSpot("house")&&canAfford(expandCost())&&reserveOk(expandCost())){
       const oldR=S.territory.r; pay(expandCost()); S.territory.r=Math.min(44,S.territory.r+2);
       S.territory.expansions++; S.dna.points+=1; S.assistant.lastExplore61=now;
@@ -721,12 +724,9 @@ const footOf=id=>(BUILDINGS.find(b=>b.id===id)||{}).foot||1.8;
 const tileKey=(x,z)=>Math.round(x/4)+","+Math.round(z/4);
 function validSpot(x,z,type){ const foot=footOf(type);
   if(Math.hypot(x,z)+foot>(S.territory?S.territory.r:12)+0.5) return `建築佔地超出領地（半徑${S.territory.r}），先擴土開拓`;
-  // 邊緣佔地：成個佔地圓（中心＋16個邊緣採樣點）壓住嘅每一格都要已探索＋已佔領，
-  // 唔可以中心喺自己地、邊緣伸入黑影/未佔領格（舊版只查中心格）
-  const explored=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
-  for(let i=0;i<=16;i++){ const a=i/16*Math.PI*2, px=i===16?x:x+Math.cos(a)*foot, pz=i===16?z:z+Math.sin(a)*foot, k=tileKey(px,pz);
-    if(!explored.has(k)) return `建築邊緣壓住未探索格 ${k}（黑影），先探索嗰格或移入啲`;
-    if(!owned.has(k)) return `建築邊緣壓住未佔領格 ${k}，先佔領/買地嗰格或移入啲`; }
+  // v65 Peter手機實測：半徑已擴到44、畫面大把空地，卻因逐格未探索/未佔領話冇合法空位。
+  // 擴土擴咗嘅地就係自己地：半徑內空地直接起得，探索/佔領只攞資源碎片，唔再三層卡死建造。
+  // 合法判定只剩三樣：佔地唔出領地半徑、唔擋出生點、唔同已有建築重疊。
   if(Math.hypot(x,z-7)<3.4) return "唔好擋住出生點";
   const hit=S.placed.find(p=>Math.hypot(p.x-x,p.z-z)<foot+footOf(p.type)+0.4);
   if(hit) return "佔地重疊：太近"+(BUILDINGS.find(b=>b.id===hit.type)||{}).name;
@@ -735,7 +735,7 @@ const SNAP59=2; // v59 大格子吸附：手機手指唔使精準對位，2單�
 const snap59=v=>Math.round(v/SNAP59)*SNAP59;
 function nearestValid59(x,z,type){ // 由手指位置向外螺旋搵最近可建大格
   const cx=snap59(x),cz=snap59(z);
-  for(let r=0;r<=14;r+=SNAP59) for(let dx=-r;dx<=r;dx+=SNAP59) for(let dz=-r;dz<=r;dz+=SNAP59){
+  for(let r=0;r<=((S.territory?S.territory.r:12)*2);r+=SNAP59) for(let dx=-r;dx<=r;dx+=SNAP59) for(let dz=-r;dz<=r;dz+=SNAP59){
     if(Math.max(Math.abs(dx),Math.abs(dz))!==r) continue;
     if(!validSpot(cx+dx,cz+dz,type)) return {x:cx+dx,z:cz+dz}; }
   return null; }
@@ -753,7 +753,7 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
   if(validSpot(sx,sz,type)){ sx=0; sz=2; }
   if(validSpot(sx,sz,type)){ const spot=findFreeSpot(type); // v55 全場搵合法位，唔好預設位唔合法就起唔到第一座
     if(spot){ sx=spot.x; sz=spot.z; }
-    else { toast34("🏗️ 領地入面冇合法空位：先探索→佔領格，或者擴土"); return; } }
+    else { toast34("🏗️ 領地入面啲位俾建築佔滿/重疊，半徑內空地全部起得，移開啲或升級向高樓"); return; } }
   ghost=makeBuildingMesh(type,Math.max(1,S.lv[type]));
   ghost.scale.multiplyScalar(1.7); // v59 還原大物件拖放：預覽放大1.7倍，手機一眼見到拉緊乜
   ghost.traverse(o=>{ if(o.material){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=o.isSprite?0.95:0.62; } o.castShadow=false; });
@@ -839,7 +839,7 @@ function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored|
   if(got<kind[2]) S.overflow[kind[1]]=(S.overflow[kind[1]]||0)+(kind[2]-got);
   if(Math.abs(nx*31+nz*17)%7===0){ S.fragments++; }
   save(); render(); drawMap(); updateShadow3D(); updateClaimPreview3D();
-  if(!silent) toast34(`🧭 探索格 ${nk}：${kind[0]}，資源+${got}，而家撳主畫面「佔領」即刻佔得，佔完先建得${Math.abs(nx*31+nz*17)%7===0?"，執到碎片+1":""}`);
+  if(!silent) toast34(`🧭 探索格 ${nk}：${kind[0]}，資源+${got}，半徑內空地本身起得，佔領只係攞地獎勵唔卡建造${Math.abs(nx*31+nz*17)%7===0?"，執到碎片+1":""}`);
   return true; }
 function expandTerritory(){ if(S.territory.r>=44){toast34("領土已到大城上限半徑44");return;}
   if(!hasTech("masonry")){toast34("🔒 擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程，研究齊先擴得");openTechSheet(nextExpandTech()||"masonry");return;}
@@ -848,7 +848,7 @@ function expandTerritory(){ if(S.territory.r>=44){toast34("領土已到大城上
   pay(c); S.territory.r=Math.min(44,S.territory.r+2); // v58 領土慢慢擴：每次+2半徑，唔一步跳 S.territory.expansions++; S.dna.points+=1; save(); render(); drawMap();
   updateShadow3D(); updateClaimPreview3D(); updateWallRing47();
   const mult=((S.territory.r/12)**2).toFixed(1);
-  toast34(`🗺️ 擴土成功！邊界 ${oldR}→${S.territory.r}，面積約起始村${mult}倍；新地先探索→佔領→建造`); }
+  toast34(`🗺️ 擴土成功！邊界 ${oldR}→${S.territory.r}，面積約起始村${mult}倍；新地半徑內空地即刻起得，探索佔領攞資源唔卡建造`); }
 function claimCost(){ return {food:60,wood:50,gold:40}; }
 // 佔領候選＋選格預覽：玩家撳之前睇到揀邊格、相鄰佔領定遠格買地、幾錢，3D金框跟地形標住嗰格；可換一格
 let claimSelKey=null, claimMark=null, claimMarkKey=null, claimMarkWorld=null;
@@ -895,11 +895,11 @@ function claimTile(silent){ const cand=claimCandidates();
   pay(c); S.territory.owned.push(k); assistJob(sel.gx*4,sel.gz*4,"claim"); flashTile47(sel.gx,sel.gz,0xffd76a);
   if(claimSelKey===k) claimSelKey=null;
   save(); render(); drawMap(); updateShadow3D(); updateClaimPreview3D();
-  const msg=`${far?"💰 買地":"🚩 佔領"}格 ${k} 成功，呢格建得`; if(!silent) toast34(msg); return msg; }
+  const msg=`${far?"💰 買地":"🚩 佔領"}格 ${k} 成功（半徑內空地本身起得，佔領係額外獎勵）`; if(!silent) toast34(msg); return msg; }
 let shadow3D=null, shadowSig=null, shadowWorld=null, shadowDisposals=0;
 function updateShadow3D(){ const br=bridge(); if(!br) return;
   const world=br.getWorld();
-  const sig=[...(S.territory.explored||[])].sort().join(";")+"|"+[...(S.territory.owned||[])].sort().join(";");
+  const sig=S.territory.r+"|"+[...(S.territory.explored||[])].sort().join(";")+"|"+[...(S.territory.owned||[])].sort().join(";"); // v65 半徑變要重繪可建範圍
   if(shadow3D&&sig===shadowSig&&world===shadowWorld) return; // 冇變唔重建（15秒定時檢查唔漏資源）
   if(shadow3D){ br.scene.remove(shadow3D);
     if(shadow3D.material.map) shadow3D.material.map.dispose();
@@ -907,7 +907,8 @@ function updateShadow3D(){ const br=bridge(); if(!br) return;
   const cv=document.createElement("canvas"); cv.width=cv.height=220; const x=cv.getContext("2d");
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
   for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const k=gx+","+gz;
-    x.fillStyle=owned.has(k)?"rgba(0,0,0,0)":seen.has(k)?"rgba(20,20,40,0.45)":"rgba(0,0,10,0.78)";
+    // v65 半徑內＝已擴展自己地，畫面清清楚楚唔罩黑影，空地起得；半徑外先係黑影
+    x.fillStyle=Math.hypot(gx*4,gz*4)<=S.territory.r?"rgba(70,230,160,0.07)":owned.has(k)?"rgba(0,0,0,0)":seen.has(k)?"rgba(20,20,40,0.45)":"rgba(0,0,10,0.78)";
     x.fillRect((gx+11.5)*(220/23),(gz+11.5)*(220/23),220/23,220/23); }
   const tex=new THREE.CanvasTexture(cv);
   // 跟地形：平面切88x88格，每頂點貼 heightAt+0.18，唔再係 y=0.35 平面穿山/浮空
@@ -1236,7 +1237,7 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
   if(!hint&&!ready){ edgeHintEl.style.display="none"; return; }
   edgeHintEl.style.display="flex";
   if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 黑影格 ${hint.key} 喺前面</span><button id="edgeAct">探索 🌾30🪙20</button>`;
-  else if(hint) edgeHintEl.innerHTML=`<span>🚩 未佔領格 ${hint.key}</span><button id="edgeAct">佔領/買地</button>`;
+  else if(hint) edgeHintEl.innerHTML=`<span>🚩 未佔領格 ${hint.key}（唔影響建造）</span><button id="edgeAct">佔領攞獎</button>`;
   else edgeHintEl.innerHTML=`<span>🎯 任務完成：${currentQuest47().label}</span><button id="edgeAct">領獎勵</button>`;
   const b=edgeHintEl.querySelector("#edgeAct");
   if(b) b.onclick=()=>{ if(hint&&hint.type==="explore") exploreTile(false,hint.key);
@@ -1252,7 +1253,7 @@ function showOffline47(){ if(!S.offline47) return; const o=S.offline47;
   el.querySelector("#offlineOk").onclick=()=>{ collectAll47(); el.remove(); }; }
 function showTutorial47(){ if(S.tutorialSeen) return;
   const el=document.createElement("div"); el.id="tutorial47";
-  el.innerHTML=`<b>👧🏻 雪凛文明點玩</b><span>1️⃣ 助手會自動派工人去伐木採石種田建造，你都可以自己調分配；研究科技要物種材料（燧石/種子/黏土等，工人採集）→ 研究石器工具 → 2️⃣ 起伐木場/房屋（房屋加人口上限，招募加工人）→ 3️⃣ 擴土科技鏈：原始農業→製陶儲糧→砌石工程 → 4️⃣ 主畫面擴土掣擴土，探索黑影格→佔領→起城牆圍領地 → 5️⃣ 城牆100%守獸潮。搖桿行到半徑23，唔限領土入面。雙循環：A生產（採集→產出→升屋招募）餵B擴張（研究→探索佔領→擴土起牆→守獸潮），B再解鎖A新建築，輪住推。</span>
+  el.innerHTML=`<b>👧🏻 雪凛文明點玩</b><span>1️⃣ 助手會自動派工人去伐木採石種田建造，你都可以自己調分配；研究科技要物種材料（燧石/種子/黏土等，工人採集）→ 研究石器工具 → 2️⃣ 起伐木場/房屋（房屋加人口上限，招募加工人）→ 3️⃣ 擴土科技鏈：原始農業→製陶儲糧→砌石工程 → 4️⃣ 主畫面擴土掣擴土，半徑內空地即刻起得（探索佔領攞資源唔卡建造），起城牆圍領地 → 5️⃣ 城牆100%守獸潮。搖桿行到半徑23，唔限領土入面。雙循環：A生產（採集→產出→升屋招募）餵B擴張（研究→探索佔領→擴土起牆→守獸潮），B再解鎖A新建築，輪住推。</span>
     <button id="tutorialOk">開始</button>`;
   document.body.appendChild(el);
   el.querySelector("#tutorialOk").onclick=()=>{ S.tutorialSeen=true; save(); el.remove(); }; }
@@ -1264,10 +1265,10 @@ const nextExpandTech=()=>EXPAND_CHAIN.find(id=>!hasTech(id))||null;
 const areaMult=()=>((S.territory.r/12)**2).toFixed(1);
 function expandStatusText(){
   const nt=nextExpandTech();
-  if(S.territory.r>=44) return `領土半徑44/44 大城，面積約起始村${areaMult()}倍（已封頂）`;
+  if(S.territory.r>=44) return `領土半徑44/44 大城，面積約起始村${areaMult()}倍（已封頂）· 半徑內空地全部起得，唔使逐格佔領`;
   if(nt){ const t=techOf(nt);
     return `擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程；下一步研究${t.icon}${t.name}（${costText(t.cost)}，約${researchSecs(t)}秒），之後擴土要 ${costText(expandCost())}`; }
-  return `領土半徑${S.territory.r}/44，面積約起始村${areaMult()}倍；擴土到${Math.min(44,S.territory.r+2)}要 ${costText(expandCost())}${lackSuffix(expandCost())}`; }
+  return `領土半徑${S.territory.r}/44，面積約起始村${areaMult()}倍，半徑內空地全部起得；擴土到${Math.min(44,S.territory.r+2)}要 ${costText(expandCost())}${lackSuffix(expandCost())}`; }
 // 單一下一步：任務、雙循環、擴土鏈全部收斂做一條，唔再互相打架
 function nextStep50(){
   if(S.research) return `等研究「${techOf(S.research.id).name}」完成（剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒）`;
@@ -1279,10 +1280,9 @@ function nextStep50(){
   if(hasTech("agriculture")&&builtCount("farm")<1) return "起農田，派農作工人真去種田（助手會自動起同派工）";
   if(hasTech("stoneTools")&&builtCount("quarry")<1) return "起採石場，派採石工人採石同燧石黏土材料";
   if(nt) return `研究${techOf(nt).name}（擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程）`;
-  const pv=claimPreview();
-  if(pv) return `佔領已探索格 ${pv.k}（要 ${costText(pv.cost)}），佔完先建得`;
+  // v65 佔領唔再係建造前置，唔好叫玩家俾725佔一格先起得樓
   if(S.territory.r<44&&canAfford(expandCost())) return `擴土到半徑${Math.min(44,S.territory.r+4)}（要 ${costText(expandCost())}）`;
-  if(S.territory.r<44) return `儲資源擴土（要 ${costText(expandCost())}，缺 ${lackText(expandCost())}）；期間先探索黑影格`;
+  if(S.territory.r<44) return `儲資源擴土（要 ${costText(expandCost())}，缺 ${lackText(expandCost())}）；期間半徑內空地照起建築，探索黑影格攞資源`;
   if(q) return q.label;
   return "升級建築、招募工人，守獸潮攞DNA";
 }
@@ -1306,7 +1306,7 @@ function renderExpandBar(){ if(!expandBar) return;
   const info=expandBar.querySelector("#expandInfo50");
   info.innerHTML=`<b>下一步：${nextStep50()}</b><small>${expandStatusText()}</small>`;
   const pv=claimPreview();
-  expandBar.querySelector("#expClaim").textContent=pv?`🚩佔領 ${pv.k} ${costText(pv.cost)}`:"🚩佔領（先探索）";
+  expandBar.querySelector("#expClaim").textContent=pv?`🚩佔領攞獎·可選 ${pv.k} ${costText(pv.cost)}`:"🚩佔領攞獎（可選）"; // v65 唔佔領都起得，唔好睇落似必經步驟
   expandBar.querySelector("#expExpand").textContent=S.territory.r>=44?"🗺️擴土（大城封頂）"
     :nextExpandTech()?`🗺️擴土（先研究${techOf(nextExpandTech()).name}）`:`🗺️擴土 ${costText(expandCost())}`;
 }
@@ -1358,7 +1358,7 @@ function buildUI(){
   buildSheet.innerHTML=`<div class="core-head"><b>🏗️ 建造 — 按科技樹解鎖</b>
     <button id="buildTech">🔬 科技樹</button><button id="buildClose">收起</button></div>
     <div id="buildRes"></div><div id="buildGrid"></div>
-    <div class="build-hint">揀完撳地面揀位置，綠圈＝可以起，紅圈＝唔得；確認先扣資源。</div>`;
+    <div class="build-hint">領地半徑內空地全部起得，唔使逐格佔領。揀完撳地面，綠圈＝可以起，紅圈＝重疊/出界；確認先扣資源。</div>`;
   document.body.appendChild(buildSheet);
   buildSheet.querySelector("#buildClose").onclick=closeBuildSheet;
   buildSheet.querySelector("#buildTech").onclick=()=>openTechSheet();
@@ -1378,7 +1378,7 @@ function buildUI(){
   placeBar.querySelector("#placeAuto").onclick=()=>{ if(!placing) return;
     const near=nearestValid59(placing.x,placing.z,placing.type)||findFreeSpot(placing.type);
     if(near){ moveGhost(near.x,near.z); toast34("🧲 已搵到最近可建格，撳「✓ 確認建造」就起"); }
-    else toast34("🏗️ 領地冇合法空位：先探索→佔領格，或者擴土"); };
+    else toast34("🏗️ 領地啲位俾建築佔滿/重疊，半徑內空地全部起得，移開啲或升級向高樓"); };
   placeBar.querySelector("#placeRot").onclick=()=>{ if(placing){ placing.rot+=Math.PI/4; moveGhost(placing.x,placing.z); } };
   // 舊建造掣接管：clone 走舊 listener（舊邏輯只扣100 AENO，冇建築出嚟）
   edgeHintEl=document.createElement("div"); edgeHintEl.id="edgeHint47"; edgeHintEl.style.display="none";
@@ -1487,13 +1487,13 @@ function render(){ if(!panel) return;
   const rep=bodyEl.querySelector("#coreRepair");
   if(rep) rep.onclick=()=>{ repairWall47();
     if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
-  bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>黑影未探索唔建得；探索相鄰格揭地形攞資源，擴土先建得遠</small></span>
+  bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>半徑內空地全部起得，唔使逐格探索佔領；探索相鄰格攞資源碎片，擴土擴大可建範圍</small></span>
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
    <div class="core-b"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s 色相${agg.hue}°（獸變色變形、助手光暈、建築光球）`:"");})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
-   <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，3D金框標住，撳之前睇清楚）`:"半徑內冇可佔領格，先探索或擴土";})()}</small></span>
+   <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
    <div class="core-b"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>
     ${["wood","stone","iron","food"].map(k=>`<button data-trade="${k}:1">賣${k}50@${marketPrice(k)}</button><button data-trade="${k}:0">買</button>`).join("")}</div>
