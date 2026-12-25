@@ -17,7 +17,7 @@ const BUILDINGS = [
   { id:"wall", name:"城牆", icon:"🧱", desc:"完整度100%觸發獸潮", tech:"masonry", base:{stone:90,iron:20}, foot:1.4 },
   { id:"ironmine", name:"鐵礦場", icon:"⛏️", desc:"鐵產出", tech:"bronze", base:{wood:80,stone:60}, foot:2.0 },
   { id:"lab", name:"研究所", icon:"🔬", desc:"研究加速", tech:"writing", base:{wood:90,stone:70,iron:30}, foot:1.9 },
-  { id:"market", name:"市集", icon:"🏪", desc:"金幣稅收", tech:"writing", base:{wood:80,stone:40}, foot:1.9 },
+  { id:"market", name:"市集", icon:"🏪", desc:"金幣稅收", tech:"pottery", base:{wood:80,stone:40}, foot:1.9 },
   { id:"factory", name:"工廠", icon:"🏭", desc:"商品金幣產出（要工人開工）", tech:"engineering", base:{stone:120,iron:80}, foot:2.4 },
   { id:"barracks", name:"保安所·兵營", icon:"🛡️", desc:"保安駐守，獸潮減傷", tech:"masonry", base:{wood:90,stone:70}, foot:2.0 },
   { id:"arsenal", name:"兵工廠", icon:"⚒️", desc:"鍛造武器，獸潮增傷（要兵工）", tech:"bronze", base:{stone:100,iron:60}, foot:2.1 },
@@ -31,8 +31,8 @@ const TECHS = [
   { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:45, cost:{food:60,wood:30}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
   { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:90, cost:{stone:60,food:50}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
   { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:150, cost:{stone:120,wood:60}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
-  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:100}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
-  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:240, cost:{food:100,gold:150}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
+  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:50}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
+  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:240, cost:{food:100,gold:50}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
   { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:420, cost:{iron:80,stone:120,gold:250}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
   { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:720, cost:{iron:200,gold:600}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
   { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:1200, cost:{iron:400,gold:1500}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
@@ -244,7 +244,7 @@ function popCap47(){ const lv=S.lv.house||2;
 function syncWorkers47(){ if(!S.pop) S.pop={recruited:0,lastRecruitAt:0};
   S.workers=Math.min(popCap47(),4+S.pop.recruited);
   if(S.workerAlloc) S.workerAlloc=sanitizeAlloc(S.workerAlloc,S.workers); }
-function recruitCost47(){ const n=S.pop?S.pop.recruited:0; return {food:40+20*n,gold:30+15*n}; }
+function recruitCost47(){ const n=S.pop?S.pop.recruited:0; return {food:40+20*n,gold:10+5*n}; } // v66 Widelands式：基本人口唔用稀缺金幣卡死
 function recruitPop47(silent=false){ syncWorkers47();
   if(isStarving()){ if(!silent) toast34("🌾 饑荒中：糧食見底，唔招募新人；先起農田/分配農作工人"); return false; }
   if(S.workers>=popCap47()){ if(!silent) toast34(`👷 人口已滿 ${S.workers}/${popCap47()}，升級房屋向高樓發展加人口`); return false; }
@@ -299,20 +299,29 @@ function rates(){ const b=(1+eraBonus())*bhMul()*(isStarving()?0.7:1), a=S.worke
            stone:(5*g("quarry")+GATHER.stone*(a.stone||0))*b,
            iron:(3*g("ironmine")+(hasTech("bronze")?GATHER.iron*(a.iron||0):0))*b,
            food:(8*g("farm")+GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
-           gold:((4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0)) }; } // v58 冇免費底產出：木要人斬、石礦糧要人做
+           gold:(Math.sqrt(S.workers)*0.05*GAME_DAYS_PER_REAL_MIN*[0.5,0.75,1,1.25,1.5,2,2.5,3][Math.max(0,ERAS.indexOf(currentEra()))]*(isStarving()?0.5:1)+(4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0)) }; }
+ // v66 借開源育成計法自己重寫，按Aeno流速換算（現實1日=遊戲10年，1現實分鐘=2.54遊戲日）：
+ // 人口稅0.05/人/遊戲日（糧耗0.20/人/遊戲日嘅四分一，唔照搬人家月稅），按時代階段校準
+ // （蠻荒0.5→石器0.75→農耕1→青銅1.25→市鎮1.5→工業2→機器人2.5→量子3；大綱幾十億年前分段減速追到2066，
+ // 真倍率母鑰機密唔估，階段係公開時代進度唔係真流速），人口開方遞減防高樓200人爆發，
+ // 饑荒減半；市集未起都有基本稅收。糧木石鐵照工人勞動產出，唔改原產出率。
 function produce(mins){ claimOverflow(true); const r=rates(), c=cap();
   { const a=S.workerAlloc||{}; // v60 工人採集物種材料：採石出燧石黏土石英、農作出種子纖維、採礦出銅礦
     const add=(k,v)=>{ S.mats[k]=Math.min(999,(S.mats[k]||0)+v); };
     add("flint",(a.stone||0)*0.35*mins); add("clay",(a.stone||0)*0.3*mins); add("quartz",(a.stone||0)*0.12*mins);
     add("seed",(a.food||0)*0.35*mins); add("fiber",(a.food||0)*0.3*mins); add("copper",(a.iron||0)*0.35*mins); } // 有位先領回溢出，唔靜默丟
-  for(const k in r){ const lim=k==="gold"?999999:c, raw=S.res[k]+r[k]*mins;
+  for(const k in r){ const lim=k==="gold"?999999:c;
+    const gain=k==="gold"&&mins>60?Math.min(r[k]*mins,300):r[k]*mins; // v66 離線金幣封頂300/次結算，流速快唔變資源大爆發
+    const raw=S.res[k]+gain;
     if(raw>lim) S.overflow[k]=(S.overflow[k]||0)+(raw-lim); // 滿倉溢出有紀錄，唔靜默丟棄
     S.res[k]=Math.max(0,Math.min(lim,raw)); } }
 function costOf(b){ const l=S.lv[b.id], m=Math.pow(1.35,Math.min(l-1,9))*Math.pow(1.10,Math.max(0,l-10)), o={}; // v49 Lv10後成本taper，Lv100先係真上限
   for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(30*m); return o; }
 // 起一座新建築價：同類起得越多越貴（唔同升級價撈亂，表上面寫明）
 function newCost(b){ const n=S.placed.filter(p=>p.type===b.id).length, m=Math.pow(1.25,n), o={};
-  for(const k in b.base) o[k]=Math.ceil(b.base[k]*m); o.gold=Math.ceil(20*m); return o; }
+  for(const k in b.base) o[k]=Math.ceil(b.base[k]*m);
+  if(!["house","farm","lumber","quarry","warehouse","market"].includes(b.id)) o.gold=Math.ceil(20*m);
+  return o; } // v66 Widelands式：基本建築只收材料唔收金幣，起市集本身唔會俾金幣卡死；進階建築先收金幣
 const costText=c=>Object.entries(c).map(([k,v])=>`${RES.find(r=>r[0]===k)[2]}${v}`).join(" ");
 const canAfford=c=>Object.entries(c).every(([k,v])=>S.res[k]>=v);
 const lackText=c=>Object.entries(c).filter(([k,v])=>S.res[k]<v).map(([k,v])=>RES.find(r=>r[0]===k)[2]+Math.ceil(v-S.res[k])).join(" "); // v48 灰掣寫缺幾多
@@ -455,13 +464,26 @@ function assistantUpgradeOne61(id){ const b=BUILDINGS.find(x=>x.id===id); if(!b|
   const pl=S.placed.find(pl=>pl.type===id); if(pl) assistJob(pl.x,pl.z,"upgrade");
   return id==="house"?`助手升級房屋到 Lv.${S.lv.house} ${houseTierName61()}，人口上限${popCap47()}`
                      :`助手升級咗 ${b.icon}${b.name} 到 Lv.${S.lv[id]}`; }
+function assistantSellSurplus66(){ // v66 Freeciv/Julius貿易式：爆倉盈餘自動賣換金，每日成交上限照舊500防刷
+  if(S.res.gold>=300) return null;
+  if(dailyKey53()!==S.market.day) S.market={day:dailyKey53(),vol:0};
+  if(S.market.vol>=500) return null;
+  const k=["wood","stone","food","iron"].filter(x=>S.res[x]>=cap()*0.8).sort((a,b)=>S.res[b]-S.res[a])[0];
+  if(!k||S.res[k]<50) return null;
+  const price=marketPrice(k), gross=50*price, fee=Math.ceil(gross*0.05);
+  S.res[k]-=50; S.res.gold+=gross-fee; S.market.vol+=50;
+  return `助手賣盈餘 ${k} 50 換金幣 +${gross-fee}（爆倉資源變收入，唔再浪費）`; }
 function assistantNeeds61(){
+  const sold=assistantSellSurplus66(); if(sold) return sold;
+  if(builtCount("market")===0&&buildingUnlocked(BUILDINGS.find(b=>b.id==="market"))){
+    const done=assistantBuildOne(BUILDINGS.find(b=>b.id==="market"));
+    if(done) return done+"（金幣收入優先：先起市集收稅，先過擴倉招募）"; }
   const c=cap(), full=["wood","stone","food","iron"].some(k=>S.res[k]+(S.overflow?.[k]||0)>=c*0.9); // 溢出領得回就唔使再擴倉，防過度升級燒資源
   if(full&&buildingUnlocked(BUILDINGS.find(b=>b.id==="warehouse"))){ // 爆倉先擴倉，唔好溢出浪費
     const done=builtCount("warehouse")===0?assistantBuildOne(BUILDINGS.find(b=>b.id==="warehouse"))
                                            :assistantUpgradeOne61("warehouse");
     if(done) return done+"（資源爆倉，助手先擴倉）"; }
-  if(S.workers<popCap47()&&S.res.food>150&&recruitPop47(true)) // 有位有糧就招人，人口唔再停喺4
+  if(S.workers<popCap47()&&S.res.food>150&&(builtCount("market")>0||S.res.gold-recruitCost47().gold>=120)&&recruitPop47(true)) // 有位有糧就招人，人口唔再停喺4
     return `助手招募工人，人口 ${S.workers}/${popCap47()}（${houseTierName61()}）`;
   if(S.workers>=popCap47()){ // 人口滿：先起多幢細屋，起唔到/貴先升屋向高樓
     if(builtCount("house")<8){ const done=assistantBuildOne(BUILDINGS.find(b=>b.id==="house"));
@@ -550,7 +572,7 @@ function dispatchWorkers60(){ if(!S.assistant.autoDispatch) return null;
   if((a.wood||0)<Math.max(1,builtCount("lumber"))) need.push("wood");
   if((a.stone||0)<Math.max(1,builtCount("quarry"))) need.push("stone");
   if(hasTech("bronze")&&(a.iron||0)<Math.max(1,builtCount("ironmine"))) need.push("iron");
-  if((builtCount("market")+builtCount("factory"))>0&&(a.gold||0)<builtCount("market")+builtCount("factory")) need.push("gold"); // v61 市集要稅收工人先有金幣收入
+  if(((builtCount("market")+builtCount("factory"))>0&&(a.gold||0)<builtCount("market")+builtCount("factory"))||(S.res.gold<200&&(a.gold||0)<1)) need.push("gold"); // v66 Freeciv稅收員式：金幣低派稅收工，市集未起都收得到稅
   need.push("food","wood","stone","build","guard","gold","smith","iron");
   const done=[];
   for(const job of need){ if(idle<=0) break; S.workerAlloc[job]=(S.workerAlloc[job]||0)+1; idle--;
@@ -817,7 +839,7 @@ function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacem
 
 // ---------- v41 領土/變異/機器人 ----------
 const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.32,n); // v58 十六步慢慢擴到44，成本1.32倍遞增
- return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(80*m)};};
+ return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(40*m)};};
 function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored||["0,0"]); const cand=[]; let beyond=0;
   const ringR=S.territory.r+4; // v55 探索只限領土+1環，唔再遠征淨賺
   for(const k of seen){ const [gx,gz]=k.split(",").map(Number);
@@ -829,7 +851,7 @@ function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored|
       :"🧭 附近格仔探索晒，先擴土開新地"); return false; }
   cand.sort((a,b)=>a[0]-b[0]); const pick=(targetKey&&cand.find(c=>c[1]===targetKey))||cand[0]; const [,nk,nx,nz]=pick;
   assistJob(nx*4,nz*4,"explore"); flashTile47(nx,nz,0x46e6a0); // 助手行去嗰格，格亮起
-  const c={food:30,gold:20};
+  const c={food:30}; // v66 探索基本行動唔收金幣，唔好探索食晒起市集嘅錢
   if(silent&&!reserveOk(c)) return false; // 助手：預算＋底線唔夠就唔探索，唔扣唔計帳
   if(!canAfford(c)){ if(!silent) toast34("探索要 "+costText(c)); return false; }
   pay(c); S.territory.explored.push(nk);
@@ -1460,7 +1482,7 @@ function render(){ if(!panel) return;
    (()=>{try{return dailyHtml57()+achHtml58()}catch(e){return ""}})()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（${houseTierName61()}共${houseCount()}幢 Lv.${S.lv.house}，升級房屋向高樓發展：茅屋2人→木屋4→石屋10→樓房20→高樓60→摩天200/幢）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
-   `<div class="core-rates">產出/遊戲日（現實1日=遊戲10年，現實1分鐘=2.54遊戲日；工人勞動先有產出，冇工人開工建築產出0；糧扣0.20/人/遊戲日，倉容${cap()}跟人口走） 🪵${(r.wood/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪨${(r.stone/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🔩${(r.iron/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🌾${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪙${(r.gold/GAME_DAYS_PER_REAL_MIN).toFixed(1)}（即每遊戲年×365）</div>`+
+   `<div class="core-rates">產出/遊戲日（公開基準現實1日=遊戲10年、1分鐘=2.54遊戲日；幾十億年前分段減速追到2066，真倍率保密唔顯示；工人勞動先有產出，冇工人開工建築產出0；糧扣0.20/人/遊戲日，倉容${cap()}跟人口走） 🪵${(r.wood/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪨${(r.stone/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🔩${(r.iron/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🌾${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪙${(r.gold/GAME_DAYS_PER_REAL_MIN).toFixed(1)}（即每遊戲年×365）</div>`+
    BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100, un=buildingUnlocked(b), t=techOf(b.tech);
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
@@ -1771,7 +1793,7 @@ function bottlenecks63(){ const out=[], r=rates(), ov=Object.entries(S.overflow|
   if(S.workers>=popCap47()) add(82,"👷 人口滿",`工人 ${S.workers}/${popCap47()}——升房屋向高樓（茅屋2人→摩天200人/幢）或者起多幢細屋`);
   const idle=allocIdle(S.workerAlloc,S.workers);
   if(idle>0) add(70,"👷 有工人待命",`待命 ${idle} 人冇開工建築產出0——撳自動分配工人，助手派去現場做嘢`);
-  if(S.res.gold<200&&builtCount("market")<1&&builtCount("factory")<1) add(76,"🪙 金幣冇收入",`金幣 ${Math.floor(S.res.gold)} 只跌唔升——研究文字起市集派稅收工，或者起工廠`);
+  if(S.res.gold<200&&builtCount("market")<1&&builtCount("factory")<1) add(76,"🪙 金幣冇收入",`金幣 ${Math.floor(S.res.gold)} 只跌唔升——研究製陶起市集派稅收工、賣爆倉盈餘，人口稅本身有收入`);
   if(hasTech("masonry")&&S.wallPct<100) add(72,"🧱 城牆未滿",`完整度 ${Math.floor(S.wallPct)}%——修復最弱段到100%先開正式獸潮（獸潮同射擊場分開）`);
   if(!hasTech("masonry")){ const nt=nextExpandTech(); if(nt) add(66,"🔬 科技鏈未通",`下一步研究${techOf(nt).name}${matLack60(nt)?"；"+matLack60(nt):""}——通到砌石工程先擴土起牆`); }
   if(builtCount("arsenal")<1&&hasTech("bronze")) add(60,"⚒️ 未有兵工廠","獸潮增傷同武器鍛造要兵工——起兵工廠派兵工工人");
