@@ -214,7 +214,13 @@ addEventListener("storage",e=>{ if(e.key!==KEY||!e.newValue||!S||S.readOnly||pla
       if(JSON.stringify(S.placed||[])!==placedSig) rebuildPlaced();
       renderExpandBar(); }
   }catch{} });
-const cap=()=>Math.round(1000*(1+Math.max(0,S.lv.warehouse))*Math.pow(1.06,Math.max(0,S.lv.warehouse-20)));
+// v62 資源同時間計清楚（Peter）：公開基準現實1日=遊戲10年（真流速母鑰機密，呢度只用公開基準顯示）
+// 現實1分鐘=2.54遊戲日，現實1小時=152遊戲日≈0.42遊戲年，現實1日=10遊戲年，離線24小時上限=10遊戲年
+const GAME_DAYS_PER_REAL_MIN=10*365/1440; // 2.535
+const gameDaysOf=realMins=>realMins*GAME_DAYS_PER_REAL_MIN;
+const gameTimeText62=realMins=>{ const d=gameDaysOf(realMins); return d>=365?`約${(d/365).toFixed(1)}遊戲年`:`約${Math.round(d)}遊戲日`; };
+// 倉容跟人口走：每人250單位存糧存料（約夠全體食/用一段遊戲時間），倉庫等級再放大；舊式1000係4人份，人口上200倉容自動上50000，唔再爆倉假象
+const cap=()=>Math.round(Math.max(1000,250*(S.workers||4))*(1+Math.max(0,S.lv.warehouse))*Math.pow(1.06,Math.max(0,S.lv.warehouse-20)));
 // v53 拆Lv52倉容死結：Lv≤20同舊式一樣，之後倉容1.06倍/級快過升級成本1.10倍嘅底數增長起點，
 // Lv52倉容約34萬>升級成本約5.7萬，Lv100倉容約1060萬>成本約554萬，唔再死結。
 function claimOverflow(silent){ let got=0; if(!S.overflow) return 0;
@@ -264,7 +270,7 @@ function repairWall47(){ if(!hasTech("masonry")){ toast34("🔒 先研究砌石�
   toast34(`🧱 修復城牆第${i+1}段到${S.wallSegs[i]}%，完整度${Math.floor(S.wallPct)}%`); return true; }
 const eraBonus=()=>{ const days=Math.max(0,(Date.now()-(Number.isFinite(+S.createdAt)?+S.createdAt:Date.now()))/86400000); return Math.max(0,0.5-days*0.01); }; // 時代加成封頂+50%逐漸降至0
 function bhMul(){ return S.blackhole&&S.blackhole.stage>=4?1.15:1; } // 黑洞移民後產出+15%（模擬，唔掂真AENO）
-const FOOD_PER_WORKER=0.5; // v50 糧食消耗唯一真相：0.5/人/分鐘，顯示同結算共用
+const FOOD_PER_WORKER=0.5; // 糧食消耗：0.5/人/現實分鐘 = 0.20/人/遊戲日 = 72/人/遊戲年（v62按遊戲時間講明）
 function isStarving(){ // v55 糧食見底＋淨消耗＝饑荒：產出打七折、招募停、助手停收集（唔死人唔刪檔）
   return S.res.food<=0.5 && (8*(builtCount("farm")>0?Math.sqrt(builtCount("farm"))*Math.pow(Math.max(1,S.lv.farm),0.65):0)
     +GATHER.food*((S.workerAlloc||{}).food||0))*(1+eraBonus())*bhMul() < FOOD_PER_WORKER*S.workers; }
@@ -1239,7 +1245,7 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
 function showOffline47(){ if(!S.offline47) return; const o=S.offline47;
   const el=document.createElement("div"); el.id="offline47";
   const gain=Object.entries(o.gain||{}).map(([k,v])=>`${(RES.find(r=>r[0]===k)||[])[2]||k}${v>0?"+":""}${v}`).join(" ")||"冇變化";
-  el.innerHTML=`<b>${o.frozen?"🧊 離線超過14日，領土凍結保護":"🌙 離線收益"}（${o.mins}分鐘）</b>
+  el.innerHTML=`<b>${o.frozen?"🧊 離線超過14日，領土凍結保護":"🌙 離線收益"}（現實${o.mins}分鐘＝${gameTimeText62(o.mins)}）</b>
     <span>${gain}${o.built?" · 起咗"+o.built+"座":""}${o.upgraded?" · 升級"+o.upgraded+"次":""}${o.explored?" · 探索"+o.explored+"格":""}${o.owned?" · 佔領"+o.owned+"格":""}</span>
     <span>${o.report||""}</span><button id="offlineOk">知道，一鍵收集</button>`;
   document.body.appendChild(el);
@@ -1452,7 +1458,7 @@ function render(){ if(!panel) return;
    (()=>{try{return dailyHtml57()+achHtml58()}catch(e){return ""}})()+
    `<div class="core-b"><span>🎯 任務：${q47?q47.label+(q47.test()?" ✅可領獎勵 "+costText(q47.reward):"（未完成）"):"全部完成"}<small>⏳ ${nr47?nr47[0]+" 剩"+fmtCd47(nr47[1]-Date.now()):"冇倒數中"} · 人口 ${S.workers}/${popCap47()}（${houseTierName61()}共${houseCount()}幢 Lv.${S.lv.house}，升級房屋向高樓發展：茅屋2人→木屋4→石屋10→樓房20→高樓60→摩天200/幢）</small></span>
     <button id="coreCollect">🧺一鍵收集</button><button id="coreRecruit" ${S.workers>=popCap47()||!canAfford(recruitCost47())?"disabled":""}>${S.workers>=popCap47()?"👷人口滿，升房屋":"👷招募 "+costText(recruitCost47())+lackSuffix(recruitCost47())}</button></div>`+
-   `<div class="core-rates">產出/分鐘（工人勞動先有產出，冇工人開工建築產出0；每加1伐木+2木/農作+2糧/採石+1.6石/採礦+0.8鐵/稅收+1金；糧扣0.5/人/分鐘） 🪵${r.wood.toFixed(1)} 🪨${r.stone.toFixed(1)} 🔩${r.iron.toFixed(1)} 🌾${r.food.toFixed(1)} 🪙${r.gold.toFixed(1)}</div>`+
+   `<div class="core-rates">產出/遊戲日（現實1日=遊戲10年，現實1分鐘=2.54遊戲日；工人勞動先有產出，冇工人開工建築產出0；糧扣0.20/人/遊戲日，倉容${cap()}跟人口走） 🪵${(r.wood/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪨${(r.stone/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🔩${(r.iron/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🌾${(r.food/GAME_DAYS_PER_REAL_MIN).toFixed(1)} 🪙${(r.gold/GAME_DAYS_PER_REAL_MIN).toFixed(1)}（即每遊戲年×365）</div>`+
    BUILDINGS.map(b=>{ const c=costOf(b), max=S.lv[b.id]>=100, un=buildingUnlocked(b), t=techOf(b.tech);
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
@@ -1494,7 +1500,7 @@ function render(){ if(!panel) return;
     <button id="coreFragEx" ${S.fragments<1?"disabled":""}>🧩碎片兌換（有${S.fragments}）</button>
     <button id="coreSpeak">🔊聽</button>
     <input id="pronInput" placeholder="聽音打英文" autocomplete="off" style="width:110px;min-height:44px"><button id="corePron">打字跟讀佔位模擬</button></div>
-   <div class="core-b" id="coreWorkers"><span>👷 工人分配 ${S.workers-allocIdle(S.workerAlloc,S.workers)}/${S.workers} · 待命${allocIdle(S.workerAlloc,S.workers)}<small>助手自動派工${S.assistant.autoDispatch?"開（待命工人即派去現場）":"關"} · 物種材料 ${Object.entries(MATS60).map(([k,v])=>v[1]+v[0]+Math.floor(S.mats[k]||0)).join(" ")}（研究科技要用，工人採集）<br>工人勞動先有產出；保安${security58().guards}人減傷${Math.round(security58().def*100)}%、兵工${security58().smiths}人增傷${Math.round(security58().atk*100)}%（城市保安唔使自己做）；糧食消耗0.5/人/分鐘</small></span>
+   <div class="core-b" id="coreWorkers"><span>👷 工人分配 ${S.workers-allocIdle(S.workerAlloc,S.workers)}/${S.workers} · 待命${allocIdle(S.workerAlloc,S.workers)}<small>助手自動派工${S.assistant.autoDispatch?"開（待命工人即派去現場）":"關"} · 物種材料 ${Object.entries(MATS60).map(([k,v])=>v[1]+v[0]+Math.floor(S.mats[k]||0)).join(" ")}（研究科技要用，工人採集）<br>工人勞動先有產出；保安${security58().guards}人減傷${Math.round(security58().def*100)}%、兵工${security58().smiths}人增傷${Math.round(security58().atk*100)}%（城市保安唔使自己做）；糧食消耗0.20/人/遊戲日（72/人/遊戲年）</small></span>
     <button id="coreAutoWorkers">自動分配</button><button id="coreDispatch60">${S.assistant.autoDispatch?"⏸️停自動派工":"▶️助手自動派工"}</button></div>
    <div class="core-b worker-jobs">${JOBS.map(([k,n,i])=>`<span class="worker-job">${i}${n} <b>${S.workerAlloc[k]||0}</b>
      <button data-job="${k}:-1" ${!(S.workerAlloc[k]>0)?"disabled":""}>−</button><button data-job="${k}:1" ${allocIdle(S.workerAlloc,S.workers)<=0?"disabled":""}>＋</button></span>`).join("")}</div>
