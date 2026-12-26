@@ -248,9 +248,39 @@ const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _dir = new THREE
 const _desiredTarget = new THREE.Vector3(), _prevTarget = new THREE.Vector3(), _targetDelta = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
+// v74 語音導航：助手帶主角行去目的地（城牆/建築/中心）；搖桿/鍵盤一郁即接管取消，兩種控制並存
+let nav74 = null;
+window.__aenoNav74 = {
+  goTo(x, z, opts = {}) { nav74 = { x, z, yOff: opts.yOff || 0, faceOut: !!opts.faceOut,
+    label: opts.label || "", arrived: false }; return true; },
+  cancel() { nav74 = null; },
+  state: () => nav74 ? { ...nav74 } : null,
+};
 function updateMovement(dt) {
   if (!avatar) return;
   const { f, r, mag } = inputVector();
+  if (mag > 0.08 && nav74) nav74 = null; // 圓圈搖桿/鍵盤優先，玩家隨時接管
+  if (mag <= 0.08 && nav74 && !nav74.arrived) {
+    const dx = nav74.x - avatar.position.x, dz = nav74.z - avatar.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.6) { nav74.arrived = true;
+      if (nav74.faceOut) { const a = Math.atan2(avatar.position.x, avatar.position.z);
+        avatar.rotation.y = a; // 面向城外
+        camera.position.set(avatar.position.x - Math.sin(a) * 7.5,
+          avatar.position.y + 3.6, avatar.position.z - Math.cos(a) * 7.5); }
+      window.dispatchEvent(new CustomEvent("aeno-nav-arrived", { detail: { label: nav74.label } }));
+    } else {
+      const sp = dist > 6 ? RUN_SPEED : WALK_SPEED;
+      avatar.position.x += dx / dist * Math.min(dist, sp * dt);
+      avatar.position.z += dz / dist * Math.min(dist, sp * dt);
+      avatar.rotation.y = angleLerp(avatar.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 10));
+      resolveCollisions48(avatar); clampToIsland(avatar);
+      if (world && world.heightAt) avatar.position.y =
+        world.heightAt(avatar.position.x, avatar.position.z) + (nav74.yOff && dist < 3 ? nav74.yOff * (1 - dist / 3) : 0);
+      if (playerCtl && avatar === playerCtl.object) playerCtl.setLocomotion(sp / RUN_SPEED);
+      return;
+    }
+  }
   const running = keys["ShiftLeft"] || keys["ShiftRight"] || mag > 0.92;
   let speed01 = 0;
 
@@ -270,7 +300,8 @@ function updateMovement(dt) {
   }
   // 第 8 輪 v27：每幀 clamp（唔只係郁緊嗰陣）＋跟地形上落
   resolveCollisions48(avatar); clampToIsland(avatar);
-  if (world && world.heightAt) avatar.position.y = world.heightAt(avatar.position.x, avatar.position.z);
+  if (world && world.heightAt) avatar.position.y = world.heightAt(avatar.position.x, avatar.position.z)
+    + (nav74 && nav74.arrived ? nav74.yOff : 0); // v74 企喺城牆上方睇外圍
   if (playerCtl && avatar === playerCtl.object) playerCtl.setLocomotion(speed01);
 }
 
@@ -332,7 +363,7 @@ function updateCameraFollow(dt) {
   // 目標拖得遠，鏡頭就跟住去虛空（天空球半徑 600 外乜都睇唔到）。y 夾住正常範圍。
   const td = Math.hypot(controls.target.x, controls.target.z);
   if (td > ISLAND_R + 3) { controls.target.x *= (ISLAND_R + 3) / td; controls.target.z *= (ISLAND_R + 3) / td; }
-  controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, 6);
+  controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, Math.max(6, avatar.position.y + 2)); // v74 城牆上鏡頭跟到
   if (FACE_CAM) {
     // 驗收鉤子：鏡頭企喺主角正面 4.2 米外、1.9 米高，主角行過嚟都保持正面
     const fwd = new THREE.Vector3(Math.sin(avatar.rotation.y), 0, Math.cos(avatar.rotation.y));

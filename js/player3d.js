@@ -12,7 +12,7 @@ import { TOON_RAMP } from "./toon.js"; // 第 2 步：GLB 後備公仔同世界�
 
 const XUELIN_B64_PARTS = 16; // v52 分檔同源並行載入顯示進度（connector 唔推二進制）
 const GLB_URL = "./assets/models/player.glb";
-const TARGET_HEIGHT = 1.68;
+const TARGET_HEIGHT = 1.68; // v74 Peter糾正：唔放大主角，只縮建築
 
 // ---------- 通用 ----------
 function normalizeHeight(model, target) {

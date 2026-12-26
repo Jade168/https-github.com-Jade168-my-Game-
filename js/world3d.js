@@ -204,7 +204,7 @@ function decorateIsland(group, rawPlanet) {
     const r = rng(10.5, 15.5);
     houseSpots.push({
       x: Math.cos(a) * r, z: Math.sin(a) * r,
-      s: rng(0.85, 1.3), rotY: -a + Math.PI / 2 + rng(-0.3, 0.3)
+      s: rng(0.48, 0.72), rotY: -a + Math.PI / 2 + rng(-0.3, 0.3) // v74 裝飾屋真縮細：舊高約4-6單位壓過主角，而家約2.3-3.4
     });
   }
   // 順序重要：出生點 pad 先、屋 pad 後——重疊區由後者贏，屋地台保證完全平
@@ -471,7 +471,7 @@ function decorateIsland(group, rawPlanet) {
       }
     }
     t.position.set(x, heightAt(x, z), z);
-    t.scale.setScalar(rng(0.9, 1.4));
+    t.scale.setScalar(rng(0.62, 0.95)); // v74 樹同步縮細，唔遮主角同建築
     t.rotation.y = rng(0, Math.PI * 2);
     decor.add(t);
   }

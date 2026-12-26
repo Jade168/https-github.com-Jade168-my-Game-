@@ -746,3 +746,45 @@ body.sheet-open #nextTask68,body.sheet-open #resBar68{visibility:hidden}
 #claimAll73.has73{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none;box-shadow:0 4px 18px rgba(255,215,106,.45)}
 body.sheet-open #claimAll73,body.placing59 #claimAll73{visibility:hidden;pointer-events:none}
 @media (max-height:500px){#claimAll73{top:calc(150px + env(safe-area-inset-top,0px))}}
+
+/* v74 面板拖拉手柄：拉長睇清已建/未起，拉短睇返城市 */
+.sheet-drag74{position:sticky;top:-10px;z-index:8;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:8px 0 6px;margin:-4px 0 4px;background:rgba(10,16,34,.98);cursor:ns-resize;touch-action:none;user-select:none}
+.sheet-drag74 span{display:block;width:64px;height:6px;border-radius:999px;background:#ffd76a}
+.sheet-drag74 small{color:var(--txt-dim);font-size:11px}
+
+/* v74 語音指揮助手：🎤掣+對話框即時彈出，唔使玩家搵 */
+#voiceBtn74{position:fixed;right:10px;top:calc(262px + env(safe-area-inset-top,0px));z-index:59;min-height:48px;
+  padding:10px 14px;border-radius:999px;border:none;background:linear-gradient(92deg,#4dd8ff,#46e6a0);
+  color:#10240f;font:800 14px var(--font);box-shadow:0 4px 18px rgba(77,216,255,.4)}
+body.sheet-open #voiceBtn74,body.placing59 #voiceBtn74{visibility:hidden;pointer-events:none}
+#voiceBox74{position:fixed;left:10px;right:10px;bottom:calc(196px + env(safe-area-inset-bottom,0px));z-index:72;
+  background:rgba(10,16,34,.97);border:2px solid #4dd8ff;border-radius:16px;padding:12px;
+  transform:translateY(16px);opacity:0;visibility:hidden;transition:all .2s;pointer-events:none}
+#voiceBox74.open{transform:none;opacity:1;visibility:visible;pointer-events:auto}
+.voice-head74{display:flex;justify-content:space-between;align-items:center}
+.voice-head74 button{min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid var(--glass-brd);
+  background:rgba(56,189,248,.16);color:var(--txt);font-family:inherit}
+#voiceText74{font-size:15px;line-height:1.65;padding:8px 2px;max-height:38dvh;overflow:auto}
+.voice-row74{display:flex;gap:8px}
+.voice-row74 input{flex:1;min-height:48px;border-radius:10px;border:1px solid var(--glass-brd);
+  background:rgba(255,255,255,.08);color:var(--txt);padding:0 12px;font-size:15px}
+.voice-row74 button{min-height:48px;min-width:64px;border:none;border-radius:10px;
+  background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 15px var(--font)}
+
+/* v74 總控面板＋主畫面乾淨：星球列/操作提示手機收起，唔遮城市 */
+#master74{position:fixed;left:0;right:0;bottom:0;z-index:69;height:78dvh;max-height:78dvh;overflow:auto;
+  transform:translateY(105%);transition:transform .25s,visibility .25s;background:rgba(10,16,34,.97);
+  border-top:2px solid #4dd8ff;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+  font-size:13px;visibility:hidden;pointer-events:none}
+#master74.open{transform:none;visibility:visible;pointer-events:auto}
+#master74 .core-head button{min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid var(--glass-brd);
+  background:rgba(56,189,248,.16);color:var(--txt);font-family:inherit}
+.master-sec74{background:rgba(56,189,248,.08);border:1px solid var(--glass-brd);border-radius:14px;
+  padding:12px;margin:10px 0;line-height:1.65}
+.master-sec74 b{font-size:16px;color:#ffd76a;margin-right:8px}
+.master-sec74 span{font-weight:700}
+.master-sec74 button{min-height:48px;margin:8px 8px 0 0;padding:8px 14px;border-radius:11px;border:none;
+  background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 14px var(--font)}
+.dim74{color:var(--txt-dim)}
+@media (max-width:700px){ #planetBar,#ctrlHint{display:none!important} }

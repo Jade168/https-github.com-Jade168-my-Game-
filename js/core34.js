@@ -24,6 +24,13 @@ const BUILDINGS = [
   { id:"watchtower", name:"瞭望塔", icon:"🗼", desc:"保安預警，擴土探索加速", tech:"masonry", base:{wood:70,stone:50}, foot:1.1 },
   { id:"sawmill", name:"鋸木廠", icon:"🪚", desc:"木材加工加成（近伐木場更勁）", tech:"engineering", base:{wood:100,iron:40}, foot:1.55 },
 ];
+// v74 格仔對齊（Peter真機：虛格同實格唔同、撳佔領對唔上）：全遊戲只用一套格座標。
+// 一格=4單位，格(gx,gz)中心=(gx*4,gz*4)，邊界中心±2。黑影/探索閃格/佔領金框/選格/建造吸附全部跟呢套，唔再各計各。
+const TILE74=4, TILE_MIN74=-11, TILE_MAX74=11;
+const tileKey74=(gx,gz)=>gx+","+gz;
+const tileCenter74=(gx,gz)=>({x:gx*TILE74,z:gz*TILE74});
+const tileAt74=(x,z)=>({gx:Math.max(TILE_MIN74,Math.min(TILE_MAX74,Math.round(x/TILE74))),gz:Math.max(TILE_MIN74,Math.min(TILE_MAX74,Math.round(z/TILE74)))});
+let tileSel74=null; // 玩家親手撳揀嗰格；探索/佔領掣只做呢格，唔偷偷做第二格
 // 科技樹：前置未研究唔准跳級；兩條早期路線（生產 stoneTools / 糧食 agriculture）畀玩家揀
 const TECHS = [
   { id:"fire", name:"用火", icon:"🔥", req:[], secs:0, cost:{}, unlock:"茅屋·房屋", desc:"領袖帶住量子飾品喺45億年前荒野點起第一堆火" },
@@ -433,13 +440,22 @@ function assistantCollect(scale=1){
   const rn=RES.find(r=>r[0]===k);
   return `助手收集咗 ${rn[2]}${rn[1]} +${amt}`;
 }
-function findFreeSpot(type){ // v65 全格搜尋：半徑內2單位格逐格查，唔再稀疏螺旋漏咗明明有嘅空位
-  const R=S.territory?S.territory.r:12, cand=[];
-  for(let x=-R;x<=R;x+=2) for(let z=-R;z<=R;z+=2){ const d=Math.hypot(x,z);
-    if(d>=4&&d<=R) cand.push([d,x,z]); }
+function findFreeSpot(type){ // v74 建造同探索/佔領同一套格：只搵格中心(gx*4,gz*4)，建築唔再坐喺格邊界
+  // 分佈輕量版（借開源育成「分區+留空位」概念，自己寫）：住宅/市集/研究所近中心，
+  // 農田/伐木/採石/鐵礦靠外圍，倉庫近生產，城牆/保安靠邊；同其他建築最少隔一格，
+  // 唔再全部擠喺中心一堆，手機畫面分得清邊幢打邊幢。
+  const zoneR={house:10,market:10,lab:13,warehouse:15,farm:20,lumber:20,quarry:20,ironmine:22,
+    sawmill:18,factory:18,arsenal:17,barracks:17,watchtower:19,wall:23}[type]||14;
+  const R=S.territory?S.territory.r:12, wantR=Math.min(zoneR,Math.max(8,R-4));
+  const cand=[];
+  for(let gx=TILE_MIN74;gx<=TILE_MAX74;gx++) for(let gz=TILE_MIN74;gz<=TILE_MAX74;gz++){
+    const {x,z}=tileCenter74(gx,gz), d=Math.hypot(x,z);
+    if(d<TILE74||validSpot(x,z,type)) continue;
+    let near=99; for(const pl of S.placed) near=Math.min(near,Math.hypot(pl.x-x,pl.z-z));
+    const gapPenalty=near<8?(8-near)*6:0; // 隔唔夠一格重罰，有位就唔擠
+    cand.push([Math.abs(d-wantR)+gapPenalty,d,x,z]); }
   cand.sort((a,b)=>a[0]-b[0]);
-  for(const [,x,z] of cand) if(!validSpot(x,z,type)) return {x,z};
-  return null; }
+  return cand.length?{x:cand[0][2],z:cand[0][3]}:null; }
 function assistantBuildOne(b){
   if(S.placed.length>=200) return null; // v55 上限起時擋，唔載入先刪
   const c=newCost(b); if(!buildingUnlocked(b)||!canAfford(c)||!reserveOk(c)) return null;
@@ -657,7 +673,7 @@ function labelSprite(text){ const cv=document.createElement("canvas"); cv.width=
   const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(8,8,240,48,24); x.fill();
   x.fillStyle="#fff"; x.font="bold 26px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
-  sp.scale.set(1.7,0.43,1); sp.renderOrder=20; return sp; }
+  sp.scale.set(2.7,0.68,1); sp.renderOrder=20; return sp; } // v74 標籤放大補返
 // 每種建築唔同樣，玩家一眼知建咗咩
 function makeBuildingMesh(type,lv){
   const g=new THREE.Group();
@@ -725,7 +741,7 @@ function makeBuildingMesh(type,lv){
     const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22+Math.min(0.3,S.dna.gen*0.03),14,10),
       new THREE.MeshBasicMaterial({color:new THREE.Color(`hsl(${hue},90%,62%)`)}));
     orb.position.set(1.35,3.1,1.1); orb.name="dnaOrb55"; g.add(orb); }
-  const k=0.68*(1+Math.min(0.25,(lv-1)*0.02)); g.scale.setScalar(k); g.userData.baseScale=k; // v73 建築唔使咁大塊：模型縮至約七成，手機畫面間距清楚唔混亂
+  const k=0.5*(1+Math.min(0.25,(lv-1)*0.02)); g.scale.setScalar(k); g.userData.baseScale=k; // v74 Peter真機：建築冇縮小主角好細。模型真縮至約五成（平台3.4→1.7闊，喺4單位格入面有空位），高樓靠層數向上唔靠底盤大
   return g;
 }
 const bridge=()=>window.__aenoScene||null;
@@ -825,7 +841,7 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const total=S.placed.length+START_HOUSES;
   let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️升級係成類一齊升（同類建築同Lv，場景一齊變樣）；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。</small></div>`;
-  html+=`<div class="list72-h">✅ 已建建築（撳大掣手動升級）</div>`;
+  html+=`<div class="list72-h">✅ 已建建築 ${built.length}類（撳大掣手動升級）</div>`;
   for(const b of built){ const c=costOf(b), ok=canAfford(c)&&S.lv[b.id]>0;
     const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
         ...S.placed.filter(pl=>pl.type==="house").map((pl,idx)=>({start:false,idx,pl}))]
@@ -835,7 +851,7 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
     instances.forEach((inst,i)=>{ html+=`<div class="list72-row"><span>${b.icon} 第${i+1}座 Lv.${S.lv[b.id]}${inst.start?"（起始營地）":`（位置 ${Math.round(inst.pl.x)},${Math.round(inst.pl.z)}）`}</span>
       ${inst.start?"":`<button class="list72-locate" data-locate72="${b.id}:${inst.idx}">📍跳去</button>`}
       <button class="list72-up-sm" data-up72="${b.id}" ${ok?"":"disabled"}>⬆️升級</button></div>`; }); }
-  if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築</div>`;
+  if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築 ${unbuilt.length}類（起一座或者先研究科技）</div>`;
     for(const b of unbuilt){ const un=buildingUnlocked(b), t=techOf(b.tech), c=newCost(b);
       html+=`<div class="list72-row"><span>${un?b.icon:"🔒"} ${b.name}（未起）<small>${un?b.desc+" · 起一座 "+costText(c):"先研究 "+t.icon+t.name}</small></span>
         ${un?`<button class="list72-locate" data-new72="${b.id}" ${canAfford(c)?"":"disabled"}>🏗️起一座${lackSuffix(c)}</button>`
@@ -850,7 +866,7 @@ function openList72(){ if(!listSheet72) return; renderList72(); closeAllSheets50
   listSheet72.classList.add("open"); listSheet72.scrollTop=0; }
 window.__aenoOpenList72=openList72;
 const footOf=id=>(BUILDINGS.find(b=>b.id===id)||{}).foot||1.8;
-const tileKey=(x,z)=>Math.round(x/4)+","+Math.round(z/4);
+const tileKey=(x,z)=>{const t=tileAt74(x,z);return tileKey74(t.gx,t.gz);}; // v74 同一套格座標
 function validSpot(x,z,type){ const foot=footOf(type);
   if(Math.hypot(x,z)+foot>(S.territory?S.territory.r:12)+0.5) return `建築佔地超出領地（半徑${S.territory.r}），先擴土開拓`;
   // v65 Peter手機實測：半徑已擴到44、畫面大把空地，卻因逐格未探索/未佔領話冇合法空位。
@@ -860,11 +876,11 @@ function validSpot(x,z,type){ const foot=footOf(type);
   const hit=S.placed.find(p=>Math.hypot(p.x-x,p.z-z)<foot+footOf(p.type)+0.4);
   if(hit) return "佔地重疊：太近"+(BUILDINGS.find(b=>b.id===hit.type)||{}).name;
   return ""; }
-const SNAP59=2; // v59 大格子吸附：手機手指唔使精準對位，2單位一格
+const SNAP59=TILE74; // v74 建造吸附=領土格：一格4單位，預覽中心永遠係格中心，同黑影/佔領格完全重疊
 const snap59=v=>Math.round(v/SNAP59)*SNAP59;
 function nearestValid59(x,z,type){ // 由手指位置向外螺旋搵最近可建大格
   const cx=snap59(x),cz=snap59(z);
-  for(let r=0;r<=((S.territory?S.territory.r:12)*2);r+=SNAP59) for(let dx=-r;dx<=r;dx+=SNAP59) for(let dz=-r;dz<=r;dz+=SNAP59){
+  for(let r=0;r<=((S.territory?S.territory.r:12)*2+TILE74);r+=SNAP59) for(let dx=-r;dx<=r;dx+=SNAP59) for(let dz=-r;dz<=r;dz+=SNAP59){
     if(Math.max(Math.abs(dx),Math.abs(dz))!==r) continue;
     if(!validSpot(cx+dx,cz+dz,type)) return {x:cx+dx,z:cz+dz}; }
   return null; }
@@ -884,25 +900,26 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
     if(spot){ sx=spot.x; sz=spot.z; }
     else { toast34("🏗️ 領地入面啲位俾建築佔滿/重疊，半徑內空地全部起得，移開啲或升級向高樓"); return; } }
   ghost=makeBuildingMesh(type,Math.max(1,S.lv[type]));
-  ghost.scale.multiplyScalar(1.7); // v59 還原大物件拖放：預覽放大1.7倍，手機一眼見到拉緊乜
+  // v74 虛實同大細：預覽唔再放大1.7倍，起好係幾大預覽就幾大；大格方框先係拖放提示
   ghost.traverse(o=>{ if(o.material){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=o.isSprite?0.95:0.62; } o.castShadow=false; });
   ghost.userData.clonedMats=true;
-  ghostRing=new THREE.Mesh(new THREE.RingGeometry(footOf(type)*1.7,footOf(type)*1.7+0.45,40),
-    new THREE.MeshBasicMaterial({color:0x46e6a0,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthTest:false}));
-  ghostRing.rotation.x=-Math.PI/2; ghostRing.renderOrder=15;
+  { const h=TILE74/2, pts=[[-h,-h],[h,-h],[h,h],[-h,h]].map(([px,pz])=>new THREE.Vector3(px,0,pz));
+    ghostRing=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0x46e6a0,transparent:true,opacity:0.95,depthTest:false})); }
+  ghostRing.renderOrder=15;
   const near0=nearestValid59(sx,sz,type); if(near0){ sx=near0.x; sz=near0.z; }
   placing={type,x:sx,z:sz,rot:0,err:""};
   br.scene.add(ghost,ghostRing); br.controls.enabled=false;
   document.body.classList.add("placing59"); // 放置時收起擴土/動作列，唔遮預覽同大掣
   placeBar.classList.add("open"); moveGhost(sx,sz);
-  toast34(`🏗️ 起${b.name}：手指拖地面（預覽喺手指上方唔俾遮），放手自動吸最近可建格，再撳大「✓ 確認建造」`);
+  toast34(`🏗️ 起${b.name}：手指拖地面，方框就係一格（同黑影/佔領格同大細），放手吸去最近可建格，再撳大「✓ 確認建造」`);
 }
 function moveGhost(x,z){ if(!placing||!ghost) return; x=snap59(x); z=snap59(z); placing.x=x; placing.z=z; placing.err=validSpot(x,z,placing.type);
   const y=groundY(x,z); ghost.position.set(x,y,z); ghost.rotation.y=placing.rot;
-  ghostRing.position.set(x,y+0.08,z); ghostRing.material.color.set(placing.err?0xff5f7e:0x46e6a0);
+  ghostRing.position.set(x,y+0.32,z); ghostRing.material.color.set(placing.err?0xff5f7e:0x46e6a0);
   const b=BUILDINGS.find(v=>v.id===placing.type);
   placeBar.querySelector("#placeInfo").innerHTML=placing.err
-    ?`⚠️ ${placing.err}（放手自動吸去最近可建格，或撳「🧲 自動搵位」）`:`${b.icon} <b>${b.name}</b> 放呢度？成本 ${costText(newCost(b))}`;
+    ?`⚠️ 格 ${tileKey(x,z)}：${placing.err}（放手自動吸去最近可建格，或撳「🧲 自動搵位」）`:`${b.icon} <b>${b.name}</b> 起喺格 ${tileKey(x,z)}？成本 ${costText(newCost(b))}`;
   placeBar.querySelector("#placeOk").disabled=!!placing.err; }
 function cancelPlacing(silent=false){ const br=bridge();
   if(ghost&&br) br.scene.remove(ghost); if(ghostRing&&br) br.scene.remove(ghostRing);
@@ -941,13 +958,26 @@ function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacem
   br.renderer.domElement.addEventListener("pointerup",e=>{ if(!placing||!placing.err) return;
     const near=nearestValid59(placing.x,placing.z,placing.type);
     if(near){ moveGhost(near.x,near.z); toast34("🧲 已自動吸去最近可建格，撳「✓ 確認建造」就起"); } });
+  // v74 撳格選格：短撳地面（唔係拖鏡頭）就揀中嗰格，方框同黑影格完全重疊；
+  // 之後探索/佔領掣只做呢格。拖動超過12px或按住超過500ms當轉鏡頭，唔選格。
+  let tap74=null;
+  br.renderer.domElement.addEventListener("pointerdown",e=>{ tap74=placing?null:{x:e.clientX,y:e.clientY,t:performance.now()}; });
+  br.renderer.domElement.addEventListener("pointerup",e=>{ if(!tap74||placing) return;
+    const moved=Math.hypot(e.clientX-tap74.x,e.clientY-tap74.y), dt=performance.now()-tap74.t; tap74=null;
+    if(moved>12||dt>500) return;
+    const pt=groundPoint(e); if(!pt) return;
+    const t=tileAt74(pt.x,pt.z); selectTile74(t.gx,t.gz); });
 }
 
 
 // ---------- v41 領土/變異/機器人 ----------
 const expandCost=()=>{const n=S.territory.expansions,m=Math.pow(1.32,n); // v58 十六步慢慢擴到44，成本1.32倍遞增
  return{wood:Math.ceil(150*m),stone:Math.ceil(120*m),food:Math.ceil(100*m),gold:Math.ceil(40*m)};};
-function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored||["0,0"]); const cand=[]; let beyond=0;
+function exploreTile(silent,targetKey){
+  if(!silent&&!targetKey&&tileSel74){ const st=tileState74(tileSel74.gx,tileSel74.gz);
+    if(st.type!=="explore"){ toast34(`🧭 你揀咗格 ${tileSel74.key}（${st.label}），探索掣唔會偷偷探索第二格；撳一格黑影邊緣格再探索`); return false; }
+    targetKey=tileSel74.key; }
+  const seen=new Set(S.territory.explored||["0,0"]); const cand=[]; let beyond=0;
   const ringR=S.territory.r+4; // v55 探索只限領土+1環，唔再遠征淨賺
   for(const k of seen){ const [gx,gz]=k.split(",").map(Number);
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=gx+dx,nz=gz+dz,nk=nx+","+nz;
@@ -956,12 +986,14 @@ function exploreTile(silent,targetKey){ const seen=new Set(S.territory.explored|
   if(!cand.length){ if(!silent) toast34(beyond
       ?`🧭 領土+1環（半徑${ringR}）入面探索晒；再出要先擴土（下一步：${nextStep50()}）`
       :"🧭 附近格仔探索晒，先擴土開新地"); return false; }
-  cand.sort((a,b)=>a[0]-b[0]); const pick=(targetKey&&cand.find(c=>c[1]===targetKey))||cand[0]; const [,nk,nx,nz]=pick;
+  cand.sort((a,b)=>a[0]-b[0]);
+  if(targetKey&&!cand.some(c=>c[1]===targetKey)){ if(!silent) toast34(`🧭 格 ${targetKey} 而家探索唔到（要貼住已探索格、喺領土+1環內），唔會改去探索第二格`); return false; }
+  const pick=(targetKey&&cand.find(c=>c[1]===targetKey))||cand[0]; const [,nk,nx,nz]=pick;
   assistJob(nx*4,nz*4,"explore"); flashTile47(nx,nz,0x46e6a0); // 助手行去嗰格，格亮起
   const c={food:30}; // v66 探索基本行動唔收金幣，唔好探索食晒起市集嘅錢
   if(silent&&!reserveOk(c)) return false; // 助手：預算＋底線唔夠就唔探索，唔扣唔計帳
   if(!canAfford(c)){ if(!silent) toast34("探索要 "+costText(c)); return false; }
-  pay(c); S.territory.explored.push(nk);
+  pay(c); S.territory.explored.push(nk); if(tileSel74&&tileSel74.key===nk) tileSel74={gx:nx,gz:nz,key:nk};
   const kinds=[["🌲森林","wood",40],["⛰️山地","stone",40],["🌾平原","food",40],["💎礦脈","iron",25]];
   const kind=kinds[Math.abs(nx*7+nz*13)%4]; const lim=kind[1]==="gold"?999999:cap();
   const got=Math.min(kind[2],Math.max(0,lim-S.res[kind[1]])); S.res[kind[1]]+=got;
@@ -988,11 +1020,14 @@ function claimCandidates(){ const seen=new Set(S.territory.explored||[]), owned=
       return {k,gx,gz,far:!adj,cost:adj?claimCost():{gold:200+owned.size*15}}; })
     .filter(c=>Math.hypot(c.gx*4,c.gz*4)<=S.territory.r+4) // v50 探索完嘅格即刻佔得（邊緣格中心可超出半徑一格），唔再探索完冇得佔
     .sort((a,b)=>(a.far-b.far)||Math.hypot(a.gx,a.gz)-Math.hypot(b.gx,b.gz)); }
-function claimPreview(){ const cand=claimCandidates(); if(!cand.length){ claimSelKey=null; return null; }
+function claimPreview(){ const cand=claimCandidates();
+  if(tileSel74){ const sel=cand.find(c=>c.k===tileSel74.key)||null; claimSelKey=sel?sel.k:null; return sel; } // v74 玩家揀邊格就預覽邊格，唔可佔領就唔顯示第二格金框
+  if(!cand.length){ claimSelKey=null; return null; }
   const sel=cand.find(c=>c.k===claimSelKey)||cand[0]; claimSelKey=sel.k; return sel; }
 function cycleClaim(){ const cand=claimCandidates(); if(cand.length<2) return;
-  const i=cand.findIndex(c=>c.k===claimSelKey); claimSelKey=cand[(i+1)%cand.length].k;
-  updateClaimPreview3D(); render(); }
+  const i=cand.findIndex(c=>c.k===claimSelKey); const nxt=cand[(i+1)%cand.length];
+  claimSelKey=nxt.k; tileSel74={gx:nxt.gx,gz:nxt.gz,key:nxt.k}; updateSelectMark74();
+  updateClaimPreview3D(); render(); renderExpandBar(); }
 function clearClaimMark(){ const br=bridge();
   if(claimMark&&br) br.scene.remove(claimMark); disposeObj(claimMark,true);
   claimMark=null; claimMarkKey=null; claimMarkWorld=null; }
@@ -1001,30 +1036,71 @@ function updateClaimPreview3D(){ const br=bridge(); if(!br) return;
   if(!sel){ clearClaimMark(); return; }
   if(claimMark&&claimMarkKey===sel.k&&claimMarkWorld===world) return; // 同格同星球唔重建，防每秒 render 漏資源
   clearClaimMark();
-  const cx=sel.gx*4, cz=sel.gz*4;
-  const geo=new THREE.PlaneGeometry(3.9,3.9,8,8); geo.rotateX(-Math.PI/2);
+  const {x:cx,z:cz}=tileCenter74(sel.gx,sel.gz);
+  const geo=new THREE.PlaneGeometry(TILE74,TILE74,8,8); geo.rotateX(-Math.PI/2); // v74 金框同黑影格同中心同大細
   const pos=geo.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,groundY(cx+pos.getX(i),cz+pos.getZ(i))+0.22);
   geo.computeVertexNormals();
   const fill=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.32,depthWrite:false,side:THREE.DoubleSide}));
   fill.renderOrder=4;
-  const pts=[]; for(let i=0;i<=16;i++){ const t=i/16, edge=[[ -1.95+t*15.6,-1.95],[1.95,-1.95+(t-0.25)*15.6],[1.95-(t-0.5)*15.6,1.95],[-1.95,1.95-(t-0.75)*15.6]][Math.min(3,Math.floor(t*4))];
-    pts.push(new THREE.Vector3(edge[0],groundY(cx+edge[0],cz+edge[1])+0.3,edge[1])); }
+  const pts=[], H=TILE74/2; for(let i=0;i<=16;i++){ const t=i/16, edge=[[-H+t*16,-H],[H,-H+(t-0.25)*16],[H-(t-0.5)*16,H],[-H,H-(t-0.75)*16]][Math.min(3,Math.floor(t*4))];
+    pts.push(new THREE.Vector3(edge[0],groundY(cx+edge[0],cz+edge[1])+0.3,edge[1])); } // 邊界=中心±2，同黑影格邊完全重疊
   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
     new THREE.LineBasicMaterial({color:0xffd76a,transparent:true,opacity:0.95,depthTest:false}));
   line.renderOrder=5;
   claimMark=new THREE.Group(); claimMark.add(fill,line); claimMark.position.set(cx,0,cz);
   claimMarkKey=sel.k; claimMarkWorld=world; br.scene.add(claimMark); }
 function claimTile(silent){ const cand=claimCandidates();
+  if(!silent&&tileSel74&&!cand.some(c=>c.k===tileSel74.key)){ const st=tileState74(tileSel74.gx,tileSel74.gz);
+    toast34(`🚩 你揀咗格 ${tileSel74.key}（${st.label}），佔領掣唔會偷偷佔第二格；撳一格已探索未佔領格再佔領`); return null; }
   if(!cand.length){ if(!silent) toast34("領土半徑內冇可佔領格，先探索或擴土，唔會買到死地"); return null; }
   // 玩家佔領用預覽揀嗰格；助手(silent)用最平/最近第一格，唔搶玩家選格
   const sel=silent?cand[0]:(claimPreview()||cand[0]); const {far,k,cost:c}=sel;
   if(silent&&!reserveOk(c)) return null; // 助手：預算＋底線唔夠就停，唔扣唔計帳
   if(!canAfford(c)){ if(!silent) toast34((far?"買地":"佔領")+"格 "+k+" 要 "+costText(c)); return null; }
-  pay(c); S.territory.owned.push(k); assistJob(sel.gx*4,sel.gz*4,"claim"); flashTile47(sel.gx,sel.gz,0xffd76a);
+  pay(c); S.territory.owned.push(k); if(tileSel74&&tileSel74.key===k) tileSel74={gx:sel.gx,gz:sel.gz,key:k}; assistJob(sel.gx*TILE74,sel.gz*TILE74,"claim"); flashTile47(sel.gx,sel.gz,0xffd76a);
   if(claimSelKey===k) claimSelKey=null;
   save(); render(); drawMap(); updateShadow3D(); updateClaimPreview3D();
   const msg=`${far?"💰 買地":"🚩 佔領"}格 ${k} 成功（半徑內空地本身起得，佔領係額外獎勵）`; if(!silent) toast34(msg); return msg; }
+// v74 格狀態同選格標記：同黑影/金框同一中心(gx*4,gz*4)同一大細(4x4)
+function tileState74(gx,gz){ const k=tileKey74(gx,gz);
+  const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
+  if(owned.has(k)) return {type:"owned",key:k,label:"已佔領"};
+  if(seen.has(k)) return Math.hypot(gx*TILE74,gz*TILE74)<=S.territory.r+TILE74
+    ?{type:"claim",key:k,label:"已探索未佔領，撳佔領攞獎就係呢格"}
+    :{type:"far",key:k,label:"已探索但超出佔領範圍，先擴土"};
+  const adj=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>seen.has(tileKey74(gx+dx,gz+dz)));
+  if(adj&&Math.hypot(gx*TILE74,gz*TILE74)<=S.territory.r+TILE74)
+    return {type:"explore",key:k,label:"黑影格，撳探索就係呢格"};
+  return {type:"dark",key:k,label:"未探索黑影，要先探索貼住佢嘅格或者擴土"}; }
+let selectMark74=null, selectMarkKey74=null, selectMarkWorld74=null;
+function updateSelectMark74(){ const br=bridge(); if(!br) return;
+  const world=br.getWorld();
+  if(!tileSel74){ if(selectMark74){br.scene.remove(selectMark74);disposeObj(selectMark74,true);selectMark74=null;selectMarkKey74=null;} return; }
+  if(selectMark74&&selectMarkKey74===tileSel74.key&&selectMarkWorld74===world) return;
+  if(selectMark74){ br.scene.remove(selectMark74); disposeObj(selectMark74,true); selectMark74=null; }
+  const {x:cx,z:cz}=tileCenter74(tileSel74.gx,tileSel74.gz), H=TILE74/2;
+  const geo=new THREE.PlaneGeometry(TILE74,TILE74,8,8); geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++) pos.setY(i,groundY(cx+pos.getX(i),cz+pos.getZ(i))+0.36);
+  const fill=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x4dd8ff,transparent:true,opacity:0.22,depthWrite:false,side:THREE.DoubleSide}));
+  fill.renderOrder=7;
+  const pts=[]; for(let i=0;i<=16;i++){ const t=i/16, edge=[[-H+t*16,-H],[H,-H+(t-0.25)*16],[H-(t-0.5)*16,H],[-H,H-(t-0.75)*16]][Math.min(3,Math.floor(t*4))];
+    pts.push(new THREE.Vector3(edge[0],groundY(cx+edge[0],cz+edge[1])+0.42,edge[1])); }
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:0x4dd8ff,transparent:true,opacity:1,depthTest:false}));
+  line.renderOrder=8;
+  selectMark74=new THREE.Group(); selectMark74.add(fill,line); selectMark74.position.set(cx,0,cz);
+  selectMarkKey74=tileSel74.key; selectMarkWorld74=world; br.scene.add(selectMark74); }
+function selectTile74(gx,gz,announce=true){ gx=Math.max(TILE_MIN74,Math.min(TILE_MAX74,gx)); gz=Math.max(TILE_MIN74,Math.min(TILE_MAX74,gz));
+  tileSel74={gx,gz,key:tileKey74(gx,gz)};
+  const st=tileState74(gx,gz);
+  claimSelKey=st.type==="claim"?tileSel74.key:null;
+  updateSelectMark74(); updateClaimPreview3D();
+  if(typeof renderExpandBar==="function") renderExpandBar();
+  edgeHintKey=""; if(typeof updateEdgeHint47==="function") updateEdgeHint47();
+  if(announce) toast34(`📍 揀咗格 ${tileSel74.key}：${st.label}`);
+  return st; }
 let shadow3D=null, shadowSig=null, shadowWorld=null, shadowDisposals=0;
 function updateShadow3D(){ const br=bridge(); if(!br) return;
   const world=br.getWorld();
@@ -1033,19 +1109,21 @@ function updateShadow3D(){ const br=bridge(); if(!br) return;
   if(shadow3D){ br.scene.remove(shadow3D);
     if(shadow3D.material.map) shadow3D.material.map.dispose();
     shadow3D.material.dispose(); shadow3D.geometry.dispose(); shadowDisposals++; shadow3D=null; }
-  const cv=document.createElement("canvas"); cv.width=cv.height=220; const x=cv.getContext("2d");
+  const cv=document.createElement("canvas"); cv.width=cv.height=460; const x=cv.getContext("2d"); // v74 每格20px
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
   for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const k=gx+","+gz;
     // v73 Peter：雪地已佔領/未佔領要分清楚，未佔領黑色暗影、已佔領光亮，半徑內未佔領都照樣起得（v65唔卡建造）
     const inR=Math.hypot(gx*4,gz*4)<=S.territory.r;
     x.fillStyle=owned.has(k)?"rgba(255,215,106,0.10)":seen.has(k)?"rgba(0,0,0,0.62)":inR?"rgba(0,0,0,0.48)":"rgba(0,0,10,0.82)";
-    const px=(gx+11.5)*(220/23), py=(gz+11.5)*(220/23), cs=220/23;
+    // v74 病根修正：舊式(gx+11.5)令黑影格偏移半格(2單位)，同佔領金框永遠對唔上。
+    // 格gx邊界x=gx*4±2，平面-46..46映射460px：px=(gx+11)*20，中心正好喺格中間。
+    const cs=460/23, px=(gx+11)*cs, py=(gz+11)*cs;
     x.fillRect(px,py,cs,cs);
     if(!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(0,0,0,0.85)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); }
     if(owned.has(k)){ x.strokeStyle="rgba(255,215,106,0.55)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
-  const tex=new THREE.CanvasTexture(cv);
+  const tex=new THREE.CanvasTexture(cv); tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false; // 格邊唔俾線性濾波化開
   // 跟地形：平面切88x88格，每頂點貼 heightAt+0.18，唔再係 y=0.35 平面穿山/浮空
-  const geo=new THREE.PlaneGeometry(92,92,92,92); geo.rotateX(-Math.PI/2);
+  const geo=new THREE.PlaneGeometry(TILE74*23,TILE74*23,92,92); geo.rotateX(-Math.PI/2); // 23格×4=92
   const pos=geo.attributes.position;
   for(let i=0;i<pos.count;i++) pos.setY(i,groundY(pos.getX(i),pos.getZ(i))+0.18);
   geo.computeVertexNormals(); geo.computeBoundingBox();
@@ -1422,11 +1500,11 @@ function refreshClaimBtn73(){ let b=document.getElementById("claimAll73");
 let flash47=null;
 function flashTile47(gx,gz,color){ const br=bridge(); if(!br) return;
   if(flash47){ br.scene.remove(flash47); disposeObj(flash47,true); }
-  const geo=new THREE.PlaneGeometry(3.9,3.9,8,8); geo.rotateX(-Math.PI/2);
+  const geo=new THREE.PlaneGeometry(TILE74,TILE74,8,8); geo.rotateX(-Math.PI/2); // v74 閃格同黑影格同大細
   const pos=geo.attributes.position;
-  for(let i=0;i<pos.count;i++) pos.setY(i,groundY(gx*4+pos.getX(i),gz*4+pos.getZ(i))+0.3);
+  for(let i=0;i<pos.count;i++) pos.setY(i,groundY(gx*TILE74+pos.getX(i),gz*TILE74+pos.getZ(i))+0.3);
   flash47=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.55,depthWrite:false,side:THREE.DoubleSide}));
-  flash47.position.set(gx*4,0,gz*4); flash47.renderOrder=6; br.scene.add(flash47);
+  flash47.position.set(gx*TILE74,0,gz*TILE74); flash47.renderOrder=6; br.scene.add(flash47);
   setTimeout(()=>{ if(flash47){ const b2=bridge(); if(b2) b2.scene.remove(flash47); disposeObj(flash47,true); flash47=null; } },4000); }
 let wallRing47=null, wallRingSig47="";
 function updateWallRing47(){ const br=bridge(); if(!br) return; syncWallSegs47();
@@ -1445,6 +1523,9 @@ function updateWallRing47(){ const br=bridge(); if(!br) return; syncWallSegs47()
   wallRingSig47=sig; br.scene.add(wallRing47); }
 let edgeHintEl=null, edgeHintKey="";
 function nearestEdge47(){ const br=bridge(); const av=br&&br.getAvatar&&br.getAvatar(); if(!av) return null;
+  if(tileSel74){ const st=tileState74(tileSel74.gx,tileSel74.gz);
+    if(st.type==="explore") return {type:"explore",key:tileSel74.key,d:0,selected:true};
+    if(st.type==="claim") return {type:"claim",key:tileSel74.key,d:0,selected:true}; } // v74 揀咗邊格，提示掣就做邊格
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
   let best=null;
   for(const k of seen){ const [gx,gz]=k.split(",").map(Number);
@@ -1467,8 +1548,8 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
   if(key===edgeHintKey) return; edgeHintKey=key;
   if(!hint&&!ready){ edgeHintEl.style.display="none"; return; }
   edgeHintEl.style.display="flex";
-  if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 黑影格 ${hint.key} 喺前面</span><button id="edgeAct">探索 🌾30</button>`;
-  else if(hint) edgeHintEl.innerHTML=`<span>🚩 未佔領格 ${hint.key}（唔影響建造）</span><button id="edgeAct">佔領攞獎</button>`;
+  if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 ${hint.selected?"揀咗黑影格":"黑影格"} ${hint.key}${hint.selected?"":" 喺前面"}</span><button id="edgeAct">探索呢格 🌾30</button>`;
+  else if(hint) edgeHintEl.innerHTML=`<span>🚩 ${hint.selected?"揀咗未佔領格":"未佔領格"} ${hint.key}（唔影響建造）</span><button id="edgeAct">佔領呢格攞獎</button>`;
   else edgeHintEl.innerHTML=`<span>🎯 任務完成：${currentQuest47().label}</span><button id="edgeAct">領獎勵</button>`;
   const b=edgeHintEl.querySelector("#edgeAct");
   if(b) b.onclick=()=>{ if(hint&&hint.type==="explore") exploreTile(false,hint.key);
@@ -1537,7 +1618,10 @@ function renderExpandBar(){ if(!expandBar) return;
   const info=expandBar.querySelector("#expandInfo50");
   info.innerHTML=`<b>下一步：${nextStep50()}</b><small>${expandStatusText()}</small>`;
   const pv=claimPreview();
-  expandBar.querySelector("#expClaim").textContent=pv?`🚩佔領攞獎·可選 ${pv.k} ${costText(pv.cost)}`:"🚩佔領攞獎（可選）"; // v65 唔佔領都起得，唔好睇落似必經步驟
+  expandBar.querySelector("#expExplore").textContent=tileSel74&&tileState74(tileSel74.gx,tileSel74.gz).type==="explore"
+    ?`🧭探索呢格 ${tileSel74.key} 🌾30`:"🧭探索 🌾30";
+  expandBar.querySelector("#expClaim").textContent=pv?`🚩佔領呢格 ${pv.k} ${costText(pv.cost)}`
+    :tileSel74?`🚩格 ${tileSel74.key} 唔可佔領`:"🚩佔領攞獎（可選）"; // v74 掣寫明做邊格，唔好撳完先知做咗第二格
   expandBar.querySelector("#expExpand").textContent=S.territory.r>=44?"🗺️擴土（大城封頂）"
     :nextExpandTech()?`🗺️擴土（先研究${techOf(nextExpandTech()).name}）`:`🗺️擴土 ${costText(expandCost())}`;
 }
@@ -1614,6 +1698,10 @@ function buildUI(){
   document.body.appendChild(listSheet72);
   listSheet72.querySelector("#list72Close").onclick=()=>listSheet72.classList.remove("open");
   listSheet72.querySelector("#list72Build").onclick=openBuildSheet;
+  // v74 面板可拉長拉短：頂部手柄上下拖改高度，雙擊切換短/長，記住上次高度
+  [panel,buildSheet,techSheet,listSheet72].forEach(makeSheetDrag74);
+  buildVoice74(); // v74 語音指揮助手（輕量指令解析，唔裝大模型）
+  buildMaster74();
   placeBar=document.createElement("div"); placeBar.id="placeBar";
   placeBar.innerHTML=`<span id="placeInfo"></span>
     <button id="placeAuto">🧲 自動搵位</button><button id="placeRot">↻ 轉向</button>
@@ -1647,14 +1735,13 @@ function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(
     <button class="action" id="mbTech68"><span>🔬</span>科技</button>
     ${battle?`<button class="action" id="mbBattle68"><span>⚔️</span>戰鬥</button>`
             :`<button class="action" id="mbTerr68"><span>🗺️</span>領土</button>`}
-    <button class="action" id="mbMore68"><span>⋯</span>更多</button>`;
+    <button class="action" id="mbMore68"><span>🗂️</span>總控</button>`;
   bar.querySelector("#mbBuild68").onclick=openBuildSheet;
   bar.querySelector("#mbList72").onclick=openList72;
   bar.querySelector("#mbTech68").onclick=()=>openTechSheet();
   const bt=bar.querySelector("#mbBattle68"); if(bt) bt.onclick=()=>startArena63();
   const tr=bar.querySelector("#mbTerr68"); if(tr) tr.onclick=toggleTerritory68;
-  bar.querySelector("#mbMore68").onclick=()=>{ closeAllSheets50(); panel.classList.add("open"); render();
-    const m=panel.querySelector("#coreMore68"); if(m) m.hidden=false; }; }
+  bar.querySelector("#mbMore68").onclick=openMaster74; } // v74 總控收藏所有嘢，主畫面保持乾淨
 function nextTaskGo68(){ const t=nextStep50();
   if(/研究|科技/.test(t)) return openTechSheet();
   if(/探索|擴土|佔領|領土/.test(t)) return toggleTerritory68();
@@ -1670,7 +1757,180 @@ function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
   let rb=document.getElementById("resBar68");
   if(!rb){ rb=document.createElement("div"); rb.id="resBar68"; document.body.appendChild(rb); }
   rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`; refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
-function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); }
+function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
+  const h=document.createElement("div"); h.className="sheet-drag74";
+  h.innerHTML="<span></span><small>上下拖拉長／拉短 · 雙擊切換</small>";
+  h.setAttribute("role","slider"); h.setAttribute("aria-label","拖拉面板高度");
+  el.prepend(h);
+  const key="aeno_sheet_h_"+el.id;
+  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.92,px));
+    el.style.height=v+"px"; el.style.maxHeight=v+"px"; return v; };
+  try{ const saved=+localStorage.getItem(key); if(saved>0) apply(saved); }catch{}
+  let drag=null;
+  h.addEventListener("pointerdown",e=>{ drag={y:e.clientY,h:el.getBoundingClientRect().height};
+    try{h.setPointerCapture(e.pointerId);}catch{} e.preventDefault(); });
+  h.addEventListener("pointermove",e=>{ if(!drag) return;
+    apply(drag.h+(drag.y-e.clientY)); }); // 向上拖拉長，向下拖拉短
+  const end=()=>{ if(!drag) return; drag=null;
+    try{localStorage.setItem(key,Math.round(el.getBoundingClientRect().height));}catch{} };
+  h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
+  h.addEventListener("dblclick",()=>{ const cur=el.getBoundingClientRect().height;
+    const v=apply(cur<innerHeight*0.55?innerHeight*0.85:innerHeight*0.35);
+    try{localStorage.setItem(key,Math.round(v));}catch{} }); }
+// ---------- v74 語音指揮助手（Peter例子：語音問「有咩建築幾多級」，對話即時彈出，唔使搵） ----------
+// 輕量方案評估：唔內置大模型（whisper/Vosk細模型都要幾十MB下載+耗電，手機網頁唔輕量）。
+// 用瀏覽器內置語音識別（webkitSpeechRecognition，零下載；Chrome可能用雲端識別，唔係全離線，
+// 唔支援就打字）＋本地中文指令解析（關鍵詞配對，零流量）＋瀏覽器語音合成讀答案。
+// 助手有名字（跟星球助手名，預設Lupus），答案即時喺對話框彈出，建築問題同時開清單面板。
+let voiceBox74=null;
+const assistantName74=()=>document.getElementById("assistantName")?.textContent?.trim()||"Lupus";
+function voiceSay74(text,speak=true){ if(!voiceBox74) buildVoice74();
+  voiceBox74.querySelector("#voiceWho74").textContent="🐺 "+assistantName74();
+  voiceBox74.querySelector("#voiceText74").innerHTML=text;
+  voiceBox74.classList.add("open");
+  const dlg=document.getElementById("assistantDialog");
+  if(dlg) dlg.textContent=text.replace(/<[^>]+>/g," ").slice(0,90);
+  if(speak){ try{ speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g," ").replace(/\s+/g," ").slice(0,140));
+    u.lang="zh-HK"; u.rate=1.05; speechSynthesis.speak(u); }catch{} } }
+function buildingAlias74(txt){ const alias={house:["屋","房屋","高樓","住宅"],farm:["農田","田"],lumber:["伐木"],
+  quarry:["採石","石場"],ironmine:["鐵礦","礦場"],warehouse:["倉庫"],wall:["城牆","牆"],lab:["研究所","研究"],
+  market:["市集","市場"],factory:["工廠"],barracks:["保安","兵營"],arsenal:["兵工"],watchtower:["瞭望"],sawmill:["鋸木"]};
+  for(const b of BUILDINGS){ if(txt.includes(b.name.split("·")[0])) return b;
+    if((alias[b.id]||[]).some(a=>txt.includes(a))) return b; } return null; }
+function voiceCmd74(raw){ const txt=String(raw||"").trim(); if(!txt) return "";
+  const who=assistantName74();
+  const ask=(re)=>re.test(txt);
+  // 問建築：即時對話框列已建等級座數＋未起，兼開清單面板，唔使玩家搵
+  if(ask(/建築|起咗咩|建咗|幾多級/)&&!ask(/建造|升級|起一|起間|起座/)){
+    const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
+    const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
+    const lines=built.map(b=>`${b.icon}${b.name} Lv.${S.lv[b.id]} ×${b.id==="house"?houseCount():builtCount(b.id)}座`).join("<br>");
+    const un=unbuilt.map(b=>b.icon+b.name).join("、")||"全部起晒";
+    voiceSay74(`主人，而家起咗${built.length}類建築：<br>${lines}<br>未起：${un}。清單面板開咗畀你，撳大掣就升級得。`);
+    openList72(); return "buildings"; }
+  if(ask(/aeno|阿羅|微諾/i)){ const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(4);
+    const days=L.entries.length?Math.max(1,Math.round((Date.now()-new Date(L.entries[0].at))/86400000)+1):1;
+    const avg=L.entries.length?(L.totalIssued/days):0;
+    voiceSay74(`主人，講清楚：<b>真AENO而家0</b>，未開錢包未真發行，登入/母鑰/安全成套最後先做。<br>`+
+      `模擬發行帳累計${f(L.totalIssued)} AENO，今日已賺${f(L.dayIssued)}/${L.dayCap}，今日仲可賺${f(L.dayRemaining)}。<br>`+
+      `現實一日平均：做滿四路每日最多${L.dayCap} AENO（第${L.era}期）；你實際平均約${f(avg)}/現實日（計${days}日）。<br>`+
+      L.routes.map(r=>`${r.name} ${r.perUnit}/${r.unit}，每日上限${r.cap}，今日${f(r.issued)}`).join("<br>")+
+      `<br>總量上限20,000,000，第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()}，配額派完先減半，唔係日曆減半。`);
+    return "aeno"; }
+  if(ask(/資源|幾多錢|金幣|糧|木|石|鐵/)&&ask(/幾多|有咩|睇|查|剩/)){
+    voiceSay74(`主人，資源：🌾糧${Math.floor(S.res.food)} 🪵木${Math.floor(S.res.wood)} 🪨石${Math.floor(S.res.stone)} 🔩鐵${Math.floor(S.res.iron)} 🪙金幣${Math.floor(S.res.gold)}，倉容${cap()}。`);
+    return "resources"; }
+  if(ask(/人口|工人/)){ voiceSay74(`主人，工人${S.workers}人，人口上限${popCap47()}，房屋${houseCount()}幢${houseTierName61()}。升房屋向高樓就加人口。`); return "pop"; }
+  if(ask(/下一步|點玩|做咩|瓶頸|卡/)){ const bs=bottlenecks63();
+    voiceSay74(`主人，下一步：${nextStep50()}。<br>而家最卡：${bs.map(b=>b.title).join("、")}。`); return "next"; }
+  if(ask(/科技/)&&ask(/睇|開|樹|有咩/)){ voiceSay74(`主人，科技樹開咗畀你，唔可以跳級，材料唔夠我會派工人採集。`); openTechSheet(); return "tech"; }
+  if(ask(/打獵|狩獵|獵/)){ voiceSay74("好，帶主角去打獵，直接入領地射擊場邊走邊射。"); startArena63(); return "hunt"; }
+  if(ask(/城牆|睇外面|外圍|巡城/)){ const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();
+    const a=av?Math.atan2(av.position.x,av.position.z):0, R=Math.max(8,S.territory.r-1.5);
+    const x=Math.sin(a)*R,z=Math.cos(a)*R;
+    if(window.__aenoNav74) window.__aenoNav74.goTo(x,z,{yOff:2.3,faceOut:true,label:"wall"});
+    voiceSay74(`好，帶主角行去城牆，企上牆頂面向外面睇外圍。想自己行，郁圓圈搖桿即刻接管。`);
+    return "wall"; }
+  if(ask(/返中心|返屋企|返去|回家/)){ if(window.__aenoNav74)window.__aenoNav74.goTo(0,7,{label:"home"});
+    voiceSay74("好，帶主角返領地中心。"); return "home"; }
+  if(ask(/停低|停|唔好行/)){ if(window.__aenoNav74)window.__aenoNav74.cancel();
+    voiceSay74("好，主角停低，搖桿交返畀你。"); return "stop"; }
+  if(ask(/去|行去|帶我去/)){ const bb=buildingAlias74(txt);
+    const pl=bb&&S.placed.find(p=>p.type===bb.id);
+    if(pl){ if(window.__aenoNav74)window.__aenoNav74.goTo(pl.x,pl.z+2.6,{label:bb.id});
+      voiceSay74(`好，帶主角行去${bb.icon}${bb.name}。`); return "goto"; }
+    if(bb){ voiceSay74(`主人，未起${bb.name}，講「起${bb.name}」我就幫你開建造。`); return "goto-none"; } }
+  const b=buildingAlias74(txt);
+  if(b&&ask(/升級|升/)){ const ok=manualUpgrade72(b.id);
+    voiceSay74(ok?`好，${b.icon}${b.name}升到 Lv.${S.lv[b.id]} 啦。`:`主人，${b.name}而家升唔到，睇下缺咩資源先。`); return "upgrade"; }
+  if(b&&ask(/起|建造|建/)){ voiceSay74(`好，起${b.icon}${b.name}，方框就係一格，拖去想起嗰格再撳確認。`); startPlacing(b.id); return "build"; }
+  if(ask(/探索/)){ const ok=exploreTile(false); voiceSay74(ok?"好，探索咗一格黑影，資源入咗倉。":"主人，而家探索唔到嗰格，撳一格貼住已探索嘅黑影格再叫我。"); return "explore"; }
+  if(ask(/佔領|買地/)){ const r=claimTile(); voiceSay74(r?("好，"+r):"主人，而家佔領唔到，撳一格已探索未佔領格再叫我佔領嗰格。"); return "claim"; }
+  if(ask(/擴土|擴大|領土/)){ expandTerritory(); voiceSay74(`主人，領土半徑而家${S.territory.r}，半徑內空地全部起得。`); return "expand"; }
+  if(ask(/招募|請人|加人/)){ recruitPop47(); voiceSay74(`主人，而家工人${S.workers}人，上限${popCap47()}。`); return "recruit"; }
+  if(ask(/一鍵領取|領獎|領取/)){ collectAll47(); voiceSay74("好，未領獎勵一鍵領晒啦。"); return "collect"; }
+  if(ask(/射擊|射擊場/)){ voiceSay74("好，入領地射擊場，邊走邊射練功，獸潮歸獸潮唔撈亂。"); startArena63(); return "arena"; }
+  if(ask(/清單/)){ openList72(); voiceSay74("建築清單開咗，已建未起一頁睇晒，面板可以上下拖拉長拉短。"); return "list"; }
+  voiceSay74(`主人，我係${who}。你可以咁叫我：「有咩建築幾多級」「資源幾多」「升級市集」「起農田」「探索」「佔領」「擴土」「招募」「一鍵領取」「帶我去打獵」「去城牆睇外面」「去市集」「有幾多AENO」。`);
+  return "help"; }
+function buildVoice74(){ if(voiceBox74) return;
+  const btn=document.createElement("button"); btn.id="voiceBtn74"; btn.textContent="🎤 講嘢指揮";
+  btn.setAttribute("aria-label","語音指揮助手");
+  document.body.appendChild(btn);
+  voiceBox74=document.createElement("div"); voiceBox74.id="voiceBox74";
+  voiceBox74.innerHTML=`<div class="voice-head74"><b id="voiceWho74">🐺 Lupus</b>
+    <button id="voiceClose74">收起</button></div>
+    <div id="voiceText74">撳🎤同我講嘢，或者打字：例如「有咩建築幾多級」</div>
+    <div class="voice-row74"><input id="voiceInput74" placeholder="打字指揮助手…" autocomplete="off">
+    <button id="voiceSend74">講</button></div>`;
+  document.body.appendChild(voiceBox74);
+  voiceBox74.querySelector("#voiceClose74").onclick=()=>voiceBox74.classList.remove("open");
+  const send=()=>{ const i=voiceBox74.querySelector("#voiceInput74");
+    if(i.value.trim()){ voiceCmd74(i.value); i.value=""; } };
+  voiceBox74.querySelector("#voiceSend74").onclick=send;
+  voiceBox74.querySelector("#voiceInput74").addEventListener("keydown",e=>{ if(e.key==="Enter") send(); });
+  btn.onclick=()=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    voiceBox74.classList.add("open");
+    if(!SR){ voiceSay74("主人，呢部機瀏覽器唔支援語音識別，打字畀我都得，一樣即時答。",false);
+      voiceBox74.querySelector("#voiceInput74").focus(); return; }
+    const r=new SR(); r.lang="yue-Hant-HK"; r.interimResults=true; r.maxAlternatives=1;
+    btn.textContent="🎤 聽緊…講啦";
+    voiceSay74("主人，我聽緊，講啦：例如「有咩建築幾多級」。",false);
+    r.onresult=e=>{ const t=[...e.results].map(x=>x[0].transcript).join("");
+      voiceBox74.querySelector("#voiceText74").textContent="你講：「"+t+"」";
+      if(e.results[e.results.length-1].isFinal) voiceCmd74(t); };
+    r.onerror=e=>{ btn.textContent="🎤 講嘢指揮";
+      voiceSay74("主人，語音聽唔清（"+e.error+"），再撳🎤講一次，或者打字畀我。",false); };
+    r.onend=()=>{ btn.textContent="🎤 講嘢指揮"; };
+    try{ r.start(); }catch{ btn.textContent="🎤 講嘢指揮"; } }; }
+// ---------- v74 總控制面板：主畫面乾淨，建築/資源/AENO/科技/任務/領地全部收藏一處交代 ----------
+let master74=null;
+function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(4);
+  const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
+  const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
+  const techDone=TECHS.filter(t=>hasTech(t.id)).length;
+  const q=currentQuest47(); const d=dailyEnsure57();
+  const contracts=(d&&d.contracts)||[];
+  master74.querySelector("#masterBody74").innerHTML=`
+   <div class="master-sec74"><b>🏘️ 建築</b><span>已建${built.length}類 · 未起${unbuilt.length}類 · 共${S.placed.length}座</span>
+     <div>${built.map(b=>`${b.icon}${b.name} Lv.${S.lv[b.id]}×${b.id==="house"?houseCount():builtCount(b.id)}`).join("　")||"未起"}</div>
+     <div class="dim74">未起：${unbuilt.map(b=>b.icon+b.name).join("、")||"全部起晒"}</div>
+     <button data-m74="list">🏘️ 清單·手動升級</button><button data-m74="build">🏗️ 起新建築</button></div>
+   <div class="master-sec74"><b>📦 資源</b><span>🌾${Math.floor(S.res.food)} 🪵${Math.floor(S.res.wood)} 🪨${Math.floor(S.res.stone)} 🔩${Math.floor(S.res.iron)} 🪙${Math.floor(S.res.gold)} · 倉容${cap()}</span>
+     <div>👥工人${S.workers}/${popCap47()} · 🏠房屋${houseCount()}幢${houseTierName61()} · 🧱城牆${Math.round(S.wallPct)}%</div></div>
+   <div class="master-sec74"><b>◈ AENO</b><span>真AENO 0（未真發行）· 模擬帳累計${f(L.totalIssued)} · 今日${f(L.dayIssued)}/${L.dayCap}</span>
+     <div class="dim74">${L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit}上限${r.cap}`).join(" · ")} · 第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()}</div></div>
+   <div class="master-sec74"><b>🔬 科技</b><span>已研究${techDone}/${TECHS.length}${S.research?" · 研究緊"+(TECHS.find(t=>t.id===S.research.id)?.name||""):""}</span>
+     <button data-m74="tech">🔬 科技樹</button></div>
+   <div class="master-sec74"><b>🎯 任務</b><span>下一步：${nextStep50()}</span>
+     <div>${q?"新手任務："+q.label:"新手任務完成"} · 每日契約${contracts.filter(c=>c.done).length}/${contracts.length} · 未領獎勵${pendingClaims73()}份</div>
+     <button data-m74="claim">🎁 一鍵領取</button></div>
+   <div class="master-sec74"><b>🗺️ 領地</b><span>半徑${S.territory.r} · 已探索${S.territory.explored.length}格 · 已佔領${S.territory.owned.length}格</span>
+     <div class="dim74">黑格未佔領、金邊已佔領；撳邊格選邊格，探索/佔領就係嗰格。</div>
+     <button data-m74="terr">🗺️ 領土探索佔領擴土</button><button data-m74="arena">🎯 射擊場打獵</button></div>
+   <div class="master-sec74"><b>🐺 助手 ${assistantName74()}</b><span>🎤語音/打字指揮 · 圓圈搖桿自己行，兩種並存</span>
+     <div class="dim74">試講：「有咩建築幾多級」「有幾多AENO」「帶我去打獵」「去城牆睇外面」「升級市集」</div>
+     <button data-m74="voice">🎤 講嘢指揮</button><button data-m74="more">⚙️ 進階設定</button></div>`;
+  master74.querySelectorAll("[data-m74]").forEach(el=>el.onclick=()=>{ const k=el.dataset.m74;
+    master74.classList.remove("open");
+    if(k==="list")openList72(); else if(k==="build")openBuildSheet();
+    else if(k==="tech")openTechSheet(); else if(k==="claim")collectAll47();
+    else if(k==="terr")toggleTerritory68(); else if(k==="arena")startArena63();
+    else if(k==="voice")document.getElementById("voiceBtn74")?.click();
+    else { closeAllSheets50(); panel.classList.add("open"); render();
+      const m=panel.querySelector("#coreMore68"); if(m)m.hidden=false; } }); }
+function openMaster74(){ if(!master74)buildMaster74(); renderMaster74(); closeAllSheets50();
+  master74.classList.add("open"); master74.scrollTop=0; }
+function buildMaster74(){ if(master74) return;
+  master74=document.createElement("section"); master74.id="master74";
+  master74.innerHTML=`<div class="core-head"><b>🗂️ 總控制 — 全部收藏喺度</b>
+    <button id="masterClose74">收起</button></div><div id="masterBody74"></div>
+    <div class="build-hint">主畫面保持乾淨：城市＋搖桿＋🎤助手＋🎁領取＋底部5掣。其餘全部喺總控交代，面板可上下拖拉長拉短。</div>`;
+  document.body.appendChild(master74);
+  master74.querySelector("#masterClose74").onclick=()=>master74.classList.remove("open");
+  makeSheetDrag74(master74); }
+function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); if(master74)master74.classList.remove("open"); }
 function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
   if(techSheet){ techSheet.classList.add("open");
     if(!focusId) techSheet.scrollTop=0;
@@ -1696,12 +1956,14 @@ function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   /* focus捲動喺openTechSheet入面做，唔用scrollIntoView推郁成頁 */
 }
 function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ S.tech[S.research.id]=true; S.research=null; save(); } }
-function drawMap(){ if(!mapCv) return; const x=mapCv.getContext("2d"); // v67 離線結算喺buildUI之前，助手探索唔可以撞冇canvas x.fillStyle="#05070f"; x.fillRect(0,0,120,84);
+function drawMap(){ if(!mapCv) return; const x=mapCv.getContext("2d"); // v67 離線結算喺buildUI之前，助手探索唔可以撞冇canvas
+  x.fillStyle="#05070f"; x.fillRect(0,0,120,84);
   const seen=new Set(S.territory.explored||["0,0"]), ownedSet=new Set(S.territory.owned||[]);
   const sel=claimPreview();
   for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const px=60+gx*5-2.5, py=42+gz*3.5-1.75, k=gx+","+gz;
-    x.fillStyle=ownedSet.has(k)?"#35c759":seen.has(k)?"#0a0a12":"#000"; x.fillRect(px,py,4.5,3); // v73 小地圖同場景一致：已佔領光綠、未佔領黑色
-    if(sel&&sel.k===k){ x.strokeStyle="#ffd76a"; x.lineWidth=2; x.strokeRect(px,py,4.5,3); } }
+    x.fillStyle=ownedSet.has(k)?"#35c759":seen.has(k)?"#0a0a12":"#000"; x.fillRect(px,py,5,3.5); // v74 小地圖格同場景格一對一，唔留偏邊空隙
+    if(sel&&sel.k===k){ x.strokeStyle="#ffd76a"; x.lineWidth=2; x.strokeRect(px+1,py+1,3,1.5); }
+    if(tileSel74&&tileSel74.key===k){ x.strokeStyle="#4dd8ff"; x.lineWidth=1.5; x.strokeRect(px+0.75,py+0.75,3.5,2); } }
   const rr=8+S.territory.r*1.05; x.strokeStyle="#ffd76a"; x.lineWidth=2; x.beginPath(); x.ellipse(60,42,rr,rr*0.7,0,0,7); x.stroke();
   x.font="14px sans-serif"; x.fillText("🏠",52,40); x.fillText("🧱",52,72); x.fillText("👧🏻",64,52);
   x.fillStyle="#fff"; x.font="9px sans-serif"; x.fillText(`城牆${Math.floor(S.wallPct)}%`,40,12); }
@@ -2355,7 +2617,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over}:null,bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over}:null,bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,selectTile74,tileState74,findFreeSpot,voiceCmd74,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
