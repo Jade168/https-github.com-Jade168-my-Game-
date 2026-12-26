@@ -1,0 +1,92 @@
+{
+  "house": {
+    "file": "out/house.glb",
+    "bytes": 38236,
+    "kib": 37.3,
+    "sha256": "4361bbbd0de2c0e00d1c5a39642c4626fa3a817e910f238530c0733560041bf7",
+    "gltf_version": 2,
+    "declared_length": 38236,
+    "nodes": 18,
+    "meshes": 16,
+    "primitives_draw_calls_approx": 16,
+    "materials": 11,
+    "position_vertices": 906,
+    "triangles": 632,
+    "accessor_bbox_min": [
+      -2.75,
+      0,
+      -2.029
+    ],
+    "accessor_bbox_max": [
+      2.75,
+      4.85,
+      2.695
+    ],
+    "animations": 0,
+    "skins": 0,
+    "images": 0,
+    "extensions": [
+      "KHR_materials_transmission",
+      "KHR_materials_ior",
+      "KHR_lights_punctual"
+    ],
+    "generator": "bob",
+    "parse_ms_median_200": 0.313,
+    "parse_ms_p95_200": 0.435,
+    "bob_eval_elapsed_ms_with_fast_png": 566.8,
+    "bob_eval_ms": 1.36,
+    "bob_warnings": [],
+    "bob_parts": 16,
+    "bob_all_watertight": true,
+    "bob_boundary_edges_total": 0,
+    "bob_non_manifold_edges_total": 0,
+    "bob_components_total": 27,
+    "bob_genus_total": 0,
+    "inspect_all_watertight": true
+  },
+  "wolf": {
+    "file": "out/wolf.glb",
+    "bytes": 125232,
+    "kib": 122.3,
+    "sha256": "187d9216a30c6a9da6d1b50b0fc5e410dca599a21c64b57985b4c3d9c12373c8",
+    "gltf_version": 2,
+    "declared_length": 125232,
+    "nodes": 15,
+    "meshes": 13,
+    "primitives_draw_calls_approx": 13,
+    "materials": 13,
+    "position_vertices": 3274,
+    "triangles": 5502,
+    "accessor_bbox_min": [
+      -0.825,
+      0.009,
+      -0.23
+    ],
+    "accessor_bbox_max": [
+      0.958,
+      1.015,
+      0.23
+    ],
+    "animations": 0,
+    "skins": 0,
+    "images": 0,
+    "extensions": [
+      "KHR_materials_sheen",
+      "KHR_materials_clearcoat",
+      "KHR_lights_punctual"
+    ],
+    "generator": "bob",
+    "parse_ms_median_200": 0.472,
+    "parse_ms_p95_200": 0.693,
+    "bob_eval_elapsed_ms_with_fast_png": 340.3,
+    "bob_eval_ms": 5.47,
+    "bob_warnings": [],
+    "bob_parts": 13,
+    "bob_all_watertight": true,
+    "bob_boundary_edges_total": 0,
+    "bob_non_manifold_edges_total": 0,
+    "bob_components_total": 22,
+    "bob_genus_total": 0,
+    "inspect_all_watertight": true
+  }
+}

@@ -1,0 +1,23 @@
+# Bob trial: stylised wolf facing +X, Z-up metres, ground z=0. Static, no rig. Not a replacement for the hero.
+body = sphere(0.52, segs=24, rings=16) | scale(1.55,0.72,0.78) | move(0,0,0.98)
+  | add(sphere(0.42, segs=20, rings=14) | scale(1.0,0.82,0.95) | move(0.58,0,1.02))
+  | add(sphere(0.44, segs=20, rings=14) | scale(1.0,0.80,0.92) | move(-0.58,0,1.0))
+  | mat("fabric", color=(0.42,0.45,0.50), roughness=0.95) | scale(0.5)
+belly = sphere(0.46, segs=20, rings=12) | scale(1.45,0.62,0.62) | move(0.02,0,0.82) | mat("fabric", color=(0.78,0.80,0.82), roughness=0.95) | scale(0.5)
+neck = tube([(0.62,0,1.05),(0.88,0,1.28),(1.05,0,1.42)], [0.34,0.29,0.25], segs=20) | mat("fabric", color=(0.46,0.49,0.54), roughness=0.95) | scale(0.5)
+head = sphere(0.34, segs=24, rings=16) | scale(1.12,0.82,0.88) | move(1.22,0,1.52) | mat("fabric", color=(0.48,0.51,0.56), roughness=0.95) | scale(0.5)
+muzzle = cone(0.20, 0.10, 0.48, segs=20) | rot(0,90,0) | move(1.58,0,1.44) | mat("fabric", color=(0.68,0.70,0.73), roughness=0.95) | scale(0.5)
+nose = sphere(0.075, segs=12, rings=8) | scale(1.15,0.9,0.8) | move(1.83,0,1.47) | mat("plastic", color=(0.05,0.05,0.06), roughness=0.45) | scale(0.5)
+ears = join(cone(0.13,0.015,0.34,segs=16) | rot(0,-12,0) | move(1.08,-0.17,1.86), cone(0.13,0.015,0.34,segs=16) | rot(0,-12,0) | move(1.08,0.17,1.86)) | mat("fabric", color=(0.36,0.39,0.44), roughness=0.95) | scale(0.5)
+inner_ears = join(cone(0.07,0.01,0.22,segs=12) | rot(0,-12,0) | move(1.13,-0.17,1.84), cone(0.07,0.01,0.22,segs=12) | rot(0,-12,0) | move(1.13,0.17,1.84)) | mat("fabric", color=(0.78,0.58,0.58), roughness=0.9) | scale(0.5)
+eyes = sphere(0.045, segs=12, rings=8, at=[(1.47,-0.17,1.60),(1.47,0.17,1.60)]) | mat("plastic", color=(0.08,0.06,0.03), roughness=0.25) | scale(0.5)
+legs = join(
+  tube([(0.58,-0.24,0.92),(0.60,-0.26,0.48),(0.62,-0.26,0.14)], [0.16,0.11,0.09], segs=16),
+  tube([(0.58,0.24,0.92),(0.60,0.26,0.48),(0.62,0.26,0.14)], [0.16,0.11,0.09], segs=16),
+  tube([(-0.62,-0.26,0.95),(-0.70,-0.28,0.50),(-0.62,-0.28,0.14)], [0.20,0.12,0.09], segs=16),
+  tube([(-0.62,0.26,0.95),(-0.70,0.28,0.50),(-0.62,0.28,0.14)], [0.20,0.12,0.09], segs=16)) | mat("fabric", color=(0.40,0.43,0.48), roughness=0.95) | scale(0.5)
+paws = join(sphere(0.13, segs=16, rings=10) | scale(1.35,0.85,0.55) | move(0.70,-0.26,0.09), sphere(0.13, segs=16, rings=10) | scale(1.35,0.85,0.55) | move(0.70,0.26,0.09), sphere(0.13, segs=16, rings=10) | scale(1.35,0.85,0.55) | move(-0.54,-0.28,0.09), sphere(0.13, segs=16, rings=10) | scale(1.35,0.85,0.55) | move(-0.54,0.28,0.09)) | mat("fabric", color=(0.62,0.64,0.67), roughness=0.95) | scale(0.5)
+tail = tube([(-0.92,0,1.08),(-1.25,0,0.92),(-1.48,0,0.62),(-1.52,0,0.38)], [0.17,0.19,0.15,0.08], segs=18) | mat("fabric", color=(0.38,0.41,0.46), roughness=0.95) | scale(0.5)
+tail_tip = sphere(0.13, segs=14, rings=10) | scale(1.0,0.85,1.25) | move(-1.52,0,0.36) | mat("fabric", color=(0.80,0.82,0.84), roughness=0.95) | scale(0.5)
+light("sun", dir=(-0.5,-0.7,1), power=3)
+camera((1.9,-2.3,1.25), (0.05,0,0.45), fov=38)
