@@ -724,3 +724,19 @@ body.show-adv68 .adv68{display:block!important}
 .assist-log{min-height:0}
 body.sheet-open #nextTask68,body.sheet-open #resBar68{visibility:hidden}
 #arenaDash63{position:absolute;right:12px;bottom:calc(190px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:2px solid #7ef0ff;background:rgba(10,16,34,.88);color:#fff;font:800 15px var(--font);z-index:2}
+
+/* v72 建築清單面板：大升級掣、每幢一行、跳去掣，手機一眼搵到 */
+#listSheet72{position:fixed;left:0;right:0;bottom:0;z-index:68;height:74dvh;max-height:74dvh;overflow:auto;transform:translateY(105%);transition:transform .25s,visibility .25s;background:rgba(10,16,34,.97);border-top:2px solid #46e6a0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));font-size:13px;visibility:hidden;pointer-events:none}
+#listSheet72.open{transform:none;visibility:visible;pointer-events:auto}
+#listSheet72 .core-head button{min-height:44px;padding:6px 14px;border-radius:9px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.16);color:var(--txt);font-family:inherit}
+.list72-sum{background:rgba(70,230,160,.12);border:1px solid rgba(70,230,160,.4);border-radius:12px;padding:10px;margin:8px 0;line-height:1.5}
+.list72-h{font-weight:800;font-size:15px;margin:14px 0 6px;color:#ffd76a}
+.list72-type{display:flex;flex-direction:column;gap:4px;background:rgba(56,189,248,.10);border:1px solid var(--glass-brd);border-radius:12px;padding:10px;margin-top:10px}
+.list72-type b{font-size:16px}.list72-type small{color:var(--txt-dim);line-height:1.45}
+.list72-up{min-height:52px;border:none;border-radius:12px;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 15px var(--font);padding:10px}
+.list72-up:disabled{opacity:.45;background:rgba(255,255,255,.14);color:var(--txt-dim)}
+.list72-row{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:4px 0 0 12px;background:rgba(255,255,255,.05);border-radius:10px}
+.list72-row span{flex:1;line-height:1.4}.list72-row small{display:block;color:var(--txt-dim)}
+.list72-locate,.list72-up-sm{min-height:48px;min-width:76px;border-radius:10px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.18);color:var(--txt);font:700 13px var(--font);padding:6px 10px}
+.list72-up-sm{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none}
+.list72-locate:disabled,.list72-up-sm:disabled{opacity:.45}

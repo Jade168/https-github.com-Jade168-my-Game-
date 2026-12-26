@@ -783,6 +783,72 @@ function renderBuildSheet(){ if(!buildSheet) return; const _st59=buildSheet.scro
   buildSheet.querySelectorAll("[data-locked]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.locked));
   if(_st59) buildSheet.scrollTop=_st59; // v59 重繪唔重置捲動，玩家捲到瞭望塔唔好彈返頂
 }
+
+// ---------- v72 建築清單面板（Peter真機：搵唔到手動升級、建咗乜要逐個圖畫搵） ----------
+// 清單列晒每幢已建建築（等級/產出/位置），每幢有明顯大「⬆️手動升級」掣同「📍跳去」掣，唔使喺圖畫慢慢搵。
+let listSheet72=null;
+function outputText72(b){ const n=builtCount(b.id), lv=S.lv[b.id]||0;
+  const perDay=v=>(v/GAME_DAYS_PER_REAL_MIN).toFixed(1);
+  const g=n>0?Math.sqrt(n)*Math.pow(Math.max(1,lv),0.65)*laborMul58(b.id)*(1+adjBonus58(b.id)):0;
+  const base=(1+eraBonus())*bhMul()*(isStarving()?0.7:1);
+  const prod={lumber:["🪵木",6],sawmill:["🪵木",3],quarry:["🪨石",5],farm:["🌾糧",8],ironmine:["🔩鐵",3],market:["🪙金幣",4],factory:["🪙金幣",8]}[b.id];
+  if(prod) return `產出 ${prod[0]} 約${perDay(prod[1]*g*base)}/遊戲日（共${n}座合計）· 開工${Math.round(laborMul58(b.id)*100)}%${laborMul58(b.id)<1?" ⚠️唔夠工人開工，產出打折":""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""}`;
+  if(b.id==="house") return `${houseTierName61()} · 共${houseCount()}幢 · 人口上限${popCap47()}（而家${S.workers}人）· 升級向高樓要人口`;
+  if(b.id==="warehouse") return `倉容上限 ${cap()}（每人250×倉庫Lv放大）· 爆倉先賣盈餘/加工，唔好亂升`;
+  if(b.id==="wall") return `城牆完整度 ${Math.floor(S.wallPct)}%（100%觸發獸潮）· 共${n}段`;
+  if(b.id==="lab") return `研究加速（研究所越多越快）· 共${n}座`;
+  if(b.id==="barracks") return `保安駐守，獸潮減傷（而家減傷${Math.round(security58().def*100)}%）· 保安${security58().guards}人`;
+  if(b.id==="arsenal") return `鍛造武器，獸潮增傷（而家增傷${Math.round(security58().atk*100)}%）· 兵工${security58().smiths}人`;
+  if(b.id==="watchtower") return `保安預警，擴土探索加速 · 共${n}座`;
+  return b.desc; }
+function manualUpgrade72(id){ const b=BUILDINGS.find(x=>x.id===id); if(!b) return false;
+  if((S.lv[id]||0)===0){ toast34(`🏗️ ${b.name}未起，先起一座先升級得`); return false; }
+  const c=costOf(b);
+  if(!canAfford(c)){ toast34(`⬆️ 升級${b.name}要 ${costText(c)}${lackSuffix(c)}`); return false; }
+  pay(c); S.lv[id]++;
+  if(id==="house") syncWorkers47();
+  if(id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
+  S.placed.forEach(pl=>{ if(pl.type===id) pl.lv=S.lv[id]; });
+  save(); rebuildPlaced(); render(); renderList72();
+  toast34(id==="house"?`🏠 房屋手動升到 Lv.${S.lv.house} ${houseTierName61()}，人口上限${popCap47()}`:`${b.icon}${b.name} 手動升到 Lv.${S.lv[id]}，場景建築已更新`);
+  return true; }
+function locate72(type,idx){ const list=S.placed.filter(pl=>pl.type===type); const pl=list[idx]||list[0];
+  const b=BUILDINGS.find(x=>x.id===type);
+  if(!pl){ toast34(b&&b.id==="house"?"🏠 起始營地茅屋喺領地中心附近":"📍 呢種建築未起，冇位置跳"); return; }
+  closeAllSheets50(); const br=bridge();
+  if(br){ const y=groundY(pl.x,pl.z); br.controls.target.set(pl.x,y+1.2,pl.z);
+    const dir=new THREE.Vector3(); br.camera.getWorldDirection(dir);
+    br.camera.position.set(pl.x-dir.x*11,y+6,pl.z-dir.z*11); }
+  toast34(`📍 已跳去 ${b.icon}${b.name} 第${(idx||0)+1}座 Lv.${S.lv[type]}（位置 ${Math.round(pl.x)},${Math.round(pl.z)}）`); }
+function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop;
+  const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
+  const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
+  const total=S.placed.length+START_HOUSES;
+  let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️升級係成類一齊升（同類建築同Lv，場景一齊變樣）；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。</small></div>`;
+  html+=`<div class="list72-h">✅ 已建建築（撳大掣手動升級）</div>`;
+  for(const b of built){ const c=costOf(b), ok=canAfford(c)&&S.lv[b.id]>0;
+    const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
+        ...S.placed.filter(pl=>pl.type==="house").map((pl,idx)=>({start:false,idx,pl}))]
+      :S.placed.map((pl,i)=>({pl,idx:S.placed.filter((q,j)=>q.type===b.id&&j<=i).length-1})).filter(x=>x.pl.type===b.id);
+    html+=`<div class="list72-type"><b>${b.icon} ${b.id==="house"?houseTier61()[1]+"·房屋":b.name} Lv.${S.lv[b.id]} · ${b.id==="house"?houseCount():builtCount(b.id)}座</b><small>${outputText72(b)}</small>
+      <button class="list72-up" data-up72="${b.id}" ${ok?"":"disabled"}>⬆️ 手動升級到 Lv.${S.lv[b.id]+1}：${costText(c)}${lackSuffix(c)}</button></div>`;
+    instances.forEach((inst,i)=>{ html+=`<div class="list72-row"><span>${b.icon} 第${i+1}座 Lv.${S.lv[b.id]}${inst.start?"（起始營地）":`（位置 ${Math.round(inst.pl.x)},${Math.round(inst.pl.z)}）`}</span>
+      ${inst.start?"":`<button class="list72-locate" data-locate72="${b.id}:${inst.idx}">📍跳去</button>`}
+      <button class="list72-up-sm" data-up72="${b.id}" ${ok?"":"disabled"}>⬆️升級</button></div>`; }); }
+  if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築</div>`;
+    for(const b of unbuilt){ const un=buildingUnlocked(b), t=techOf(b.tech), c=newCost(b);
+      html+=`<div class="list72-row"><span>${un?b.icon:"🔒"} ${b.name}（未起）<small>${un?b.desc+" · 起一座 "+costText(c):"先研究 "+t.icon+t.name}</small></span>
+        ${un?`<button class="list72-locate" data-new72="${b.id}" ${canAfford(c)?"":"disabled"}>🏗️起一座${lackSuffix(c)}</button>`
+            :`<button class="list72-locate" data-tech72="${b.tech}">🔬科技樹</button>`}</div>`; } }
+  listSheet72.querySelector("#list72Body").innerHTML=html;
+  listSheet72.querySelectorAll("[data-up72]").forEach(el=>el.onclick=()=>manualUpgrade72(el.dataset.up72));
+  listSheet72.querySelectorAll("[data-locate72]").forEach(el=>el.onclick=()=>{ const[t,i]=el.dataset.locate72.split(":"); locate72(t,+i); });
+  listSheet72.querySelectorAll("[data-new72]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new72));
+  listSheet72.querySelectorAll("[data-tech72]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.tech72));
+  listSheet72.scrollTop=st; }
+function openList72(){ if(!listSheet72) return; renderList72(); closeAllSheets50();
+  listSheet72.classList.add("open"); listSheet72.scrollTop=0; }
+window.__aenoOpenList72=openList72;
 const footOf=id=>(BUILDINGS.find(b=>b.id===id)||{}).foot||1.8;
 const tileKey=(x,z)=>Math.round(x/4)+","+Math.round(z/4);
 function validSpot(x,z,type){ const foot=footOf(type);
@@ -1363,7 +1429,7 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
   if(key===edgeHintKey) return; edgeHintKey=key;
   if(!hint&&!ready){ edgeHintEl.style.display="none"; return; }
   edgeHintEl.style.display="flex";
-  if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 黑影格 ${hint.key} 喺前面</span><button id="edgeAct">探索 🌾30🪙20</button>`;
+  if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 黑影格 ${hint.key} 喺前面</span><button id="edgeAct">探索 🌾30</button>`;
   else if(hint) edgeHintEl.innerHTML=`<span>🚩 未佔領格 ${hint.key}（唔影響建造）</span><button id="edgeAct">佔領攞獎</button>`;
   else edgeHintEl.innerHTML=`<span>🎯 任務完成：${currentQuest47().label}</span><button id="edgeAct">領獎勵</button>`;
   const b=edgeHintEl.querySelector("#edgeAct");
@@ -1417,7 +1483,7 @@ let expandBar=null;
 function buildExpandBar(){ if(expandBar&&document.body.contains(expandBar)){ renderExpandBar(); return; }
   expandBar=document.createElement("div"); expandBar.id="expandBar50";
   expandBar.innerHTML=`<div id="expandInfo50"></div><div class="expand-btns">
-    <button id="expExplore">🧭探索 🌾30🪙20</button>
+    <button id="expExplore">🧭探索 🌾30</button>
     <button id="expClaim">🚩佔領</button>
     <button id="expExpand">🗺️擴土</button>
     <button id="expCollapse" aria-label="收起擴土列">收起▾</button></div>`;
@@ -1447,7 +1513,7 @@ function buildUI(){
   panel=document.createElement("section"); panel.id="corePanel";
   panel.innerHTML=`<div class="core-head"><b>🏰 領地 · 雪凛文明</b><span id="coreEra"></span>
     <button id="coreTide">🐺 獸潮</button><button id="coreClose">收起</button></div>
-    <div id="coreQuick"><button id="qBuild">🏗️建造</button><button id="qTech">🔬科技</button><button id="qTerritory68">🗺️領土</button><button id="qArena63">⚔️戰鬥</button><button id="qMore68">⋯更多</button></div>
+    <div id="coreQuick"><button id="qBuild">🏗️建造</button><button id="qList72">🏘️建築清單·⬆️升級</button><button id="qTech">🔬科技</button><button id="qTerritory68">🗺️領土</button><button id="qArena63">⚔️戰鬥</button><button id="qMore68">⋯更多</button></div>
     <div id="coreMore68" hidden><button id="qExplore">🧭探索</button><button id="qClaim">🚩佔領</button><button id="qAd">📺廣告</button><button id="qWorkers">👷工人</button><button id="qTidePractice">🐺練習獸潮</button><button id="qAdv68">📊進階數字</button></div>
     <div id="coreRes"></div><div id="coreAssist"></div><div class="core-row"><canvas id="coreMap" width="120" height="84"></canvas>
     <div id="coreBody"></div></div>`;
@@ -1462,6 +1528,7 @@ function buildUI(){
   // v53 快掣列置頂sticky：面板25dvh內唔使碌就撳到探索/建造/廣告/工人
   panel.querySelector("#qExplore").onclick=()=>exploreTile(false);
   panel.querySelector("#qBuild").onclick=openBuildSheet;
+  panel.querySelector("#qList72").onclick=openList72;
   panel.querySelector("#qClaim").onclick=()=>claimTile();
   panel.querySelector("#qAd").onclick=e=>watchAdSim(e.currentTarget);
   panel.querySelector("#qTech").onclick=()=>openTechSheet();
@@ -1488,18 +1555,27 @@ function buildUI(){
   // v35 建造表：撳「建造」即刻揀建咩（大圖示＋成本＋已起幾多座），唔再係扣幣出字
   buildSheet=document.createElement("section"); buildSheet.id="buildSheet";
   buildSheet.innerHTML=`<div class="core-head"><b>🏗️ 建造 — 按科技樹解鎖</b>
-    <button id="buildTech">🔬 科技樹</button><button id="buildClose">收起</button></div>
+    <button id="buildList72">🏘️ 建築清單·升級</button><button id="buildTech">🔬 科技樹</button><button id="buildClose">收起</button></div>
     <div id="buildRes"></div><div id="buildGrid"></div>
     <div class="build-hint">領地半徑內空地全部起得，唔使逐格佔領。揀完撳地面，綠圈＝可以起，紅圈＝重疊/出界；確認先扣資源。</div>`;
   document.body.appendChild(buildSheet);
   buildSheet.querySelector("#buildClose").onclick=closeBuildSheet;
   buildSheet.querySelector("#buildTech").onclick=()=>openTechSheet();
+  buildSheet.querySelector("#buildList72").onclick=openList72;
   techSheet=document.createElement("section"); techSheet.id="techSheet";
   techSheet.innerHTML=`<div class="core-head"><b>🔬 科技樹 — 唔可以跳級</b>
     <button id="techClose">收起</button></div><div id="techEra"></div><div id="techList"></div>
     <div class="build-hint">研究一次一項，要資源＋現實時間；研究所加速。真流速公式保密，呢度只顯示時代。</div>`;
   document.body.appendChild(techSheet);
   techSheet.querySelector("#techClose").onclick=()=>techSheet.classList.remove("open");
+  listSheet72=document.createElement("section"); listSheet72.id="listSheet72";
+  listSheet72.innerHTML=`<div class="core-head"><b>🏘️ 建築清單 — 手動升級</b>
+    <button id="list72Build">🏗️ 起新建築</button><button id="list72Close">收起</button></div>
+    <div id="list72Body"></div>
+    <div class="build-hint">建咗乜、幾多級、產出幾多，一頁睇晒；每幢有⬆️升級同📍跳去，唔使逐個喺圖畫搵。助手升級唔夠，玩家隨時自己撳。</div>`;
+  document.body.appendChild(listSheet72);
+  listSheet72.querySelector("#list72Close").onclick=()=>listSheet72.classList.remove("open");
+  listSheet72.querySelector("#list72Build").onclick=openBuildSheet;
   placeBar=document.createElement("div"); placeBar.id="placeBar";
   placeBar.innerHTML=`<span id="placeInfo"></span>
     <button id="placeAuto">🧲 自動搵位</button><button id="placeRot">↻ 轉向</button>
@@ -1527,13 +1603,15 @@ function toggleTerritory68(){ buildExpandBar(); const bar=document.getElementByI
   if(bar){ bar.classList.toggle("show68"); renderExpandBar(); } }
 function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(!bar||!S) return;
   const battle=hasTech("masonry");
-  if(bar.dataset.v68===(battle?"battle":"newbie")) return; bar.dataset.v68=battle?"battle":"newbie";
+  if(bar.dataset.v68===(battle?"battle72":"newbie72")) return; bar.dataset.v68=battle?"battle72":"newbie72";
   bar.innerHTML=`<button class="action" id="mbBuild68"><span>🏗️</span>建造</button>
+    <button class="action" id="mbList72"><span>🏘️</span>清單升級</button>
     <button class="action" id="mbTech68"><span>🔬</span>科技</button>
     ${battle?`<button class="action" id="mbBattle68"><span>⚔️</span>戰鬥</button>`
             :`<button class="action" id="mbTerr68"><span>🗺️</span>領土</button>`}
     <button class="action" id="mbMore68"><span>⋯</span>更多</button>`;
   bar.querySelector("#mbBuild68").onclick=openBuildSheet;
+  bar.querySelector("#mbList72").onclick=openList72;
   bar.querySelector("#mbTech68").onclick=()=>openTechSheet();
   const bt=bar.querySelector("#mbBattle68"); if(bt) bt.onclick=()=>startArena63();
   const tr=bar.querySelector("#mbTerr68"); if(tr) tr.onclick=toggleTerritory68;
@@ -1554,7 +1632,7 @@ function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
   let rb=document.getElementById("resBar68");
   if(!rb){ rb=document.createElement("div"); rb.id="resBar68"; document.body.appendChild(rb); }
   rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`; } // 主畫面只顯示3樣，其餘入進階
-function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); }
+function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); }
 function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
   if(techSheet){ techSheet.classList.add("open");
     if(!focusId) techSheet.scrollTop=0;
@@ -1634,7 +1712,7 @@ function render(){ if(!panel) return;
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
      <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40${S.res.stone<40?"（缺 🪨"+Math.ceil(40-S.res.stone)+"）":""}</button></div>`;
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>半徑內空地全部起得，唔使逐格探索佔領；探索相鄰格攞資源碎片，擴土擴大可建範圍</small></span>
-    <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
+    <button id="coreExplore" ${canAfford({food:30})?"":"disabled"}>🧭探索 🌾30${lackSuffix({food:30})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
    <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s`:"")+`<br>🧬基因外形：${dnaGenomeText70()}<br>圖鑑歷史：${S.dna.traits.slice(-5).map(t=>"第"+t.gen+"代"+(t.genome?" "+dnaGenomeText70(t.genome):" "+t.trait)).join("；")||"未有"}`;})()}</small></span>
