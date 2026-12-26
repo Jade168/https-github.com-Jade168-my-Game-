@@ -1913,12 +1913,12 @@ function voiceCmd74(raw,viaVoice){ const txt=String(raw||"").trim(); if(!txt) re
     const un=unbuilt.map(b=>b.icon+b.name).join("、")||"全部起晒";
     voiceSay74(`主人，起咗${built.length}類：<br>${lines}<br>未起：${un}。`); // v75 細面板直接答，唔再開大清單遮畫面
     return "buildings"; }
-  if(ask(/aeno|阿羅|微諾/i)){ const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(4);
+  if(ask(/aeno|阿羅|微諾/i)){ const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(6);
     const days=L.entries.length?Math.max(1,Math.round((Date.now()-new Date(L.entries[0].at))/86400000)+1):1;
     const avg=L.entries.length?(L.totalIssued/days):0;
     voiceSay74(`主人，講清楚：<b>真AENO而家0</b>，未開錢包未真發行，登入/母鑰/安全成套最後先做。<br>`+
       `模擬發行帳累計${f(L.totalIssued)} AENO，今日已賺${f(L.dayIssued)}/${L.dayCap}，今日仲可賺${f(L.dayRemaining)}。<br>`+
-      `現實一日平均：做滿四路每日最多${L.dayCap} AENO（第${L.era}期）；你實際平均約${f(avg)}/現實日（計${days}日）。<br>`+
+      `現實一日平均：做滿每日最多${L.dayCap} AENO（第${L.era}期，射擊場入碎片路每日上限1，唔係另加10）；你實際平均約${f(avg)}/現實日（計${days}日）。<br>`+
       L.routes.map(r=>`${r.name} ${r.perUnit}/${r.unit}，每日上限${r.cap}，今日${f(r.issued)}`).join("<br>")+
       `<br>總量上限20,000,000，第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()}，配額派完先減半，唔係日曆減半。`);
     return "aeno"; }
@@ -2044,7 +2044,7 @@ function buildVoice74(){ if(voiceBox74) return;
   btn.onclick=startVoice75; }
 // ---------- v74 總控制面板：主畫面乾淨，建築/資源/AENO/科技/任務/領地全部收藏一處交代 ----------
 let master74=null;
-function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(4);
+function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); const f=n=>+(+n).toFixed(6);
   const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const techDone=TECHS.filter(t=>hasTech(t.id)).length;
@@ -2172,7 +2172,7 @@ function render(){ if(!panel) return;
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>半徑內空地全部起得，唔使逐格探索佔領；畫面黑色格＝未佔領、金邊光格＝已佔領；探索相鄰格攞資源碎片，擴土擴大可建範圍</small></span>
     <button id="coreExplore" ${canAfford({food:30})?"":"disabled"}>🧭探索 🌾30${lackSuffix({food:30})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
-   <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(4);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
+   <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(6);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
    <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s`:"")+`<br>🧬基因外形：${dnaGenomeText70()}<br>圖鑑歷史：${S.dna.traits.slice(-5).map(t=>"第"+t.gen+"代"+(t.genome?" "+dnaGenomeText70(t.genome):" "+t.trait)).join("；")||"未有"}`;})()}</small></span>
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
@@ -2455,7 +2455,7 @@ function rebuildWorkerVisuals60(force=false){
 // 同獸潮完全分開：獸潮保留原玩法（城牆100%觸發/上牆瞄準/獎勵上限唔郁）；
 // 射擊場係領地入面圍住好多動物嘅森林迷宮，主角入去一直走一直射，現代手遊式：
 // 左搖桿走位（唔郁就自動走位風箏）、自動瞄準最近動物邊走邊射、4類武器換住打、
-// 動物分角色（快獸/坦克/疾風突進/甲獸/獸王）、回合升級三選一、掉落材料每日封頂唔派AENO。
+// 動物分角色（快獸/坦克/疾風突進/甲獸/獸王）、回合升級三選一、掉落材料每日封頂，v79起射擊場有AENO微諾小數入碎片路。
 const WEAPONS63=[
  {id:"assault",name:"突擊",icon:"🔫",dmg:16,rate:170,range:480,spd:760,pellets:1,spread:0.035,pierce:0,splash:0,desc:"平均連射"},
  {id:"shotgun",name:"霰彈",icon:"💥",dmg:10,rate:520,range:300,spd:680,pellets:6,spread:0.34,pierce:0,splash:0,desc:"近身群體"},
@@ -2503,7 +2503,7 @@ function autoClaimContracts63(){ const d=dailyEnsure57(); let got=[];
 // 唔再棕櫚樹）＋3D石牆樹籬＋跑/射/受傷/死亡動畫粒子＋子彈發光拖尾。玩法：左搖桿走位、右閃避、
 // 自動瞄準、潮水式敵人（衝刺/遠程吐毒/包圍/回血/甲獸）、三選一30技能可疊加進化、
 // 精英/獸王紅圈預警階段變化、章節10分鐘（8–12分鐘範圍）結算評級。獸潮原玩法唔郁，
-// 每日材料封頂240唔派AENO、舊存檔S.arena63欄位照用只新增。
+// 每日材料封頂240；v79射擊場AENO微諾入碎片路每日上限1.0；舊存檔S.arena63欄位照用只新增。
 const ARENA_W63=1200, ARENA_H63=1600, ARENA_SC78=1/26, CHAPTER78=600; // 章節10分鐘
 const MAZE63=[ // [x,y,w,h] 迷宮牆（邏輯座標同舊版，畫面改3D石牆樹籬）
  [0,0,1200,36],[0,1564,1200,36],[0,0,36,1600],[1164,0,36,1600],
@@ -2707,7 +2707,7 @@ function startArena63(){ if(arena||tide) return; panel.classList.remove("open");
   const wrap=document.createElement("div"); wrap.id="arenaWrap63";
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
     <div id="arenaHud63"><span id="arenaInfo63"></span>
-      <span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料減半）">🤖</button>
+      <span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
       <button id="arenaQuit63">離開</button></span></div>
     <div id="arenaBar78"><div id="arenaHp78"></div><div id="arenaXp78"></div></div>
     <div id="arenaJoy63"><div id="arenaKnob63"></div></div>
@@ -2731,7 +2731,7 @@ function startArena63(){ if(arena||tide) return; panel.classList.remove("open");
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
     particles:[],combo:0,comboAt:0,hitStopUntil:0,dashCdUntil:0,dashUntil:0,invulnUntil:0,heroFlashUntil:0,
     lastMoveAng:-Math.PI/2,paused:false,over:false,settled:false,t0:Date.now(),elapsed:0,shake:0,
-    budget:460,spawned:0,eliteAt:[180,360],kingSpawned:false,kingDead:false,matGot0:st.got,
+    budget:460,spawned:0,eliteAt:[180,360],kingSpawned:false,kingDead:false,matGot0:st.got,aenoUnits79:0,
     camX:600,camY:820,walkPhase:0,moving:false};
   arena.queue=arena.budget;
   const setWep=i=>{ arena.weapon=i;
@@ -2741,7 +2741,7 @@ function startArena63(){ if(arena||tide) return; panel.classList.remove("open");
     toast34(`${WEAPONS63[arena.weapon].icon} 換${WEAPONS63[arena.weapon].name}：${WEAPONS63[arena.weapon].desc}`); };
   wrap.querySelector("#arenaAuto63").onclick=e=>{ arena.auto=!arena.auto;
     e.currentTarget.classList.toggle("on",arena.auto);
-    toast34(arena.auto?"🤖自動走位開（材料減半）":"🤖自動走位關"); };
+    toast34(arena.auto?"🤖自動走位開（材料同AENO微諾減半）":"🤖自動走位關"); };
   const doDash69=()=>{ const now=performance.now(); if(!arena||arena.paused||now<arena.dashCdUntil) return;
     arena.dashCdUntil=now+4000*arena.dashCdMul; arena.dashUntil=now+190; arena.invulnUntil=now+360;
     burst78(arena.hero.x,arena.hero.y,0x7ef0ff,10,190); fxText78(arena.hero.x,arena.hero.y-56,"💨閃避!","#7ef0ff",17); };
@@ -2849,6 +2849,7 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
   if(a.role==="armor"&&mul<1) fxText78(a.x+16,a.y-12,"✦火花·換重型","#ffb35c",13);
   if(crit&&navigator.vibrate) navigator.vibrate(16);
   if(a.hp<=0&&!a.dead){ a.dead=true; arena.kills++;
+    arena.aenoUnits79=(arena.aenoUnits79||0)+(a.role==="king"?50:a.role==="elite"?10:1)*(arena.auto?0.5:1); // v79普通0.001/精英0.01/獸王0.05 AENO，微諾小數，自動走位減半
     arena.combo=(now-arena.comboAt<3000)?arena.combo+1:1; arena.comboAt=now;
     arena.hitStopUntil=now+(crit||a.role==="king"||a.role==="elite"?60:38);
     burst78(a.x,a.y,a.role==="king"?0xff5f7e:crit?0xffd76a:0x46e6a0,a.role==="king"?46:16,340);
@@ -3024,7 +3025,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
   const st2=arenaEnsure63(), remain=Math.max(0,CHAPTER78-arena.elapsed);
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240`;
+    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.001).toFixed(3)}AENO(模擬)`;
   arena.wrap.querySelector("#arenaHp78").style.width=Math.max(0,h.hp/h.maxhp*100)+"%";
   arena.wrap.querySelector("#arenaXp78").style.width=Math.min(100,arena.xp/arena.xpNeed*100)+"%";
   const dashBtn=arena.wrap.querySelector("#arenaDash63");
@@ -3127,14 +3128,17 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
   const grade=reason==="clear"&&score>=520?"S":score>=400?"A":score>=260?"B":"C";
   st.kills+=kills; st.best=Math.max(st.best,round);
   st.bestGrade78=st.bestGrade78&&"SABC".indexOf(st.bestGrade78)<"SABC".indexOf(grade)?st.bestGrade78:grade;
-  st.chapters78=(st.chapters78||0)+(reason==="clear"?1:0); save();
+  st.chapters78=(st.chapters78||0)+(reason==="clear"?1:0);
+  const led79=issueSimAeno("arena",arena.aenoUnits79||0); // v79結算入模擬帳：每日射擊場上限1.0、入碎片路合計2.0、總上限10、配額派完先減半
+  st.aenoToday79=led79.routeIssued; save();
   const skillTxt=Object.entries(arena.skills).map(([id,n])=>{
     const k=SKILLS78.find(x=>x.id===id); return k?`${k.icon}${k.name}×${n}`:""; }).filter(Boolean).join(" · ")||"未揀技能";
   const box=arena.wrap.querySelector("#arenaSettle78");
   box.innerHTML=`<div class="arenaSettleCard78">
     <h2>${reason==="clear"?"🏆 章節通關":dead?"💀 練功結束":"🏹 章節結算"} <span class="arenaGrade78">${grade}</span></h2>
     <p>擊倒 <b>${kills}</b> 隻 · 用時 <b>${mins}:${secs}</b> / 10:00 · 到達第 <b>${round}</b> 波 · Lv.${arena.level}</p>
-    <p>材料 +<b>${matGain}</b>（今日 ${st.got}/240 封頂，唔派AENO）· 剩餘血量 ${Math.max(0,Math.ceil(arena.hero.hp))}</p>
+    <p>材料 +<b>${matGain}</b>（今日 ${st.got}/240 封頂）· 剩餘血量 ${Math.max(0,Math.ceil(arena.hero.hp))}</p>
+    <p>◈ AENO模擬帳 +<b>${led79.amount.toFixed(6)}</b>（${led79.amountMicro.toLocaleString()}微諾，普通擊倒0.001/精英0.01/獸王0.05${arena.auto?"，自動走位減半":""}）· 今日射擊場 ${led79.routeIssued.toFixed(3)}/${led79.routeCap} · 今日總 ${led79.dayIssued.toFixed(3)}/${led79.dayCap} · 真AENO仍0未真發行</p>
     <p class="arenaSettleSkills78">${skillTxt}</p>
     <p class="arenaSettleNote78">獸潮照原玩法（城牆100%觸發），射擊場唔損城牆唔扣資源。</p>
     <div class="arenaSettleBtns78"><button id="arenaAgain78">🔁 再嚟一局</button>

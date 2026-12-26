@@ -11,6 +11,9 @@ export const TEST_PTS_DAILY_CAP = 300;
 export const SCHEMA_VERSION = 2;
 // v64 AENO 發行定案（Peter 2026-12-24 O/P段，2026-12-25批准入模擬帳；真發行/登入/母鑰最後成套）
 // 個人率定額（第1期）：聽歌0.05/分鐘上限3、廣告0.25/支上限2.5、發音0.05/題上限2.5、碎片0.1/個上限2、做滿10/日。
+// v79射擊場（Peter 2026-12-26定要有AENO、每日上限10太多，後台其他AI計算）：唔另開第五路，
+// 計入碎片路（20%池）內部重分配——普通擊倒0.001 AENO=100,000微諾、精英0.01、獸王0.05，
+// 射擊場每日上限1.0（約兩章），同碎片兌換合計唔過碎片路上限2.0，每日總上限仍10，唔超發。
 // 配額定額：第1期10M→第2期5M→第3期2.5M…總量上限20M（上限唔係承諾派晒）。
 // 減半只喺該期配額派完先觸發（唔係每4年日曆減半）；派唔完剩額排隊尾、嗰期延長，唔入下一期。
 // 記帳最小單位「微諾」：1 AENO=100,000,000微諾，整數記帳唔四捨五入食玩家嗰份。
@@ -20,7 +23,8 @@ export const AENO_ISSUANCE = { totalCap: 20000000, eraPools: [10000000, 5000000,
   personalRates: { song:{perUnit:0.05,unit:"分鐘",dailyCap:3,maxUnits:60},
     ad:{perUnit:0.25,unit:"支",dailyCap:2.5,maxUnits:10},
     pron:{perUnit:0.05,unit:"題",dailyCap:2.5,maxUnits:50},
-    fragment:{perUnit:0.1,unit:"個",dailyCap:2,maxUnits:20} },
+    fragment:{perUnit:0.1,unit:"個",dailyCap:2,maxUnits:20},
+    arena:{perUnit:0.001,unit:"擊倒單位",dailyCap:1,maxUnits:1000,parentRoute:"fragment"} },
   dailyTotalCap: 10, nominalEraDays: 1461,
   HALVING_BASIS: "quota-exhausted-only-remainder-queues-at-tail" };
 export const state = {
@@ -124,26 +128,26 @@ export function resetState() {
 // 配額10M→5M→2.5M派完先減半入下一期，派唔完剩額排隊尾嗰期延長（唔入下一期、唔按日曆跳期）。
 // 全服每日結算預算（第1期約6,845/日＝10M÷1461日）係伺服器多人超額按比例分配用，
 // 單機模擬帳只計呢位玩家個人率，唔再用全服池做個人封頂（舊計法每樣入5已廢，舊紀錄保留標舊計法）。
-export const AENO_ROUTE_NAMES={song:"聽歌",ad:"睇廣告",pron:"發音學習",fragment:"碎片"};
+export const AENO_ROUTE_NAMES={song:"聽歌",ad:"睇廣告",pron:"發音學習",fragment:"碎片",arena:"射擊場（碎片路）"};
 const eraFactor=era=>Math.pow(2,Math.max(1,Math.floor(era)||1)-1);
 export function aenoPersonalRate(route,era){ const r=AENO_ISSUANCE.personalRates[route];
- return r?{perUnit:r.perUnit/eraFactor(era),unit:r.unit,dailyCap:r.dailyCap/eraFactor(era),maxUnits:r.maxUnits}:null; }
+ return r?{perUnit:r.perUnit/eraFactor(era),unit:r.unit,dailyCap:r.dailyCap/eraFactor(era),maxUnits:r.maxUnits,parentRoute:r.parentRoute||null}:null; }
 export function aenoEraPool(era){ return AENO_ISSUANCE.totalCap/eraFactor(era)/2; } // 第1期10M、第2期5M…
 export function aenoEraQuotaRemaining(L){ // 呢期配額剩幾多（派唔完排隊尾，唔消失唔入下期）
  const before=AENO_ISSUANCE.totalCap-aenoEraPool(L.era)*2; // 入呢期前累計上限（第1期0、第2期10M…）
  return Math.max(0,before+aenoEraPool(L.era)-(L.totalIssued||0)); }
 function ensureLedger(){ if(!state.aenoLedger||typeof state.aenoLedger!=="object")
-  state.aenoLedger={era:1,day:new Date().toISOString().slice(0,10),issuedToday:{song:0,ad:0,pron:0,fragment:0},totalIssued:0,entries:[]};
+  state.aenoLedger={era:1,day:new Date().toISOString().slice(0,10),issuedToday:{song:0,ad:0,pron:0,fragment:0,arena:0},totalIssued:0,entries:[]};
  const L=state.aenoLedger; L.era=Math.max(1,Math.floor(+L.era)||1);
  L.issuedToday=L.issuedToday||{}; for(const k in AENO_ISSUANCE.personalRates) L.issuedToday[k]=Math.max(0,+L.issuedToday[k]||0);
  L.totalIssued=Math.max(0,+L.totalIssued||0); if(!Array.isArray(L.entries)) L.entries=[];
  // v64 舊紀錄保留唔刪：舊計法（每樣入5/全服池封頂）入帳標明，唔同新個人率撈埋計今日上限
  if(!L.schemeV64){ L.schemeV64=true; L.legacyTotal=L.totalIssued;
    for(const e of L.entries){ if(!e.scheme){ e.scheme="舊計法（每樣入5/全服池封頂）"; e.legacy=true; } }
-   L.issuedToday={song:0,ad:0,pron:0,fragment:0}; } // 今日個人率由零計，舊5唔食新上限
+   L.issuedToday={song:0,ad:0,pron:0,fragment:0,arena:0}; } // 今日個人率由零計，舊5唔食新上限
  const today=new Date().toISOString().slice(0,10), nowMs=Date.now();
  if(!Number.isFinite(+L.lastResetAt)) L.lastResetAt=L.day<today?nowMs-20*3600000:nowMs; // 舊檔遷移唔卡死隔日重置
- if(today>L.day&&nowMs-L.lastResetAt>=20*3600000){ L.day=today; L.issuedToday={song:0,ad:0,pron:0,fragment:0}; L.lastResetAt=nowMs; } // 20小時滾動窗，撥鐘唔重置刷額度
+ if(today>L.day&&nowMs-L.lastResetAt>=20*3600000){ L.day=today; L.issuedToday={song:0,ad:0,pron:0,fragment:0,arena:0}; L.lastResetAt=nowMs; } // 20小時滾動窗，撥鐘唔重置刷額度
  return L; }
 // units＝做咗幾多單位（聽歌分鐘/廣告支/發音題/碎片個），入帳＝單位×個人率，受每路上限同每日總上限10封頂
 export function issueSimAeno(route,units){ if(!_loaded) loadState(); const L=ensureLedger();
@@ -152,13 +156,15 @@ export function issueSimAeno(route,units){ if(!_loaded) loadState(); const L=ens
  const dayCap=AENO_ISSUANCE.dailyTotalCap/eraFactor(L.era);
  let granted=0;
  if(rate&&u>0){ const wantMicro=Math.round(Math.min(u,rate.maxUnits)*rate.perUnit*AENO_MICRO);
-   const roomMicro=Math.round(Math.min(rate.dailyCap-(L.issuedToday[route]||0),dayCap-dayIssuedBefore,
+   const fragRate=aenoPersonalRate("fragment",L.era);
+   const sharedRoom=(route==="arena"||route==="fragment")?fragRate.dailyCap-(L.issuedToday.fragment||0)-(L.issuedToday.arena||0):Infinity; // v79射擊場入碎片池，合計唔過碎片路上限
+   const roomMicro=Math.round(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
      aenoEraQuotaRemaining(L),AENO_ISSUANCE.totalCap-L.totalIssued)*AENO_MICRO);
    granted=Math.max(0,Math.min(wantMicro,roomMicro))/AENO_MICRO; }
  L.issuedToday[route]=(L.issuedToday[route]||0)+granted; L.totalIssued+=granted;
  const dayIssued=Object.values(L.issuedToday).reduce((a,b)=>a+b,0);
  const entry={at:new Date().toISOString(),route,routeName:AENO_ROUTE_NAMES[route]||route,units:u,
-   rate:rate?rate.perUnit:0,amount:granted,era:L.era,scheme:"個人率定額（v64）",
+   rate:rate?rate.perUnit:0,amount:granted,amountMicro:Math.round(granted*AENO_MICRO),parentRoute:rate?.parentRoute||null,era:L.era,scheme:route==="arena"?"射擊場微諾小數（v79，入碎片路）":"個人率定額（v64）",
    dayIssued,dayCap,dayRemaining:Math.max(0,dayCap-dayIssued),
    routeIssued:L.issuedToday[route],routeCap:rate?rate.dailyCap:0,
    eraPool:aenoEraPool(L.era),eraQuotaRemaining:aenoEraQuotaRemaining(L),
@@ -173,7 +179,7 @@ export function aenoLedgerSummary(){ const L=ensureLedger();
  return {...L,dayIssued,dayCap,dayRemaining:Math.max(0,dayCap-dayIssued),
   eraPool:aenoEraPool(L.era),eraQuotaRemaining:aenoEraQuotaRemaining(L),
   routes:Object.keys(AENO_ISSUANCE.personalRates).map(k=>{const r=aenoPersonalRate(k,L.era);
-   return {route:k,name:AENO_ROUTE_NAMES[k],share:AENO_ISSUANCE.routes[k],perUnit:r.perUnit,unit:r.unit,
+   return {route:k,name:AENO_ROUTE_NAMES[k],share:AENO_ISSUANCE.routes[k]||0,parentRoute:r.parentRoute||null,perUnit:r.perUnit,unit:r.unit,
    issued:L.issuedToday[k]||0,cap:r.dailyCap};})}; }
 function ensureTestPtsDaily(){ const today=new Date().toISOString().slice(0,10), nowMs=Date.now();
   if(!state.testPtsDaily||typeof state.testPtsDaily!=="object")
