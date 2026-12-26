@@ -2300,6 +2300,7 @@ function render(){ if(!panel) return;
   const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
   const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>startArena63();
   const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
+  bodyEl.querySelectorAll("[data-timed96]").forEach(b=>b.onclick=()=>claimTimed96(b.dataset.timed96));
   const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
   const rep=bodyEl.querySelector("#coreRepair");
   if(rep) rep.onclick=()=>{ repairWall47();
@@ -2876,7 +2877,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
   const wrap=document.createElement("div"); wrap.id="arenaWrap63";
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
     <div id="arenaHud63"><span id="arenaInfo63"></span>
-      <span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
+      <span id="arenaDir96" style="position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(10,16,36,.8);color:#ffd166;border:1px solid #ffd166;border-radius:12px;padding:4px 10px;font-size:15px;pointer-events:none"></span><span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
       <button id="arenaQuit63">離開</button></span></div>
     <div id="arenaBar78"><div id="arenaHp78"></div><div id="arenaXp78"></div></div>
     <div id="arenaJoy63"><div id="arenaKnob63"></div></div>
@@ -2894,7 +2895,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
   arena={wrap,resize,view,hero:{x:600,y:820,r:22,hp:120,maxhp:120,face:-Math.PI/2,speed:235},
     animals:[],bullets:[],eproj:[],drops:[],fx:[],round:1,kills:0,shots:0,queue:0,spawnAt:0,last:performance.now(),
     weapon:0,lastShot:0,auto:false,joy:{x:0,y:0,id:null},keys:{},moved:0,level:1,xp:0,xpNeed:6,
-    dmgMul:1+weaponAtk91(),rateMul:1, // v91 射擊場傷害跟武器線科技slow:0,pierceBonus:0,extraPellets:0,critBonus:0,critDmgMul:1.9,splashBonus:0,
+    dmgMul:1+weaponAtk91(),rateMul:1,slow:0,pierceBonus:0,extraPellets:0,critBonus:0,critDmgMul:1.9,splashBonus:0, // v96修註解食初始化NaN
     rangeMul:1,bulletSpdMul:1,knock:0,defMul:1,regen:0,dashCdMul:1,thorns:0,magnetMul:1,xpMul:1,
     dropMul:1,lifesteal:0,comboBonus:0,petDps:0,markBonus:0,roarLv:0,skills:{},evolved:{},
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
@@ -2957,19 +2958,22 @@ function burst78(x,y,color,n=12,spd=260){ if(!arena) return;
       t:performance.now(),life:420+Math.random()*320,color}); } }
 function fxText78(x,y,txt,col="#fff",size=17){ if(!arena) return;
   arena.fx.push({x,y,t:performance.now(),txt,col,size}); if(arena.fx.length>26) arena.fx.shift(); }
-function spawnArenaAnimal63(forceRole){ const t=arena.elapsed, round=arena.round;
+function spawnArenaAnimal63(forceRole){ if(arena.spawned>=arena.budget+(forceRole?3:0)) return null; // v96 king/elite預留3名額唔俾普通獸燒晒 const t=arena.elapsed, round=arena.round;
   const boss=forceRole==="king", elite=forceRole==="elite";
   const roll=Math.random();
   const role=forceRole||(roll<0.30?"fast":roll<0.48?"tank":roll<0.64?"dash":roll<0.78?"armor":roll<0.88?"spitter":"healer");
   const base={fast:BEASTS[0],tank:BEASTS[1],dash:BEASTS[2],armor:BEASTS[3],healer:BEASTS[0],
     spitter:BEASTS[2],elite:BEASTS[3],king:BEASTS[4]}[role];
   const agg=dnaParamsAgg(), hpMul=(1+t/60*0.22)*agg.hpMul*(elite?7:1);
-  let x=600,y=200,tries=0;
-  do{ const ang=Math.random()*Math.PI*2, dist=235+Math.random()*125; // v95 近距離可見生成,唔再隔迷宮唔見獸
+  let x=600,y=200,tries=0,ok96=false;
+  while(tries<40&&!ok96){ const north=Math.random()<0.7; // v96可見扇區:直屏北809/南287/東西151,70%北240-340見到打到
+    const ang=north?-Math.PI/2+(Math.random()-0.5)*1.9:Math.random()*Math.PI*2;
+    const dist=north?240+Math.random()*100:210+Math.random()*50;
     x=Math.max(70,Math.min(ARENA_W63-70,arena.hero.x+Math.cos(ang)*dist));
-    y=Math.max(70,Math.min(ARENA_H63-70,arena.hero.y+Math.sin(ang)*dist)); tries++; }
-  while(tries<40&&(Math.hypot(x-arena.hero.x,y-arena.hero.y)<205||!arenaLos63(x,y,arena.hero.x,arena.hero.y)||
-    MAZE63.some(([rx,ry,rw,rh])=>x>rx-26&&x<rx+rw+26&&y>ry-26&&y<ry+rh+26)));
+    y=Math.max(70,Math.min(ARENA_H63-70,arena.hero.y+Math.sin(ang)*dist)); tries++;
+    ok96=Math.hypot(x-arena.hero.x,y-arena.hero.y)>=190&&arenaLos63(x,y,arena.hero.x,arena.hero.y)&&
+      !MAZE63.some(([rx,ry,rw,rh])=>x>rx-26&&x<rx+rw+26&&y>ry-26&&y<ry+rh+26); }
+  if(!ok96) return null; // 搵唔到可見位跳過,唔扣spawned唔刷牆後獸
   const a={...base,role,x,y,r:(boss?52:elite?44:role==="tank"||role==="armor"?36:29)*agg.sizeMul,
     hp:Math.round(base.hp*(role==="healer"?0.8:role==="spitter"?0.9:1)*hpMul),
     spd:base.spd*9.5*agg.spdMul*(role==="fast"?1.28:elite?0.85:1),
@@ -3096,15 +3100,17 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
     if(arena.moving) arena.walkPhase+=dt*11;
     // 潮水生成＋精英/獸王時間表
     const aliveCap=Math.min(14+arena.round*2,30);
-    if(!arena.kingSpawned&&arena.elapsed>=540){ arena.kingSpawned=true; spawnArenaAnimal63("king"); }
-    if(arena.eliteAt.length&&arena.elapsed>=arena.eliteAt[0]){ arena.eliteAt.shift(); spawnArenaAnimal63("elite"); }
+    if(!arena.kingSpawned&&arena.elapsed>=540){ if(spawnArenaAnimal63("king")) arena.kingSpawned=true; }
+    if(arena.eliteAt.length&&arena.elapsed>=arena.eliteAt[0]){ if(spawnArenaAnimal63("elite")) arena.eliteAt.shift(); }
+    arena.animals=arena.animals.filter(a=>Number.isFinite(a.x)&&Number.isFinite(a.y));
     { const nearD=arena.animals.length?Math.min(...arena.animals.map(a=>Math.hypot(a.x-h.x,a.y-h.y))):1e9;
       if(arena.animals.length<4){ if(!arena.emptySince95)arena.emptySince95=now;
         if(now-arena.emptySince95>1200){ for(let i=arena.animals.length;i<4&&arena.spawned<arena.budget;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
       else arena.emptySince95=0;
-      if(nearD>560){ if(!arena.farSince95)arena.farSince95=now;
-        if(now-arena.farSince95>3500){ const a=arena.animals[0]; if(a){a.x=h.x+260;a.y=h.y;arenaCollide63(a);} arena.farSince95=0; } }
-      else arena.farSince95=0; } // v95 空場/獸太遠保底
+      for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
+        if(d>700){ const ang=-Math.PI/2+(Math.random()-0.5)*1.6,dist=280+Math.random()*60;
+          a.x=h.x+Math.cos(ang)*dist;a.y=h.y+Math.sin(ang)*dist;a.vx=0;a.vy=0;arenaCollide63(a); } }
+      } // v96遠獸全體回收北扇區,搬現有唔新增零刷獎
     if(now>arena.spawnAt&&arena.animals.length<aliveCap&&arena.spawned<arena.budget&&!arena.kingDead){
       const burstN=arena.elapsed>420?3:arena.elapsed>180?2:1;
       for(let i=0;i<burstN&&arena.animals.length<aliveCap;i++) spawnArenaAnimal63();
@@ -3208,6 +3214,12 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   arena.wrap.querySelector("#arenaInfo63").textContent=
     `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.0015).toFixed(4)}AENO(模擬)`;
+  { const el96=arena.wrap.querySelector("#arenaDir96"); let near96=null,nd96=1e18;
+    for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y);if(d<nd96){nd96=d;near96=a;}}
+    if(el96){ if(near96){ const ang=Math.atan2(near96.y-h.y,near96.x-h.x);
+      const arrow=["➡️","↘️","⬇️","↙️","⬅️","↖️","⬆️","↗️"][Math.round(((ang+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8];
+      el96.textContent=`${arrow} 最近獸 ${Math.round(nd96/26)}米 · 場上${arena.animals.length}隻`; }
+      else el96.textContent="🐺 獸群嚟緊…"; } }
   arena.wrap.querySelector("#arenaHp78").style.width=Math.max(0,h.hp/h.maxhp*100)+"%";
   arena.wrap.querySelector("#arenaXp78").style.width=Math.min(100,arena.xp/arena.xpNeed*100)+"%";
   const dashBtn=arena.wrap.querySelector("#arenaDash63");
@@ -3444,11 +3456,34 @@ function claimAch58(id){ const a=ACH58.find(x=>x.id===id); if(!a||!S.ach58||S.ac
   S.ach58.claimed[id]=Date.now(); for(const k in a.reward) S.res[k]=Math.min(k==="gold"?999999:cap(),S.res[k]+a.reward[k]);
   if(id.startsWith("tide")||id.startsWith("dna")) S.fragments++;
   save(); render(); toast34(`🏆 成就達成：${a.label}，獎勵 ${costText(a.reward)}`); }
+// v96時間任務四層可玩核心:S.timed96 additive,唔懲罰缺席(錯過窗口當日可補領,週任務累計唔清零),唔改AENO比率/上限,獎勵只金幣食物
+function timed96Ensure(){ if(!S.timed96||typeof S.timed96!=="object") S.timed96={day:"",win:{},week:"",weekDays:0,weekClaimed:false,eventClaimed:"",breakClaimed:0};
+  const t=S.timed96,day=dailyKey53();
+  if(t.day!==day){ if(t.day) t.weekDays=Math.min(7,(t.weekDays||0)+1); t.day=day; t.win={}; }
+  const wk=day.slice(0,4)+"-W"+Math.floor((Date.parse(day)-Date.parse(day.slice(0,4)+"-01-01"))/604800000);
+  if(t.week!==wk){ t.week=wk; t.weekClaimed=false; } // v96累計日數唔跟週界清零,缺席唔懲罰,領完先重置
+  return t; }
+function timed96Html(){ const t=timed96Ensure(),hr=new Date().getHours();
+  const wins=[["am","🌅上午窗口",hr>=6],["pm","☀️下午窗口",hr>=12],["night","🌙夜晚窗口",hr>=18]];
+  const wknd=[0,6].includes(new Date().getDay()), evId=t.week+"-wknd";
+  const brk=Math.floor((S.dna.gen||0)/3);
+  return `<div class="core-b"><span>⏰ 時間任務（缺席唔懲罰，錯過可補領）<small>每日三窗口 · 週任務累計${t.weekDays}/3日 · ${wknd?"🎉週末限時活動開":"限時活動週末開"} · 境界突破 DNA每3代一階（現${brk}階）· 獎勵唔派AENO</small></span>`+
+   wins.map(([id,label,open])=>`<button data-timed96="${id}" ${t.win[id]||!open?"disabled":""}>${t.win[id]?"✅":open?"🎁":"🔒"}${label}</button>`).join("")+
+   `<button data-timed96="week" ${t.weekClaimed||t.weekDays<3?"disabled":""}>${t.weekClaimed?"✅週任務已領":"🎁週任務(累計3日)"}</button>`+
+   `<button data-timed96="event" ${!wknd||t.eventClaimed===evId?"disabled":""}>${t.eventClaimed===evId?"✅活動已領":"🎉限時活動"}</button>`+
+   `<button data-timed96="break" ${brk<=(t.breakClaimed||0)?"disabled":""}>⚡境界突破${brk>(t.breakClaimed||0)?"可領":"(DNA第"+((t.breakClaimed||0)*3+3)+"代)"}</button></div>`; }
+function claimTimed96(id){ const t=timed96Ensure(); let reward=null,label="";
+  if(["am","pm","night"].includes(id)){ if(t.win[id])return; t.win[id]=Date.now(); reward={gold:30,food:15}; label="時間窗口"; }
+  else if(id==="week"){ if(t.weekClaimed||t.weekDays<3)return; t.weekClaimed=true; t.weekDays=0; reward={gold:200,food:80}; label="週任務"; }
+  else if(id==="event"){ const evId=t.week+"-wknd"; if(t.eventClaimed===evId||![0,6].includes(new Date().getDay()))return; t.eventClaimed=evId; reward={gold:150}; label="限時活動"; }
+  else if(id==="break"){ const brk=Math.floor((S.dna.gen||0)/3); if(brk<=(t.breakClaimed||0))return; t.breakClaimed=brk; reward={gold:100*brk,food:50*brk}; label="境界突破第"+brk+"階"; }
+  if(!reward)return; grantRes57(reward); save(); render();
+  toast34(`🎁 ${label}領獎儀式：${costText(reward)}（唔派AENO）`); flyReward57("🎁 "+label+" +"+costText(reward)); }
 function dailyHtml57(){ const d=dailyEnsure57(), day=dailyKey53();
   const rows=d.ids.map(id=>{ const q=DAILY57.find(x=>x.id===id), pr=Math.min(q.need,dailyProg57(q)), done=!!d.claimed[id];
     return `<div class="core-b"><span>📜 契約 ${q.label} ${pr}/${q.need}<small>正常玩順手完成即自動領 · 對應${q.route} · 獎勵${costText(q.reward)}</small></span>
     <button data-daily57="${id}" ${done||pr<q.need?"disabled":""}>${done?"已自動領":pr>=q.need?"領獎勵":"未完成"}</button></div>`; }).join("");
   const allDone=d.ids.every(id=>d.claimed[id]);
-  return `<div class="core-b"><span>📜 每日3契約（明日返嚟有新3張）<small>連續登入${d.streak||0}/7日 · 正常玩順手完成即自動領，唔使打卡苦工 · 獎勵唔直接派AENO</small></span>
+  return timed96Html()+`<div class="core-b"><span>📜 每日3契約（明日返嚟有新3張）<small>連續登入${d.streak||0}/7日 · 正常玩順手完成即自動領，唔使打卡苦工 · 獎勵唔直接派AENO</small></span>
     <button id="coreCheckin57" ${d.lastCheckin===day?"disabled":""}>${d.lastCheckin===day?"今日已簽到":"🗓️簽到"}</button>
     <button id="coreChest57" ${!allDone||d.chest?"disabled":""}>${d.chest?"寶箱已開":"🎁每日寶箱(做晒3條)"}</button></div>`+rows; }
