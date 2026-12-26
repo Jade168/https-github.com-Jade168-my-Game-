@@ -247,7 +247,7 @@ addEventListener("storage",e=>{ if(e.key!==KEY||!e.newValue||!S||S.readOnly||pla
 // 現實1分鐘=2.54遊戲日，現實1小時=152遊戲日≈0.42遊戲年，現實1日=10遊戲年，離線24小時上限=10遊戲年
 const GAME_DAYS_PER_REAL_MIN=10*365/1440; // 2.535
 const gameDaysOf=realMins=>realMins*GAME_DAYS_PER_REAL_MIN;
-const gameTimeText62=realMins=>{ const d=gameDaysOf(realMins); return d>=365?`約${(d/365).toFixed(1)}遊戲年`:`約${Math.round(d)}遊戲日`; };
+const gameTimeText62=realMins=>{ const d=gameDaysOf(realMins); return d>=365?`約${Math.round(d/365).toLocaleString("en-US")}遊戲年`:`約${Math.round(d)}遊戲日`; };
 // 倉容跟人口走：每人250單位存糧存料（約夠全體食/用一段遊戲時間），倉庫等級再放大；舊式1000係4人份，人口上200倉容自動上50000，唔再爆倉假象
 const cap=()=>{ const wl=effLv75("warehouse"); return Math.round(Math.max(1000,250*(S.workers||4))*(1+wl)*Math.pow(1.06,Math.max(0,wl-20))); }; // v75 倉容按每座倉庫等級合計，新倉Lv1唔繼承舊倉等級
 // v53 拆Lv52倉容死結：Lv≤20同舊式一樣，之後倉容1.06倍/級快過升級成本1.10倍嘅底數增長起點，
@@ -400,10 +400,15 @@ function nextEraHint(){ const i=ERAS.indexOf(currentEra()); if(i>=ERAS.length-1)
   Object.entries(e.build).forEach(([id,n])=>{ if(builtCount(id)<n) miss.push("起"+BUILDINGS.find(b=>b.id===id).name); });
   return `下一時代「${e.name}」：${miss.join("、")||"就快到"}`; }
 function researchSecs(t){ const lab=maxLv75("lab"); const div=Math.min(2,(1+Math.min(0.64,lab*0.08))*buildSpeedMul(S.workerAlloc||{})); return Math.max(60,Math.round(t.secs/div)); } // v88 研究所/工人加速封頂最多快一倍，唔再Lv高就幾分鐘研發完量子科技
-function researchDurText88(secs){ const real=secs>=86400?`約${(secs/86400).toFixed(secs%86400?1:0)}日`:secs>=3600?`約${(secs/3600).toFixed(secs%3600?1:0)}小時`:secs>=60?`約${Math.round(secs/60)}分鐘`:`約${secs}秒`;
-  return `${real}（${gameTimeText62(secs/60)}）`; } // v88 按遊戲時間顯示：公開基準現實1日=遊戲10年
-// v88 建築升級計時（Peter：1級2級100級唔可能一樣咁快）：Lv1→2約1分鐘、Lv10約12分鐘、Lv20約2.3小時、Lv30約31小時、封頂7日；升級期間嗰座唔可以再升，夠鐘先真正升Lv
-const upgradeSecs88=fromLv=>Math.min(7*86400,Math.round(60*Math.pow(1.30,Math.max(0,fromLv-1))));
+function researchDurText88(secs){ const real=secs>=365*86400?`約${(secs/(365*86400)).toFixed(1)}現實年`:secs>=86400?`約${(secs/86400).toFixed(secs%86400?1:0)}日`:secs>=3600?`約${(secs/3600).toFixed(secs%3600?1:0)}小時`:secs>=60?`約${Math.round(secs/60)}分鐘`:`約${secs}秒`;
+  return `${real}（${gameTimeText62(secs/60)}）`; } // v88/v89 按遊戲時間顯示：公開基準現實1日=遊戲10年（真流速分段減速追2066、倍率保密，呢度只係公開換算）
+// v89 建築升級計時（Peter糾正：唔係封頂7日，升得高時間越長；遊戲追到2066，高級升級要幾十年遊戲時間）：
+// 時間比計清楚——公開基準現實1日=遊戲10年，所以現實2.8日=28遊戲年、5.7日=57遊戲年、12.2日=122遊戲年。
+// 無封頂、每級必定耐過上一級；增長率分段放緩（Lv<30每級×1.30、30-39×1.15、40-59×1.08、60+×1.05），
+// 唔用單一1.30衝到Lv50要266現實日嗰種失控數。例：Lv1→2約1分鐘、Lv20約2.4小時（約1遊戲年）、Lv30約1.4日（14遊戲年）、
+// Lv35約2.8日（28遊戲年）、Lv40約5.7日（57遊戲年）、Lv50約12.2日（122遊戲年）、Lv60約26.4日（264遊戲年）、Lv100約186日（約1,858遊戲年）。
+// 升級期間嗰座唔可以再升，夠鐘先真正升Lv；助手同手動同一套。
+const upgradeSecs88=fromLv=>{ let secs=60; for(let lv=1;lv<Math.max(1,fromLv);lv++) secs*=lv<30?1.30:lv<40?1.15:lv<60?1.08:1.05; return Math.round(secs); };
 const upgrading88=pl=>!!(pl&&pl.upDoneAt&&Date.now()<pl.upDoneAt);
 function startUpgrade88(b,pl,from){ const secs=upgradeSecs88(from),doneAt=Date.now()+secs*1000;
   if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; } else S.houseUp88={doneAt,to:from+1};
@@ -975,7 +980,7 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
   const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const total=S.placed.length+START_HOUSES;
-  let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️每座獨立升級，新起一律Lv.1，唔會繼承同類高等級；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。</small></div>`;
+  let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️每座獨立升級，新起一律Lv.1，唔會繼承同類高等級；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。<br>⏱升級無封頂、越高等級越耐：公開基準現實1日=遊戲10年，Lv35約2.8日（28遊戲年）、Lv40約5.7日（57遊戲年）、Lv50約12.2日（122遊戲年）。</small></div>`;
   html+=`<div class="list72-h">✅ 已建建築 ${built.length}類（撳大掣手動升級）</div>`;
   for(const b of built){ const low=lowestInst75(b.id), from=low?instLv75(low):Math.max(1,S.lv.house||2), c=costOf(b,from), ok=canAfford(c);
     const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
@@ -2153,7 +2158,7 @@ function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
       if(el) techSheet.scrollTop=Math.max(0,el.offsetTop-64); } } }
 function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   const era=currentEra();
-  techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}`+
+  techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}<br><small>⏱時間比：公開基準現實1日=遊戲10年（真流速分段減速追2066、倍率保密）；科技全鏈約7.9現實日＝約79遊戲年，量子一項5日＝50遊戲年，研究越後越長。</small>`+
     (S.research?` · 🔬研究中 ${techOf(S.research.id).name} 剩${researchDurText88(Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000)))} <button id="techCancel">取消(退半)</button>`:"");
   const cx=techSheet.querySelector("#techCancel"); if(cx) cx.onclick=cancelResearch;
   techSheet.querySelector("#techList").innerHTML=TECHS.map(t=>{
