@@ -12,7 +12,7 @@ export const SCHEMA_VERSION = 2;
 // v64 AENO 發行定案（Peter 2026-12-24 O/P段，2026-12-25批准入模擬帳；真發行/登入/母鑰最後成套）
 // 個人率定額（第1期）：聽歌0.05/分鐘上限3、廣告0.25/支上限2.5、發音0.05/題上限2.5、碎片0.1/個上限2、做滿10/日。
 // v79射擊場（Peter 2026-12-26定要有AENO、每日上限10太多，後台其他AI計算）：唔另開第五路，
-// 計入碎片路（20%池）內部重分配——普通擊倒0.001 AENO=100,000微諾、精英0.01、獸王0.05，
+// 計入碎片路（20%池）內部重分配——普通擊倒0.0015 AENO=150,000微諾、精英0.015、獸王0.075（v80實測調整，見報告），
 // 射擊場每日上限1.0（約兩章），同碎片兌換合計唔過碎片路上限2.0，每日總上限仍10，唔超發。
 // 配額定額：第1期10M→第2期5M→第3期2.5M…總量上限20M（上限唔係承諾派晒）。
 // 減半只喺該期配額派完先觸發（唔係每4年日曆減半）；派唔完剩額排隊尾、嗰期延長，唔入下一期。
@@ -24,7 +24,7 @@ export const AENO_ISSUANCE = { totalCap: 20000000, eraPools: [10000000, 5000000,
     ad:{perUnit:0.25,unit:"支",dailyCap:2.5,maxUnits:10},
     pron:{perUnit:0.05,unit:"題",dailyCap:2.5,maxUnits:50},
     fragment:{perUnit:0.1,unit:"個",dailyCap:2,maxUnits:20},
-    arena:{perUnit:0.001,unit:"擊倒單位",dailyCap:1,maxUnits:1000,parentRoute:"fragment"} },
+    arena:{perUnit:0.0015,unit:"擊倒單位",dailyCap:1,maxUnits:667,parentRoute:"fragment"} },
   dailyTotalCap: 10, nominalEraDays: 1461,
   HALVING_BASIS: "quota-exhausted-only-remainder-queues-at-tail" };
 export const state = {

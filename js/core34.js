@@ -2849,7 +2849,7 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
   if(a.role==="armor"&&mul<1) fxText78(a.x+16,a.y-12,"✦火花·換重型","#ffb35c",13);
   if(crit&&navigator.vibrate) navigator.vibrate(16);
   if(a.hp<=0&&!a.dead){ a.dead=true; arena.kills++;
-    arena.aenoUnits79=(arena.aenoUnits79||0)+(a.role==="king"?50:a.role==="elite"?10:1)*(arena.auto?0.5:1); // v79普通0.001/精英0.01/獸王0.05 AENO，微諾小數，自動走位減半
+    arena.aenoUnits79=(arena.aenoUnits79||0)+(a.role==="king"?50:a.role==="elite"?10:1)*(arena.auto?0.5:1); // v80普通0.0015/精英0.015/獸王0.075 AENO，微諾小數，自動走位減半
     arena.combo=(now-arena.comboAt<3000)?arena.combo+1:1; arena.comboAt=now;
     arena.hitStopUntil=now+(crit||a.role==="king"||a.role==="elite"?60:38);
     burst78(a.x,a.y,a.role==="king"?0xff5f7e:crit?0xffd76a:0x46e6a0,a.role==="king"?46:16,340);
@@ -3025,7 +3025,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
   const st2=arenaEnsure63(), remain=Math.max(0,CHAPTER78-arena.elapsed);
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.001).toFixed(3)}AENO(模擬)`;
+    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.0015).toFixed(3)}AENO(模擬)`;
   arena.wrap.querySelector("#arenaHp78").style.width=Math.max(0,h.hp/h.maxhp*100)+"%";
   arena.wrap.querySelector("#arenaXp78").style.width=Math.min(100,arena.xp/arena.xpNeed*100)+"%";
   const dashBtn=arena.wrap.querySelector("#arenaDash63");
@@ -3138,7 +3138,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     <h2>${reason==="clear"?"🏆 章節通關":dead?"💀 練功結束":"🏹 章節結算"} <span class="arenaGrade78">${grade}</span></h2>
     <p>擊倒 <b>${kills}</b> 隻 · 用時 <b>${mins}:${secs}</b> / 10:00 · 到達第 <b>${round}</b> 波 · Lv.${arena.level}</p>
     <p>材料 +<b>${matGain}</b>（今日 ${st.got}/240 封頂）· 剩餘血量 ${Math.max(0,Math.ceil(arena.hero.hp))}</p>
-    <p>◈ AENO模擬帳 +<b>${led79.amount.toFixed(6)}</b>（${led79.amountMicro.toLocaleString()}微諾，普通擊倒0.001/精英0.01/獸王0.05${arena.auto?"，自動走位減半":""}）· 今日射擊場 ${led79.routeIssued.toFixed(3)}/${led79.routeCap} · 今日總 ${led79.dayIssued.toFixed(3)}/${led79.dayCap} · 真AENO仍0未真發行</p>
+    <p>◈ AENO模擬帳 +<b>${led79.amount.toFixed(6)}</b>（${led79.amountMicro.toLocaleString()}微諾，普通擊倒0.0015/精英0.015/獸王0.075${arena.auto?"，自動走位減半":""}）· 今日射擊場 ${led79.routeIssued.toFixed(3)}/${led79.routeCap} · 今日總 ${led79.dayIssued.toFixed(3)}/${led79.dayCap} · 真AENO仍0未真發行</p>
     <p class="arenaSettleSkills78">${skillTxt}</p>
     <p class="arenaSettleNote78">獸潮照原玩法（城牆100%觸發），射擊場唔損城牆唔扣資源。</p>
     <div class="arenaSettleBtns78"><button id="arenaAgain78">🔁 再嚟一局</button>
