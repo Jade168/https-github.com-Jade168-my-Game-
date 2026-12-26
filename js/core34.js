@@ -328,7 +328,7 @@ function produce(mins){ claimOverflow(true); const r=rates(), c=cap(); processGo
   { const a=S.workerAlloc||{}; // v60 工人採集物種材料：採石出燧石黏土石英、農作出種子纖維、採礦出銅礦
     const add=(k,v)=>{ S.mats[k]=Math.min(999,(S.mats[k]||0)+v); };
     add("flint",(a.stone||0)*0.35*mins); add("clay",(a.stone||0)*0.3*mins); add("quartz",(a.stone||0)*0.12*mins);
-    add("seed",(a.food||0)*0.35*mins); add("fiber",(a.food||0)*0.3*mins); add("copper",(a.iron||0)*0.35*mins); } // 有位先領回溢出，唔靜默丟
+    add("seed",(a.food||0)*0.35*mins); add("fiber",(a.food||0)*0.3*mins); add("copper",(a.iron||0)*0.35*mins+(a.stone||0)*0.08*mins); } // v71 銅礦採石副產，唔使等青銅先有銅研究青銅（死結） // 有位先領回溢出，唔靜默丟
   for(const k in r){ const lim=k==="gold"?999999:c;
     // v67 離線收益封頂倉容50%（金幣300）：離線唔再一次爆幾萬溢出；倉容增長慢過產出，玩家要作取捨（升級/加工/賣）
     const gain=mins>30?Math.min(r[k]*mins,k==="gold"?300:c*0.5):r[k]*mins;
@@ -456,18 +456,19 @@ function assistantResearch(){
   const order=["stoneTools","agriculture","pottery","masonry","writing","bronze","engineering","robotics","quantum"];
   for(const id of order){ const t=techOf(id);
     if(hasTech(id)||t.req.some(r=>!hasTech(r))) continue;
-    if(matLack60(id)) return `助手等材料先研究${t.name}：${matLack60(id)}（已派工人採集）`;
-    if(!canAfford(t.cost)||!reserveOk(t.cost)) return null;
+    if(matLack60(id)) continue; // v71 等材料唔可以當完成一步擋住起建築/研究其他科技
+    if(!canAfford(t.cost)||!reserveOk(t.cost)) continue;
     pay(t.cost); for(const k in matNeed60(id)) S.mats[k]-=matNeed60(id)[k];
     const secs=researchSecs(t);
     S.research={id,doneAt:Date.now()+secs*1000,secs,mats:{...matNeed60(id)}}; S.assistant.researched++;
     return `助手開始研究 ${t.icon}${t.name}（約${secs}秒，解鎖${t.unlock}）`; }
   return null;
 }
-function assistantUpgrade(){
-  const cands=BUILDINGS.filter(b=>buildingUnlocked(b)&&builtCount(b.id)>0&&S.lv[b.id]>0&&S.lv[b.id]<20)
-    .map(b=>({b,c:costOf(b)})).filter(x=>canAfford(x.c)&&reserveOk(x.c))
-    .sort((a,b2)=>Object.values(a.c).reduce((x,y)=>x+y,0)-Object.values(b2.c).reduce((x,y)=>x+y,0));
+function assistantUpgrade(){ // v71 有目標升級：市集/生產/研究所優先，倉庫唔再胡亂升燒金；助手封頂Lv12，玩家手動無限升級照舊
+  const pri={market:100,factory:95,lab:90,farm:80,lumber:75,quarry:75,ironmine:75,sawmill:70,house:60,barracks:50,watchtower:45,arsenal:45,wall:40};
+  const cands=BUILDINGS.filter(b=>pri[b.id]&&buildingUnlocked(b)&&builtCount(b.id)>0&&S.lv[b.id]>0&&S.lv[b.id]<12)
+    .map(b=>({b,c:costOf(b)})).filter(x=>canAfford(x.c)&&reserveOk(x.c)&&(x.c.gold||0)<=Math.max(60,S.res.gold*0.2))
+    .sort((a,b2)=>(pri[b2.b.id]-S.lv[b2.b.id]*4)-(pri[a.b.id]-S.lv[a.b.id]*4));
   if(!cands.length) return null;
   const {b,c}=cands[0]; pay(c); S.lv[b.id]++;
   if(b.id==="house") syncWorkers47();
@@ -475,7 +476,7 @@ function assistantUpgrade(){
   S.placed.forEach(pl=>{ if(pl.type===b.id) pl.lv=S.lv[b.id]; });
   S.assistant.upgraded++;
   const pl=S.placed.find(pl=>pl.type===b.id); if(pl) assistJob(pl.x,pl.z,"upgrade");
-  return `助手升級咗 ${b.icon}${b.name} 到 Lv.${S.lv[b.id]}`;
+  return `助手有目標升級 ${b.icon}${b.name} 到 Lv.${S.lv[b.id]}（先市集收入/生產/科技，唔亂升倉庫）`;
 }
 function assistantWork(){
   if(!orderActive()&&!(S.assistant.autoDispatch&&["auto","build","upgrade"].includes(assistMode()))) return null;
@@ -491,25 +492,30 @@ function assistantUpgradeOne61(id){ const b=BUILDINGS.find(x=>x.id===id); if(!b|
   const pl=S.placed.find(pl=>pl.type===id); if(pl) assistJob(pl.x,pl.z,"upgrade");
   return id==="house"?`助手升級房屋到 Lv.${S.lv.house} ${houseTierName61()}，人口上限${popCap47()}`
                      :`助手升級咗 ${b.icon}${b.name} 到 Lv.${S.lv[id]}`; }
-function assistantSellSurplus66(){ // v66 Freeciv/Julius貿易式：爆倉盈餘自動賣換金，每日成交上限照舊500防刷
-  if(S.res.gold>=600) return null; // v67 金幣目標軸：金唔夠升級目標就賣盈餘補
+const marketCap71=()=>Math.max(500,Math.round(cap()*0.1)); // v71 成交上限跟倉容走，倉容幾萬時500根本清唔到爆倉
+function assistantSellSurplus66(){ // v71 爆倉先加工/賣換金，唔係升倉庫：過85%即賣，批量跟盈餘走，價遞減防印錢
+  if(Date.now()-(S.assistant.lastSell71||0)<600000) return null; // 賣一次唔好霸住助手，之後起建築升科技
   if(dailyKey53()!==S.market.day) S.market={day:dailyKey53(),vol:0};
-  if(S.market.vol>=500) return null;
-  const k=["wood","stone","food","iron"].filter(x=>S.res[x]>=cap()*0.75).sort((a,b)=>S.res[b]-S.res[a])[0];
-  if(!k||S.res[k]<50) return null;
-  const price=marketPrice(k), gross=50*price, fee=Math.ceil(gross*0.05);
-  S.res[k]-=50; S.res.gold+=gross-fee; S.market.vol+=50;
-  return `助手賣盈餘 ${k} 50 換金幣 +${gross-fee}（爆倉資源變收入，唔再浪費）`; }
+  const cap71=marketCap71(); if(S.market.vol>=cap71) return null;
+  const k=["wood","stone","food","iron"].filter(x=>(S.res[x]+(S.overflow?.[x]||0))>=cap()*0.85||(S.res.gold<1000&&(S.res[x]+(S.overflow?.[x]||0))>=cap()*0.7))
+    .sort((a,b)=>(S.res[b]+(S.overflow?.[b]||0))-(S.res[a]+(S.overflow?.[a]||0)))[0];
+  if(!k) return null;
+  const excess=Math.floor((S.res[k]+(S.overflow?.[k]||0))-cap()*0.6);
+  const qty=Math.min(500,excess,cap71-S.market.vol);
+  if(qty<50) return null;
+  const price=marketPrice(k), gross=qty*price, fee=Math.ceil(gross*0.05);
+  let left=qty; const fromRes=Math.min(left,S.res[k]); S.res[k]-=fromRes; left-=fromRes;
+  if(left>0&&S.overflow?.[k]) S.overflow[k]=Math.max(0,S.overflow[k]-left);
+  S.res.gold+=gross-fee; S.market.vol+=qty; S.assistant.lastSell71=Date.now();
+  return `助手賣爆倉盈餘 ${k} ${qty} 換金幣 +${gross-fee}（資源滿先變收入，唔升倉庫燒金）`; }
 function assistantNeeds61(){
   const sold=assistantSellSurplus66(); if(sold) return sold;
   if(builtCount("market")===0&&buildingUnlocked(BUILDINGS.find(b=>b.id==="market"))){
     const done=assistantBuildOne(BUILDINGS.find(b=>b.id==="market"));
     if(done) return done+"（金幣收入優先：先起市集收稅，先過擴倉招募）"; }
-  const c=cap(), full=["wood","stone","food","iron"].some(k=>S.res[k]+(S.overflow?.[k]||0)>=c*0.9); // 溢出領得回就唔使再擴倉，防過度升級燒資源
-  if(full&&buildingUnlocked(BUILDINGS.find(b=>b.id==="warehouse"))){ // 爆倉先擴倉，唔好溢出浪費
-    const done=builtCount("warehouse")===0?assistantBuildOne(BUILDINGS.find(b=>b.id==="warehouse"))
-                                           :assistantUpgradeOne61("warehouse");
-    if(done) return done+"（資源爆倉，助手先擴倉）"; }
+  if(builtCount("warehouse")===0&&buildingUnlocked(BUILDINGS.find(b=>b.id==="warehouse"))){
+    const done=assistantBuildOne(BUILDINGS.find(b=>b.id==="warehouse")); if(done) return done+"（起第一座倉庫）"; }
+  // v71 爆倉唔再升倉庫：上面已賣盈餘換金，加工鏈食原料；倉庫升級排最後兼封頂
   if(S.workers<popCap47()&&S.res.food>150&&(builtCount("market")>0||S.res.gold-recruitCost47().gold>=120)&&recruitPop47(true)) // 有位有糧就招人，人口唔再停喺4
     return `助手招募工人，人口 ${S.workers}/${popCap47()}（${houseTierName61()}）`;
   if(S.workers>=popCap47()){ // 人口滿：先起多幢細屋，起唔到/貴先升屋向高樓
@@ -519,16 +525,6 @@ function assistantNeeds61(){
   if(builtCount("market")===0&&buildingUnlocked(BUILDINGS.find(b=>b.id==="market"))){ // 金幣只跌唔升：起市集收稅
     const done=assistantBuildOne(BUILDINGS.find(b=>b.id==="market"));
     if(done) return done+"（金幣要有收入，市集收稅）"; }
-  // 自動探索→佔領（冷卻3分鐘，離線結算唔受冷卻限）；擠迫（冇位起嘢）先擴土
-  const now=Date.now();
-  if(_offlineOrderOverride||now-(S.assistant.lastExplore61||0)>=180000){
-    // v65 佔領唔再係建造前置，助手唔再自動俾錢佔領（Peter截圖一格725）；探索攞資源照舊
-    if(exploreTile(true)){ S.assistant.lastExplore61=now; return "助手自動探索新格攞資源（半徑內空地本身起得）"; }
-    if(hasTech("masonry")&&S.territory.r<44&&!findFreeSpot("house")&&canAfford(expandCost())&&reserveOk(expandCost())){
-      const oldR=S.territory.r; pay(expandCost()); S.territory.r=Math.min(44,S.territory.r+2);
-      S.territory.expansions++; S.dna.points+=1; S.assistant.lastExplore61=now;
-      updateShadow3D(); updateClaimPreview3D(); updateWallRing47();
-      return `助手擴土 ${oldR}→${S.territory.r}（領地擠迫，慢慢向外擴）`; } }
   return null; }
 function assistantWorkInner(){
   const mode=assistMode(); if(mode==="stop"||mode==="collect") return null;
@@ -549,10 +545,23 @@ function assistantWorkInner(){
       const b=BUILDINGS.find(x=>x.id===id), done=assistantBuildOne(b); if(done) return done; } }
   const res=assistantResearch(); if(res) return res;
   const maxPlaced={house:8,farm:3,lumber:3,quarry:3,wall:4}; // v61 屋縮細佔地，起到8幢，之後靠升級向高樓
-  for(const id of ["farm","lumber","quarry","warehouse","house","wall","barracks","watchtower","ironmine","arsenal","market","lab","factory","sawmill"]){
+  for(const id of ["farm","lumber","quarry","market","lab","ironmine","sawmill","factory","barracks","watchtower","arsenal","wall","warehouse","house"]){ // v71 先起生產/市集收入/研究所/加工，倉庫房屋排後
     const b=BUILDINGS.find(x=>x.id===id);
     if(buildingUnlocked(b)&&builtCount(id)<(maxPlaced[id]||1)){ const done=assistantBuildOne(b); if(done) return done; } }
-  return mode==="auto"?assistantUpgrade():null;
+  if(mode==="auto"){ const up=assistantUpgrade(); if(up) return up; }
+  // 探索/擴土排最後，唔再每3分鐘擋住起建築升科技
+  const now71=Date.now();
+  if(_offlineOrderOverride||now71-(S.assistant.lastExplore61||0)>=600000){
+    if(exploreTile(true)){ S.assistant.lastExplore61=now71; return "助手探索新格攞資源（起建築升科技之後先探索）"; }
+    if(hasTech("masonry")&&S.territory.r<44&&!findFreeSpot("house")&&canAfford(expandCost())&&reserveOk(expandCost())){
+      const oldR=S.territory.r; pay(expandCost()); S.territory.r=Math.min(44,S.territory.r+2);
+      S.territory.expansions++; S.dna.points+=1; S.assistant.lastExplore61=now71;
+      updateShadow3D(); updateClaimPreview3D(); updateWallRing47();
+      return `助手擴土 ${oldR}→${S.territory.r}（領地擠迫先擴）`; } }
+  // 倉庫真係最後：溢出大、賣/加工都清唔到、Lv未到12先升，唔胡亂燒金
+  const overflow71=Object.values(S.overflow||{}).reduce((a,b)=>a+b,0);
+  if(overflow71>cap()*0.2&&S.lv.warehouse>0&&S.lv.warehouse<12){ const done=assistantUpgradeOne61("warehouse"); if(done) return done+"（溢出清唔到先擴倉）"; }
+  return null;
 }
 let _offlineOrderOverride=false;
 function assistantOffline(mins){
@@ -985,9 +994,9 @@ function dailyKey53(){ const tk=todayKey(), now=Date.now();
 function marketPrice(k){ const seed=[...dailyKey53()+k].reduce((a,c)=>a+c.charCodeAt(0)*7,0);
   const base={wood:2,stone:2,iron:6,food:2}[k]||2;
   const vol=(S.market&&dailyKey53()===S.market.day)?(S.market.vol||0):0;
-  return Math.max(1,Math.round(base*(0.8+(seed%50)/100)/(1+vol/250))); } // v67 賣得越多價越跌（遞減匯率），唔變無限印錢
+  return Math.max(1,Math.round(base*(0.8+(seed%50)/100)/(1+vol/2000))); } // v71 批量賣價遞減唔即刻跌到1 // v67 賣得越多價越跌（遞減匯率），唔變無限印錢
 function tradeRes(k,sell){ if(dailyKey53()!==S.market.day){S.market={day:dailyKey53(),vol:0};}
-  if(S.market.vol>=500){toast34("交易所模擬每日成交上限500，防刷");return;}
+  if(S.market.vol>=marketCap71()){toast34(`交易所模擬每日成交上限${marketCap71()}（跟倉容走），防刷`);return;}
   const qty=50, price=marketPrice(k), gross=qty*price, fee=Math.ceil(gross*0.05);
   if(sell){ if(S.res[k]<qty){toast34("資源唔夠賣");return;} S.res[k]-=qty; S.res.gold+=gross-fee; }
   else { if(S.res.gold<gross+fee){toast34("金幣唔夠買");return;}
@@ -1624,24 +1633,6 @@ function render(){ if(!panel) return;
      <button data-up="${b.id}" ${max||!canAfford(c)||S.lv[b.id]===0?"disabled":""}>${max?"滿級":S.lv[b.id]===0?"未起":"升級 "+costText(c)+lackSuffix(c)}</button></div>`;}).join("")+
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
      <button id="coreRepair" ${!hasTech("masonry")||S.wallPct>=100||S.res.stone<40?"disabled":""}>修復 🪨40${S.res.stone<40?"（缺 🪨"+Math.ceil(40-S.res.stone)+"）":""}</button></div>`;
-  bodyEl.querySelectorAll("[data-techgo]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.techgo));
-  bodyEl.querySelectorAll("[data-new]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new));
-  bodyEl.querySelectorAll("[data-up]").forEach(el=>el.onclick=()=>{ const b=BUILDINGS.find(x=>x.id===el.dataset.up), c=costOf(b);
-    if(!canAfford(c)) return; pay(c); S.lv[b.id]++;
-    if(b.id==="house") syncWorkers47();
-    if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
-    S.placed.forEach(p=>{ if(p.type===b.id) p.lv=S.lv[b.id]; }); // 場景入面同類建築一齊升樣放大
-    save(); rebuildPlaced(); render(); toast34(b.id==="house"?`🏠 房屋升到 Lv.${S.lv.house} ${houseTierName61()}，人口上限${popCap47()}，場景已向高發展`:`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}，場景建築已更新`); });
-  const col47=bodyEl.querySelector("#coreCollect"); if(col47) col47.onclick=collectAll47;
-  bodyEl.querySelectorAll("[data-ach58]").forEach(el=>el.onclick=()=>claimAch58(el.dataset.ach58));
-  bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
-  const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
-  const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>startArena63();
-  const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
-  const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
-  const rep=bodyEl.querySelector("#coreRepair");
-  if(rep) rep.onclick=()=>{ repairWall47();
-    if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
   bodyEl.innerHTML+=`<div class="core-b"><span>🗺️ 領土半徑${S.territory.r}/44（村12→鎮20→城32→大城44） · 已探索${(S.territory.explored||[]).length}格<small>半徑內空地全部起得，唔使逐格探索佔領；探索相鄰格攞資源碎片，擴土擴大可建範圍</small></span>
     <button id="coreExplore" ${canAfford({food:30,gold:20})?"":"disabled"}>🧭探索 🌾30🪙20${lackSuffix({food:30,gold:20})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
@@ -1650,7 +1641,7 @@ function render(){ if(!panel) return;
     <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
-   <div class="core-b adv68"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限500，唔兌測試分/AENO</small></span>
+   <div class="core-b adv68"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限跟倉容走，唔兌測試分/AENO</small></span>
     ${["wood","stone","iron","food"].map(k=>`<button data-trade="${k}:1">賣${k}50@${marketPrice(k)}</button><button data-trade="${k}:0">買</button>`).join("")}</div>
    <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告歌/發音/聽歌（廣告商入駐）<small>廣告今日${(learnReset(),S.learn.ad)}/3 · 聽歌${S.learn.song||0}/3 · 打字跟讀${S.learn.pron}/5（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/3（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
     <small id="pronFeedback" style="min-height:18px">${S.learn.lastPronFeedback||""}</small></span>
@@ -1685,6 +1676,25 @@ function render(){ if(!panel) return;
   const fe=bodyEl.querySelector("#coreFragEx"); if(fe) fe.onclick=exchangeFragment;
   const sp=bodyEl.querySelector("#coreSpeak"); if(sp) sp.onclick=speakWord;
   const pr=bodyEl.querySelector("#corePron"); if(pr) pr.onclick=pronounceCheck;
+  // v71 手動掣處理器要喺innerHTML+=之後先綁，否則後加內容洗走onclick，玩家手動升級撳咗冇反應
+  bodyEl.querySelectorAll("[data-techgo]").forEach(el=>el.onclick=()=>openTechSheet(el.dataset.techgo));
+  bodyEl.querySelectorAll("[data-new]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new));
+  bodyEl.querySelectorAll("[data-up]").forEach(el=>el.onclick=()=>{ const b=BUILDINGS.find(x=>x.id===el.dataset.up), c=costOf(b);
+    if(!canAfford(c)) return; pay(c); S.lv[b.id]++;
+    if(b.id==="house") syncWorkers47();
+    if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
+    S.placed.forEach(p=>{ if(p.type===b.id) p.lv=S.lv[b.id]; }); // 場景入面同類建築一齊升樣放大
+    save(); rebuildPlaced(); render(); toast34(b.id==="house"?`🏠 房屋升到 Lv.${S.lv.house} ${houseTierName61()}，人口上限${popCap47()}，場景已向高發展`:`${b.icon}${b.name} 升到 Lv.${S.lv[b.id]}，場景建築已更新`); });
+  const col47=bodyEl.querySelector("#coreCollect"); if(col47) col47.onclick=collectAll47;
+  bodyEl.querySelectorAll("[data-ach58]").forEach(el=>el.onclick=()=>claimAch58(el.dataset.ach58));
+  bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
+  const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
+  const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>startArena63();
+  const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
+  const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
+  const rep=bodyEl.querySelector("#coreRepair");
+  if(rep) rep.onclick=()=>{ repairWall47();
+    if(S.wallPct>=100) toast34("🧱 城牆100%！獸潮將至，撳「獸潮」上城牆射擊！"); };
   } // end _rebuild53
   const tideBtn=panel.querySelector("#coreTide");
   const cd=Math.ceil((S.tideCooldownUntil-Date.now())/1000);
