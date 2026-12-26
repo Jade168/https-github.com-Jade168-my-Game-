@@ -9,9 +9,9 @@ import { GENOME_VERSION, GENOME_DOMAINS, BUDGET_CAP, createGenome, decodeGenome,
   mutateGenome, recombineGenome, genomeDelta, applyGenomeDelta, validateGenome } from "../js/foundation/genome.js";
 import { validateSave, validateCoreSave, migrationDryRun } from "../js/foundation/save-validator.js";
 
-test("flags 預設全關", () => {
+test("flags v94正式啟用全開", () => {
   assert.deepEqual({ ...FOUNDATION_FLAGS },
-    { counterRng: false, pureSim: false, genomeEngine: false, saveValidator: false });
+    { counterRng: true, pureSim: true, genomeEngine: true, saveValidator: true });
 });
 
 test("RNG 確定性向量 rngVersion=1", () => {

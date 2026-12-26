@@ -1,0 +1,113 @@
+// v94 正式啟用（Peter:唔使影子啟用,倉庫可還原,直接推上去睇bug;還原點v93 fc8596d）
+// 城防/遠征/採集小遊戲/DNA精石入主迴圈。材料入共用每日上限120,唔改AENO上限,真AENO0。
+// 存檔 additive 獨立 key,唔改舊 S 存檔結構;舊檔照用。
+import { waveFor, COUNTER } from "./waves.js";
+import { builtinCommander, validateOrders, CP_MAX } from "./commander.js";
+import { newEcoState, rollDay, grantMaterials, ECO } from "./economy.js";
+import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
+import { gatherRound, settleGather } from "./minigame.js";
+import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
+
+const KEY = "aeno_defense94";
+const dayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+let st;
+try { st = JSON.parse(localStorage.getItem(KEY)) || null; } catch { st = null; }
+if (!st || typeof st !== "object") st = { eco: newEcoState(dayKey()), materials: 0, wave: 1, wins: 0, ore: null, gen: 0, socketed: false, expSeed: 1, gatherN: 0 };
+st.eco = rollDay(st.eco || newEcoState(dayKey()), dayKey());
+const save94 = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+save94();
+
+const DIRS = ["北", "東", "南", "西"];
+const TERRAIN = { mountain: "⛰️山", river: "🌊河", snowforest: "🌲雪林" };
+let curWave = null, orders = [], expMap = null, expNode = -1, gather = null, gatherScore = 0, gatherLeft = 0;
+
+const css = document.createElement("style");
+css.textContent = `#btnDefense94{position:fixed;left:10px;bottom:110px;z-index:60;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
+#panel94{position:fixed;inset:auto 6px 6px 6px;max-height:78dvh;overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:12px;font-size:14px;display:none}
+#panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:7px 10px;margin:3px}
+#panel94 .dir{display:inline-block;width:23%;vertical-align:top;background:#16224a;border-radius:10px;padding:6px;margin:2px;box-sizing:border-box}
+#panel94 h3{margin:10px 0 4px;color:#ffd166}`;
+document.head.appendChild(css);
+const btn = document.createElement("button");
+btn.id = "btnDefense94"; btn.textContent = "🛡️城防·遠征";
+const panel = document.createElement("div"); panel.id = "panel94";
+document.body.append(btn, panel);
+btn.style.display = "none";
+setInterval(() => { const hud = document.getElementById("hud");
+  btn.style.display = hud && !hud.classList.contains("hidden") ? "" : "none"; }, 800);
+btn.onclick = () => { panel.style.display = panel.style.display === "block" ? "none" : "block"; render(); };
+
+function oreInfo() {
+  if (!st.ore) return "未有精石，去遠征採礦";
+  const d = decodeGenome("ore", st.ore);
+  return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
+}
+function render(msg = "") {
+  const w = curWave;
+  panel.innerHTML = `<b>🛡️ 城防 · ⛰️遠征 · 🧬DNA精石</b> <button id="x94">關閉</button>
+  <div>材料 ${st.materials}（今日已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap} 共用上限）· 城防勝 ${st.wins} · 下一波 ${st.wave}</div>
+  <div>${oreInfo()}</div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
+  <h3>城防（4方位，CP ${CP_MAX}）</h3>
+  ${w ? w.dirs.map(d => `<span class="dir">${DIRS[d.dir]}<br>威脅${d.threat} 陸${d.ground} 攻城${d.siege} 飛行${d.flyer} 治療${d.healer}<br>
+    <button data-ord="deploy" data-dir="${d.dir}">派守軍(2CP)</button><button data-ord="focus" data-dir="${d.dir}">集火(1CP)</button></span>`).join("")
+    + `<div>已下命令 ${orders.length} 條 <button id="builtin94">內置指揮官建議</button><button id="fight94">⚔️開打結算</button></div>`
+    : `<button id="wave94">備戰：睇預警</button>`}
+  <h3>遠征採礦（山/河/雪林，入場糧${ECO.expeditionEntryFood}由材料扣，唔夠都入得）</h3>
+  ${expMap ? expMap.map((n, i) => `<button data-node="${i}" ${i <= expNode ? "disabled" : ""}>${TERRAIN[n.terrain]} 礦${n.ore} 獸${n.beast}${i <= expNode ? "✓" : ""}</button>`).join("")
+    + `<div><button id="retreat94">撤退結算（進度${expNode < 0 ? 0 : expMap[expNode].progressPct}%，未達30%保留0）</button></div>`
+    : `<button id="exp94">出發遠征</button>`}
+  <h3>採集小遊戲</h3>
+  ${gather ? `<div>撳有礦嘅格（剩${gatherLeft}撳，得分${gatherScore}）</div>` +
+      gather.spots.map((s, i) => `<button data-spot="${i}">⛏️?</button>`).join("")
+    : `<button id="gather94">開始採集</button>`}
+  <h3>DNA 精石</h3>
+  <button id="mutate94" ${st.ore ? "" : "disabled"}>🧬異變一代</button>
+  <button id="socket94" ${st.ore ? "" : "disabled"}>${st.socketed ? "拆下精石" : "鑲入武器"}</button>
+  <div style="opacity:.7">材料唔兌換 AENO；真 AENO 仍 0（安全套最後）。</div>`;
+  panel.querySelector("#x94").onclick = () => panel.style.display = "none";
+  const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
+  on("#wave94", () => { curWave = waveFor("aeno94", st.wave); orders = []; render("預警到：邊方位威脅高就派守軍/集火"); });
+  panel.querySelectorAll("[data-ord]").forEach(b => b.onclick = () => {
+    orders.push({ type: b.dataset.ord, dir: +b.dataset.dir, target: "any", txId: `p-${Date.now()}-${orders.length}` });
+    render(`已加命令：${DIRS[+b.dataset.dir]} ${b.dataset.ord === "deploy" ? "派守軍" : "集火"}`);
+  });
+  on("#builtin94", () => { const r = builtinCommander(curWave); orders.push(...r.orders.map((o, i) => ({ ...o, txId: `b-${Date.now()}-${i}` }))); render(`指揮官報警 ${r.alerts.map(a => DIRS[a.dir] + a.threat).join(" ")}，加集火 ${r.orders.length} 條`); });
+  on("#fight94", () => {
+    const v = validateOrders({ cpLeft: CP_MAX, squads: [], txIds: [] }, orders);
+    if (!v.ok) return render("命令唔合法：" + v.reason + "（CP上限6，撳備戰重嚟）");
+    let score = 0;
+    for (const d of curWave.dirs) {
+      const dep = orders.filter(o => o.dir === d.dir && o.type === "deploy").length;
+      const foc = orders.filter(o => o.dir === d.dir && o.type === "focus").length;
+      const power = 2 + dep * 3 + foc * 1.5 + (st.socketed && st.ore ? decodeGenome("ore", st.ore).power / 50 : 0);
+      score += power - (d.threat + d.siege * 2 + d.flyer + d.healer);
+    }
+    const win = score >= 0, loot = win ? 10 + st.wave * 2 : 4;
+    const g = grantMaterials(st.eco, `defense-${dayKey()}-${st.wave}-${st.wins}`, loot, "defense");
+    st.eco = g.state; st.materials += g.granted; if (win) { st.wins++; st.wave++; }
+    curWave = null; orders = []; save94();
+    render(win ? `🏆守住！材料+${g.granted}` : `獸潮攻破部分城牆，材料+${g.granted}，再備戰`);
+  });
+  on("#exp94", () => { expMap = expeditionMap("exp" + (st.expSeed++), 5); expNode = -1; save94(); render("揀節點深入，越深礦越多獸越強，隨時撤退"); });
+  panel.querySelectorAll("[data-node]").forEach(b => b.onclick = () => { expNode = Math.max(expNode, +b.dataset.node); render(`到達節點${expNode + 1}，進度${expMap[expNode].progressPct}%`); });
+  on("#retreat94", () => {
+    const s = settleExpedition(expMap, expNode, expNode >= 4);
+    const g = grantMaterials(st.eco, `exp-${dayKey()}-${st.expSeed}`, s.loot, "expedition");
+    st.eco = g.state; st.materials += g.granted;
+    if (s.loot > 0 && !st.ore) { st.ore = createGenome("ore" + st.expSeed, "ore1", 256); st.gen = 0; }
+    expMap = null; expNode = -1; save94();
+    render(`遠征結算：礦料+${g.granted}（原始${s.raw} 進度${s.progressPct}%）${st.ore ? "，精石到手去DNA區異變/鑲嵌" : ""}`);
+  });
+  on("#gather94", () => { gather = gatherRound("g94", "r" + (++st.gatherN)); gatherScore = 0; gatherLeft = 3; save94(); render("撳3格採集"); });
+  panel.querySelectorAll("[data-spot]").forEach(b => b.onclick = () => {
+    gatherScore += gather.spots[+b.dataset.spot]; b.disabled = true; b.textContent = "⛏️" + gather.spots[+b.dataset.spot];
+    if (--gatherLeft <= 0) {
+      const g = settleGather(st.eco, "g94", gather.roundId, gatherScore);
+      st.eco = g.state; st.materials += g.granted; gather = null; save94();
+      render(`採集完：得分${gatherScore} 材料+${g.granted}`);
+    } else render(`得分${gatherScore}，剩${gatherLeft}撳`);
+  });
+  on("#mutate94", () => { const m = mutateGenome(st.ore, "mut94", "ore1", ++st.gen, 0.02); st.ore = m.genome; save94(); render(`🧬異變第${st.gen}代，翻咗${m.flips}個位點`); });
+  on("#socket94", () => { st.socketed = !st.socketed; save94(); render(st.socketed ? "精石已鑲入武器，城防加成生效" : "已拆下精石"); });
+}
+window.__aenoDefense94 = () => ({ materials: st.materials, wave: st.wave, wins: st.wins, eco: st.eco, hasOre: !!st.ore, gen: st.gen });
