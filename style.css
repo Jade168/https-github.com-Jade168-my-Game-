@@ -740,3 +740,9 @@ body.sheet-open #nextTask68,body.sheet-open #resBar68{visibility:hidden}
 .list72-locate,.list72-up-sm{min-height:48px;min-width:76px;border-radius:10px;border:1px solid var(--glass-brd);background:rgba(56,189,248,.18);color:var(--txt);font:700 13px var(--font);padding:6px 10px}
 .list72-up-sm{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none}
 .list72-locate:disabled,.list72-up-sm:disabled{opacity:.45}
+
+/* v73 一鍵領取常駐掣：主畫面右上，未領數紅點感，有獎勵先發光 */
+#claimAll73{position:fixed;right:10px;top:calc(208px + env(safe-area-inset-top,0px));z-index:59;min-height:48px;padding:10px 14px;border-radius:999px;border:1px solid var(--glass-brd);background:rgba(10,16,34,.88);color:var(--txt);font:800 14px var(--font)}
+#claimAll73.has73{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;border:none;box-shadow:0 4px 18px rgba(255,215,106,.45)}
+body.sheet-open #claimAll73,body.placing59 #claimAll73{visibility:hidden;pointer-events:none}
+@media (max-height:500px){#claimAll73{top:calc(150px + env(safe-area-inset-top,0px))}}
