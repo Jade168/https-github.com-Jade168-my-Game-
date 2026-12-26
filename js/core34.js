@@ -47,7 +47,18 @@ const TECHS = [
   { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:432000, cost:{iron:900,stone:1200,gold:3000}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
   { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:1209600, cost:{iron:3000,gold:12000}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
   { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:2592000, cost:{iron:6000,gold:30000}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
+  // v91 武器線（Peter補充：科技唔單止建築，仲有冷兵器熱兵器，越後越難）：可選支線，唔阻主線時代；
+  // 每項增傷疊加落獸潮同射擊場，研發時間/成本/材料越後越長越貴（公開基準現實1日=遊戲10年）
+  { id:"stoneSpear", name:"⚔️石矛（冷兵器）", icon:"🗡️", req:["stoneTools"], secs:1200, cost:{wood:80,stone:40}, atk:.05, unlock:"獸潮/射擊場傷害+5%", desc:"石矛狩獵守城，冷兵器起點" },
+  { id:"bow", name:"⚔️弓箭（冷兵器）", icon:"🏹", req:["stoneSpear","agriculture"], secs:10800, cost:{wood:200,food:100}, atk:.08, unlock:"獸潮/射擊場傷害+8%", desc:"弓箭遠程，城牆上射得更遠" },
+  { id:"bronzeBlade", name:"⚔️青銅劍（冷兵器）", icon:"⚔️", req:["bronze","bow"], secs:172800, cost:{iron:200,gold:500}, atk:.12, unlock:"獸潮/射擊場傷害+12%", desc:"兵工廠鍛青銅劍，保安換裝" },
+  { id:"steelBlade", name:"⚔️鋼刀鍛造（冷兵器）", icon:"🗡️", req:["bronzeBlade","writing"], secs:345600, cost:{iron:600,gold:1500}, atk:.15, unlock:"獸潮/射擊場傷害+15%", desc:"鋼刀利過青銅，鍛造工藝成形" },
+  { id:"gunpowder", name:"🔥火藥（熱兵器）", icon:"🧨", req:["engineering","steelBlade"], secs:604800, cost:{iron:1000,gold:4000}, atk:.20, unlock:"獸潮/射擊場傷害+20%", desc:"火藥出現，冷兵器時代開始過去" },
+  { id:"firearms", name:"🔥火槍（熱兵器）", icon:"🔫", req:["gunpowder"], secs:1209600, cost:{iron:2000,gold:8000}, atk:.25, unlock:"獸潮/射擊場傷害+25%", desc:"火槍列裝，射擊場武器威力大升" },
+  { id:"automatic", name:"🔥自動武器（熱兵器）", icon:"💥", req:["firearms"], secs:1814400, cost:{iron:4000,gold:16000}, atk:.30, unlock:"獸潮/射擊場傷害+30%", desc:"自動武器連射，獸潮火力壓制" },
+  { id:"energyWeapon", name:"🔥能量武器（熱兵器）", icon:"🚀", req:["quantum","automatic"], secs:2592000, cost:{iron:8000,gold:40000}, atk:.40, unlock:"獸潮/射擊場傷害+40%", desc:"量子能量武器，追向2066嘅終極火力" },
 ];
+const weaponAtk91=()=>TECHS.filter(t=>t.atk&&hasTech(t.id)).reduce((a,t)=>a+t.atk,0); // v91 武器線增傷疊加（全研發+155%）
 // 時代清單：科技＋已起建築齊先升時代，唔可以直衝科技跳過成個時代
 const ERAS = [
   { name:"原始荒野", age:"約45億年前起步", tech:[], build:{} },
@@ -68,7 +79,8 @@ const spendable67=k=>GOODS67[k]?(S.goods?.[k]||0):(S.res[k]||0)+(k==="gold"?0:(S
 const MATS60={flint:["燧石","🪨","stone","採石"],seed:["種子","🌱","food","農作"],clay:["黏土","🏺","stone","採石"],
  fiber:["植物纖維","🌿","food","農作"],copper:["銅礦","🟠","iron","採礦"],quartz:["石英","💎","stone","採石"]};
 const TECH_MAT60={stoneTools:{flint:3},agriculture:{seed:3},pottery:{clay:8},masonry:{clay:20,flint:10},
- writing:{fiber:30},bronze:{copper:30},engineering:{copper:120,quartz:60},robotics:{copper:160,quartz:240},quantum:{quartz:600}}; // v90 材料成本跟時代升，後期科技要大量物種材料，唔再幾粒就研發成功
+ writing:{fiber:30},bronze:{copper:30},engineering:{copper:120,quartz:60},robotics:{copper:160,quartz:240},quantum:{quartz:600},
+ stoneSpear:{flint:6},bow:{fiber:20},bronzeBlade:{copper:60},steelBlade:{copper:100},gunpowder:{quartz:80},firearms:{quartz:120},automatic:{quartz:240},energyWeapon:{quartz:800}}; // v90 材料成本跟時代升，後期科技要大量物種材料，唔再幾粒就研發成功
 const matNeed60=id=>TECH_MAT60[id]||{};
 const matText60=id=>Object.entries(matNeed60(id)).map(([k,v])=>`${MATS60[k][1]}${MATS60[k][0]} ${Math.floor(S.mats[k]||0)}/${v}（派${MATS60[k][3]}工人採集）`).join("、");
 const matLack60=id=>Object.entries(matNeed60(id)).filter(([k,v])=>(S.mats[k]||0)<v)
@@ -324,7 +336,7 @@ function laborMul58(id){ const job=JOB_OF58[id]; if(!job) return 1;
   return Math.min(1,have/need); }
 function security58(){ const guards=(S.workerAlloc||{}).guard||0, smiths=(S.workerAlloc||{}).smith||0;
   const def=Math.min(.5, guards*.04 + builtCount("barracks")*.06*Math.min(1,guards/Math.max(1,builtCount("barracks"))) + builtCount("watchtower")*.03);
-  const atk=Math.min(.6, smiths*.05 + builtCount("arsenal")*.08*Math.min(1,smiths/Math.max(1,builtCount("arsenal"))));
+  const atk=Math.min(2.2, smiths*.05 + builtCount("arsenal")*.08*Math.min(1,smiths/Math.max(1,builtCount("arsenal"))) + weaponAtk91()); // v91 兵工增傷+武器線增傷疊加
   return {guards,smiths,def,atk}; }
 function rates(){ const b=(1+eraBonus())*bhMul()*(isStarving()?0.7:1), a=S.workerAlloc||defaultAlloc();
   const g=id=>builtCount(id)>0?Math.pow(effLv75(id),0.65)*laborMul58(id)*(1+adjBonus58(id)):0; // v75 產出按每座Lv合計
@@ -510,7 +522,7 @@ function assistantBuildOne(b){
 }
 function assistantResearch(){
   if(S.research) return null;
-  const order=["stoneTools","agriculture","pottery","masonry","writing","bronze","engineering","robotics","quantum"];
+  const order=["stoneTools","agriculture","pottery","masonry","writing","bronze","engineering","robotics","quantum","stoneSpear","bow","bronzeBlade","steelBlade","gunpowder","firearms","automatic","energyWeapon"]; // v91 助手主線優先，武器線排後唔阻時代，玩家可手動插隊研究武器
   for(const id of order){ const t=techOf(id);
     if(hasTech(id)||t.req.some(r=>!hasTech(r))) continue;
     if(matLack60(id)) continue; // v71 等材料唔可以當完成一步擋住起建築/研究其他科技
@@ -1838,7 +1850,7 @@ function buildUI(){
   techSheet=document.createElement("section"); techSheet.id="techSheet";
   techSheet.innerHTML=`<div class="core-head"><b>🔬 科技樹 — 唔可以跳級</b>
     <button id="techClose">收起</button></div><div id="techEra"></div><div id="techList"></div>
-    <div class="build-hint">研究一次一項，按時代分段：石器約10分鐘、農業約30分鐘、製陶約2小時、砌石約6小時、青銅約1日、文字約2日、機械約5日（50遊戲年）、機器人約14日（140遊戲年）、量子約30日（300遊戲年）；全鏈約52現實日＝約524遊戲年，研究所加速最多快一倍都要約26日，唔再8日研發晒成棵科技樹；要資源＋物種材料＋遊戲時間。真流速公式保密，呢度只顯示時代。</div>`;
+    <div class="build-hint">研究一次一項，按時代分段：石器約10分鐘、農業約30分鐘、製陶約2小時、砌石約6小時、青銅約1日、文字約2日、機械約5日（50遊戲年）、機器人約14日（140遊戲年）、量子約30日（300遊戲年）；主線全鏈約52現實日＝約524遊戲年，研究所加速最多快一倍都要約26日；另有⚔️武器線石矛→弓箭→青銅劍→鋼刀→火藥→火槍→自動武器→能量武器，越後越難，全研發增傷+155%；要資源＋物種材料＋遊戲時間。真流速公式保密，呢度只顯示時代。</div>`;
   document.body.appendChild(techSheet);
   techSheet.querySelector("#techClose").onclick=()=>techSheet.classList.remove("open");
   listSheet72=document.createElement("section"); listSheet72.id="listSheet72";
@@ -2882,7 +2894,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
   arena={wrap,resize,view,hero:{x:600,y:820,r:22,hp:120,maxhp:120,face:-Math.PI/2,speed:235},
     animals:[],bullets:[],eproj:[],drops:[],fx:[],round:1,kills:0,shots:0,queue:0,spawnAt:0,last:performance.now(),
     weapon:0,lastShot:0,auto:false,joy:{x:0,y:0,id:null},keys:{},moved:0,level:1,xp:0,xpNeed:6,
-    dmgMul:1,rateMul:1,slow:0,pierceBonus:0,extraPellets:0,critBonus:0,critDmgMul:1.9,splashBonus:0,
+    dmgMul:1+weaponAtk91(),rateMul:1, // v91 射擊場傷害跟武器線科技slow:0,pierceBonus:0,extraPellets:0,critBonus:0,critDmgMul:1.9,splashBonus:0,
     rangeMul:1,bulletSpdMul:1,knock:0,defMul:1,regen:0,dashCdMul:1,thorns:0,magnetMul:1,xpMul:1,
     dropMul:1,lifesteal:0,comboBonus:0,petDps:0,markBonus:0,roarLv:0,skills:{},evolved:{},
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
