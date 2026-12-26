@@ -1884,7 +1884,25 @@ function buildingAlias74(txt){ const alias={house:["屋","房屋","高樓","住�
   market:["市集","市場"],factory:["工廠"],barracks:["保安","兵營"],arsenal:["兵工"],watchtower:["瞭望"],sawmill:["鋸木"]};
   for(const b of BUILDINGS){ if(txt.includes(b.name.split("·")[0])) return b;
     if((alias[b.id]||[]).some(a=>txt.includes(a))) return b; } return null; }
-function voiceCmd74(raw){ const txt=String(raw||"").trim(); if(!txt) return "";
+// v77 本地FAQ搜尋（助手係關鍵詞+預設答案，唔冒充開源細AI；答唔到就搜FAQ）
+const FAQ77=[
+ {k:["點玩","點開始","新手"],a:"先起房屋加人口、農田伐木採石派工人，助手會自動派工；跟住「下一步」任務做，唔使一次過學晒。"},
+ {k:["擴土","領土","半徑"],a:"撳領地→擴土，半徑+2；半徑內空地全部起得，唔使逐格佔領先起。"},
+ {k:["佔領","黑格","黑影"],a:"黑格未佔領、金邊已佔領；撳邊格選邊格，探索後佔領攞獎，唔影響建造。"},
+ {k:["金幣","冇錢","賺錢"],a:"起市集收稅、賣爆倉盈餘換金；助手會優先起市集，唔好亂升級燒金。"},
+ {k:["獸潮","守城"],a:"獸潮歸獸潮：城牆瞄準射擊加戰吼跟讀；平時去射擊場邊走邊射練功，兩樣唔撈亂。"},
+ {k:["離線","唔玩"],a:"離線收益有上限，返嚟一鍵領取；太耐唔玩領地會凍結保護。"},
+ {k:["dna","進化","變異"],a:"DNA變異唔只變色，植物動物外形跟基因參數真變，圖鑑睇返歷代。"},
+ {k:["語音","助手","講嘢"],a:"撳🎤講或者⌨️打字都得；花資源指令會先問你確認，唔會聽錯就亂使。"}];
+function faqSearch77(txt){ let best=null,bs=0;
+  for(const f of FAQ77){ const sc=f.k.filter(k=>txt.toLowerCase().includes(k)).length;
+    if(sc>bs){bs=sc;best=f;} } return bs?best.a:null; }
+let pendingVoice77=null; // 花資源語音指令要確認先執行
+function voiceCmd74(raw,viaVoice){ const txt=String(raw||"").trim(); if(!txt) return "";
+  if(pendingVoice77&&/^(確認|係|好|執行|ok)/i.test(txt)){ const fn=pendingVoice77; pendingVoice77=null; fn(); return "confirmed"; }
+  if(pendingVoice77&&/取消|唔好|算/.test(txt)){ pendingVoice77=null; voiceSay74("好，取消，冇使到資源。",false); return "cancelled"; }
+  const needConfirm=(label,fn)=>{ if(!viaVoice){ fn(); return true; }
+    pendingVoice77=fn; voiceSay74(`主人，你講「${txt}」，呢個會使資源（${label}）。講「確認」先執行，講「取消」就唔做。`,false); return false; };
   const who=assistantName74();
   const ask=(re)=>re.test(txt);
   // 問建築：即時對話框列已建等級座數＋未起，兼開清單面板，唔使玩家搵
@@ -1928,16 +1946,17 @@ function voiceCmd74(raw){ const txt=String(raw||"").trim(); if(!txt) return "";
       voiceSay74(`好，帶主角行去${bb.icon}${bb.name}。`); return "goto"; }
     if(bb){ voiceSay74(`主人，未起${bb.name}，講「起${bb.name}」我就幫你開建造。`); return "goto-none"; } }
   const b=buildingAlias74(txt);
-  if(b&&ask(/升級|升/)){ const ok=manualUpgrade72(b.id);
-    voiceSay74(ok?`好，升級咗一座${b.icon}${b.name}，各座${lvList75(b.id)}。`:`主人，${b.name}而家升唔到，睇下缺咩資源先。`); return "upgrade"; }
+  if(b&&ask(/升級|升/)){ needConfirm("升級"+b.name,()=>{ const ok=manualUpgrade72(b.id);
+    voiceSay74(ok?`好，升級咗一座${b.icon}${b.name}，各座${lvList75(b.id)}。`:`主人，${b.name}而家升唔到，睇下缺咩資源先。`); }); return "upgrade"; }
   if(b&&ask(/起|建造|建/)){ voiceSay74(`好，起${b.icon}${b.name}，方框就係一格，拖去想起嗰格再撳確認。`); startPlacing(b.id); return "build"; }
-  if(ask(/探索/)){ const ok=exploreTile(false); voiceSay74(ok?"好，探索咗一格黑影，資源入咗倉。":"主人，而家探索唔到嗰格，撳一格貼住已探索嘅黑影格再叫我。"); return "explore"; }
-  if(ask(/佔領|買地/)){ const r=claimTile(); voiceSay74(r?("好，"+r):"主人，而家佔領唔到，撳一格已探索未佔領格再叫我佔領嗰格。"); return "claim"; }
-  if(ask(/擴土|擴大|領土/)){ expandTerritory(); voiceSay74(`主人，領土半徑而家${S.territory.r}，半徑內空地全部起得。`); return "expand"; }
-  if(ask(/招募|請人|加人/)){ recruitPop47(); voiceSay74(`主人，而家工人${S.workers}人，上限${popCap47()}。`); return "recruit"; }
+  if(ask(/探索/)){ needConfirm("探索",()=>{ const ok=exploreTile(false); voiceSay74(ok?"好，探索咗一格黑影，資源入咗倉。":"主人，而家探索唔到嗰格，撳一格貼住已探索嘅黑影格再叫我。"); }); return "explore"; }
+  if(ask(/佔領|買地/)){ needConfirm("佔領",()=>{ const r=claimTile(); voiceSay74(r?("好，"+r):"主人，而家佔領唔到，撳一格已探索未佔領格再叫我佔領嗰格。"); }); return "claim"; }
+  if(ask(/擴土|擴大|領土/)){ needConfirm("擴土",()=>{ expandTerritory(); voiceSay74(`主人，領土半徑而家${S.territory.r}，半徑內空地全部起得。`); }); return "expand"; }
+  if(ask(/招募|請人|加人/)){ needConfirm("招募",()=>{ recruitPop47(); voiceSay74(`主人，而家工人${S.workers}人，上限${popCap47()}。`); }); return "recruit"; }
   if(ask(/一鍵領取|領獎|領取/)){ collectAll47(); voiceSay74("好，未領獎勵一鍵領晒啦。"); return "collect"; }
   if(ask(/射擊|射擊場/)){ voiceSay74("好，入領地射擊場，邊走邊射練功，獸潮歸獸潮唔撈亂。"); startArena63(); return "arena"; }
   if(ask(/清單/)){ openList72(); voiceSay74("建築清單開咗，已建未起一頁睇晒，面板可以上下拖拉長拉短。"); return "list"; }
+  const faq=faqSearch77(txt); if(faq){ voiceSay74("主人，"+faq); return "faq"; }
   voiceSay74(`主人，我係${who}。你可以咁叫我：「有咩建築幾多級」「資源幾多」「升級市集」「起農田」「探索」「佔領」「擴土」「招募」「一鍵領取」「帶我去打獵」「去城牆睇外面」「去市集」「有幾多AENO」。`);
   return "help"; }
 let voiceRec75=null,voiceListening75=false,voiceLangIdx75=0;
@@ -1947,19 +1966,28 @@ function setVoiceBtn75(){ const btn=document.getElementById("voiceBtn74"); if(!b
   btn.classList.toggle("listening75",voiceListening75); }
 function stopVoice75(){ voiceListening75=false; setVoiceBtn75();
   try{ voiceRec75&&voiceRec75.stop(); }catch{} }
-function startVoice75(){ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let voiceServiceFail77=0;
+async function startVoice75(){ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!voiceBox74) buildVoice74();
   voiceBox74.classList.remove("typing75"); voiceBox74.classList.add("open");
   if(voiceListening75){ stopVoice75(); voiceSay74("好，停低唔聽啦。再撳🎤就講。",false); return; }
   if(!window.isSecureContext){ voiceSay74("主人，語音識別要HTTPS安全網址先用得；撳⌨️打字一樣即時答。",false); return; }
-  if(!SR){ voiceSay74("主人，呢部機瀏覽器冇內置語音識別（Chrome/Android支援最好）。撳⌨️打字畀我，一樣即時答同指揮。",false); return; }
+  if(!SR){ voiceSay74("主人，呢部機瀏覽器冇內置語音識別。打字畀我，一樣即時答同指揮。",false);
+    voiceBox74.classList.add("typing75"); return; }
+  if(voiceServiceFail77&&Date.now()-voiceServiceFail77<600000){ // 唔反覆報網絡，直接打字
+    voiceSay74("主人，呢個瀏覽器語音服務用唔到，唔再試啦，打字畀我一樣指揮。用Chrome開先再試語音。",false);
+    voiceBox74.classList.add("typing75"); voiceBox74.querySelector("#voiceInput74")?.focus(); return; }
   try{ speechSynthesis.cancel(); }catch{} // 唔好助手把聲自己聽返自己
   const r=new SR(); voiceRec75=r;
   r.lang=VOICE_LANGS75[Math.min(voiceLangIdx75,VOICE_LANGS75.length-1)];
+  // v77 processLocally優先：瀏覽器有本地模型就本地識別，唔經雲端唔報network
+  try{ if(SR.available){ const av=await Promise.race([SR.available({langs:[r.lang],processLocally:true}),
+      new Promise(res=>setTimeout(()=>res("unavailable"),1500))]);
+    if(av==="available") r.processLocally=true; } }catch{}
   r.interimResults=true; r.continuous=false; r.maxAlternatives=3;
   let finalText="",heard="",done=false;
   const finish=()=>{ if(done)return; done=true; voiceListening75=false; setVoiceBtn75();
-    const t=(finalText||heard).trim(); if(t) voiceCmd74(t); };
+    const t=(finalText||heard).trim(); if(t) voiceCmd74(t,true); };
   r.onstart=()=>{ voiceListening75=true; setVoiceBtn75();
     voiceSay74("主人，我聽緊，講啦：例如「有咩建築幾多級」「升級市集」「帶我去打獵」。",false); };
   r.onresult=e=>{ let interim="";
@@ -1978,6 +2006,7 @@ function startVoice75(){ const SR=window.SpeechRecognition||window.webkitSpeechR
         "🎤 呢個語言設定唔得，自動換"+VOICE_LANGS75[voiceLangIdx75]+"再聽…";
       setTimeout(startVoice75,250); return; }
     done=true; voiceListening75=false; setVoiceBtn75();
+    if(err==="network"||err==="service-not-allowed") voiceServiceFail77=Date.now();
     const online=navigator.onLine!==false;
     const msg={"not-allowed":"瀏覽器未俾咪高峰權限：撳網址列🔒/網站設定→咪高峰→允許，再撳🎤。",
       "service-not-allowed":"呢個瀏覽器語音服務唔俾用（Edge常見），用Chrome開遊戲講嘢，或者撳⌨️打字。",
@@ -2245,9 +2274,19 @@ function startTide(auto,practice=false){ if(tide) return;
   wc.innerHTML=`📣 戰吼跟讀：<b>${beast.name} ${beast.en}</b>
     <input id="wcInput" placeholder="打獸名/英文" autocomplete="off"><button id="wcBtn">喊!</button>
     <button id="wcMic">🎤</button>`;
-  const shout=txt=>{ const ok=txt&& (txt.includes(beast.name)||txt.toLowerCase().includes(beast.en.toLowerCase().split(" ").pop()));
-    if(ok){ tide.dmgMul=Math.min(1.95,1.5+0.15*traitN("夜眼")); wc.innerHTML=`📣 戰吼成功！弱點標記，傷害+${Math.round((tide.dmgMul-1)*100)}%`; }
-    else wc.innerHTML="📣 戰吼未中，照打都得（唔係通關門檻）"; };
+  const sim77=(a,b)=>{ a=String(a||"").toLowerCase().replace(/[^a-z\u4e00-\u9fff]/g,"");
+    b=String(b||"").toLowerCase().replace(/[^a-z\u4e00-\u9fff]/g,"");
+    if(!a||!b) return 0; if(a.includes(b)||b.includes(a)) return 1;
+    const dp=Array.from({length:b.length+1},(_,i)=>i);
+    for(let i=1;i<=a.length;i++){ let prev=dp[0]; dp[0]=i;
+      for(let j=1;j<=b.length;j++){ const t=dp[j];
+        dp[j]=Math.min(dp[j]+1,dp[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=t; } }
+    return Math.max(0,1-dp[b.length]/Math.max(a.length,b.length)); };
+  const shout=txt=>{ const sim=Math.max(sim77(txt,beast.name),sim77(txt,beast.en));
+    const pct=Math.round(sim*100), ok=sim>=0.4; // 發音相似度40%合格（測試）
+    if(ok){ tide.dmgMul=Math.min(1.95,1.5+0.15*traitN("夜眼"));
+      wc.innerHTML=`📣 戰吼成功！發音相似度${pct}%（測試，40%合格）弱點標記，傷害+${Math.round((tide.dmgMul-1)*100)}%`; }
+    else wc.innerHTML=`📣 戰吼未中，發音相似度${pct}%（測試，40%合格），照打都得`; };
   wc.querySelector("#wcBtn").onclick=()=>shout(wc.querySelector("#wcInput").value.trim());
   wc.querySelector("#wcMic").onclick=()=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){ toast34("呢部機唔支援語音跟讀，用打字啦"); return; }
