@@ -1272,7 +1272,7 @@ function playJingle56(slot,durSec){ // 回傳stop函數；真音檔優先，冇�
 function restoreBtn56(sel,label){ document.querySelectorAll(sel).forEach(b=>{ b.disabled=false; b.textContent=label; }); }
 async function watchAdSim(btn){ learnReset();
   if(adRunning53){ toast34("📺 廣告歌播放中，唔可以並行"); return; }
-  if(S.learn.ad>=3){toast34("廣告歌今日已聽3次上限（20小時滾動窗，撥鐘唔重置）");return;}
+  if(S.learn.ad>=10){toast34("廣告歌今日已聽10支上限（定案廣告路2.5/日）（20小時滾動窗，撥鐘唔重置）");return;}
   const slots=await loadAdSlots56(); const slot=slots[S.learn.ad%slots.length];
   adRunning53=true; const DUR=15; let n=DUR;
   document.querySelectorAll("#qAd,#coreAd").forEach(b=>{b.disabled=true;b.textContent=`📺${slot.title} ${n}s…`;});
@@ -1289,9 +1289,9 @@ async function watchAdSim(btn){ learnReset();
 let songRunning55=false;
 async function listenSongSim(btn){ learnReset();
   if(songRunning55){ toast34("🎵 廣告歌播放中，唔可以並行"); return; }
-  if((S.learn.song||0)>=3){ toast34("🎵 聽歌今日已3次上限（20小時滾動窗）"); return; }
+  if((S.learn.song||0)>=60){ toast34("🎵 聽歌今日已60分鐘上限（定案聽歌路3.0/日）"); return; }
   const slots=await loadAdSlots56(); const slot=slots[(S.learn.song||0)%slots.length];
-  songRunning55=true; const DUR=15; let n=DUR;
+  songRunning55=true; const DUR=60; // v81一首計1分鐘，60首=60分鐘先到定案上限3.0，舊15秒×3次只得0.0375唔合理 let n=DUR;
   document.querySelectorAll("#coreSong").forEach(b=>{b.disabled=true;b.textContent=`🎵${slot.title} ${n}s…`;});
   toast34(`🎵 廣告歌播放中：《${slot.title}》— ${slot.advertiser}｜${slot.lyric||""}（廣告商入駐位）`);
   const stop=playJingle56(slot,DUR);
@@ -1304,7 +1304,7 @@ async function listenSongSim(btn){ learnReset();
   const wd=setTimeout(()=>{ if(songRunning55) finish(); },(DUR+10)*1000); }
 // v55 碎片兌換實作：1碎片→5測試分，每日兌3次；上限滿唔扣碎片
 function exchangeFragment(){ learnReset();
-  if((S.learn.fragEx||0)>=3){ toast34("🧩 碎片兌換今日已3次上限（20小時滾動窗）"); return; }
+  if((S.learn.fragEx||0)>=20){ toast34("🧩 碎片兌換今日已20個上限（定案碎片路2.0/日）（20小時滾動窗）"); return; }
   if(S.fragments<1){ toast34("🧩 冇碎片：探索格/機器人/守城先有"); return; }
   if(testPtsDailySummary().remaining<5){ toast34("🧩 今日測試分已近300上限，唔扣碎片，聽日再兌"); return; }
   S.fragments--; S.learn.fragEx=(S.learn.fragEx||0)+1;
@@ -1321,8 +1321,8 @@ function pronounceCheck(){ learnReset();
   const cdLeft=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
   if(cdLeft>0){ pronFeedback55(`❌ 冷卻中，${cdLeft}秒後再試（撳🔊聽清楚先打）`,false);
     toast34(`🗣️ 錯答冷卻中，${cdLeft}秒後再試`); return; }
-  if(S.learn.pron>=5){ pronFeedback55("今日5次上限已到，聽日再練",false);
-    toast34("打字跟讀佔位模擬今日5次上限（20小時滾動窗）"); return; }
+  if(S.learn.pron>=50){ pronFeedback55("今日50題上限已到，聽日再練",false);
+    toast34("打字跟讀佔位模擬今日50題上限（20小時滾動窗）"); return; }
   const w=WORDS[(S.learn.word||0)%WORDS.length];
   const inp=bodyEl.querySelector("#pronInput"); const txt=(inp?inp.value:"").trim().toLowerCase();
   if(!txt){ pronFeedback55("❌ 未打字：撳🔊聽音，打英文答案再交",false); return; }
@@ -2179,7 +2179,7 @@ function render(){ if(!panel) return;
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
    <div class="core-b adv68"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限跟倉容走，唔兌測試分/AENO</small></span>
     ${["wood","stone","iron","food"].map(k=>`<button data-trade="${k}:1">賣${k}50@${marketPrice(k)}</button><button data-trade="${k}:0">買</button>`).join("")}</div>
-   <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告歌/發音/聽歌（廣告商入駐）<small>廣告今日${(learnReset(),S.learn.ad)}/3 · 聽歌${S.learn.song||0}/3 · 打字跟讀${S.learn.pron}/5（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/3（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
+   <div class="core-b" id="coreLearnRow"><span>📺🗣️ 廣告歌/發音/聽歌（廣告商入駐）<small>廣告今日${(learnReset(),S.learn.ad)}/10 · 聽歌${S.learn.song||0}/60分鐘 · 打字跟讀${S.learn.pron}/50（唔係真發音評分，真STT留伺服器套）· 碎片兌換${S.learn.fragEx||0}/20（1碎片→5測試分）· 聽音打英文，意思：${WORDS[(S.learn.word||0)%WORDS.length][1]}（答案唔喺屏度）</small>
     <small id="pronFeedback" style="min-height:18px">${S.learn.lastPronFeedback||""}</small></span>
     <button id="coreAd">睇廣告歌</button><button id="coreSong">🎵聽廣告歌</button>
     <button id="coreFragEx" ${S.fragments<1?"disabled":""}>🧩碎片兌換（有${S.fragments}）</button>
@@ -3201,7 +3201,7 @@ const DAILY57=[
  {id:"expand1",label:"擴土1次",w:4,route:"碎片路",cur:()=>S.territory.expansions||0,need:1,reward:{stone:80}},
  {id:"dna1",label:"DNA變異1代",w:4,route:"—",cur:()=>S.dna.gen||0,need:1,reward:{gold:60}},
  {id:"collect1",label:"一鍵收集(溢出領回)",w:8,route:"—",cur:()=>Object.keys(S.overflow||{}).length,need:1,abs:true,reward:{wood:30}},
- {id:"song3",label:"聽廣告歌3首做滿",w:5,route:"聽歌30%上限3.0",cur:()=>(learnReset(),S.learn.song||0),need:3,abs:true,reward:{gold:60}},
+ {id:"song3",label:"聽廣告歌3首",w:5,route:"聽歌30%上限3.0",cur:()=>(learnReset(),S.learn.song||0),need:3,abs:true,reward:{gold:60}},
 ];
 function dailyEnsure57(){ const day=dailyKey53();
   if(!S.daily57||typeof S.daily57!=="object") S.daily57={day:"",ids:[],base:{},claimed:{},chest:false,streak:0,lastCheckin:""};
