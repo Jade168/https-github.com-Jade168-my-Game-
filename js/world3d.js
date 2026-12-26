@@ -4,7 +4,8 @@ import { TOON_RAMP, toonMaterial as toon } from "./toon.js"; // 第 2 步：全�
 import { painted, leafCardTexture, grassCardTexture, treelineTexture } from "./paint.js"; // Phase3 葉團／草叢貼片＋遠景剪影 // 第 3 步：canvas 手繪／漸變貼圖
 import { createHeightField, buildTerrain } from "./terrain.js"; // 新第 2 步：起伏手繪地形
 import { makeClouds } from "./clouds.js";
-import { seasonalPlanet, seasonForPlanet } from "./seasons.js"; // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
+import { seasonalPlanet, seasonForPlanet } from "./seasons.js";
+import { makeInstanced83, modelReady83 } from "./models83.js"; // v83 Bob裝飾（小屋/雪松/灌木instancing） // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
 
 const SKY_VERT = `
 varying vec3 vPos;
@@ -234,6 +235,7 @@ function decorateIsland(group, rawPlanet) {
 
   const decor = new THREE.Group();
   group.add(decor);
+  const bobT83 = { cottage: [], pine: [], shrub: [] }; // v83 裝飾instancing收集，種子RNG順序不變
 
   // Phase2 動漫小屋：雙坡屋頂（唔再係金字塔）＋屋簷出挑＋屋脊＋三角山牆＋
   // 窗框十字格＋窗台＋百葉＋門框拱頂＋門階＋角柱——建築要讀得出係畫出嚟嘅屋
@@ -284,8 +286,12 @@ function decorateIsland(group, rawPlanet) {
     return g;
   }
   function house(x, z, s, rotY) {
+    const wall = pick(wallMats), roof = pick(roofMats); // RNG順序保留，Bob版都照抽
+    if (modelReady83("cottage")) { // v83 裝飾屋用Bob小屋instanced
+      bobT83.cottage.push({ x, y: heightAt(x, z), z, rot: rotY, s: 4.6 * s });
+      return;
+    }
     const h = new THREE.Group();
-    const wall = pick(wallMats), roof = pick(roofMats);
     const found = box(3.5, 0.42, 3.1, stoneMat, true); // 石基座
     found.position.y = 0.21; h.add(found);
     const body = box(3.2, 2.2, 2.8, wall, true);
@@ -417,6 +423,12 @@ function decorateIsland(group, rawPlanet) {
     return br;
   }
   function tree(x, z, kindT) {
+    if (kindT === "pine" && modelReady83("pine")) { // v83 雪松用Bob模型instanced
+      for (let i = 0; i < 9; i++) rand(); // 食返舊松樹嘅RNG次數，後面佈置唔移位
+      const sc = rng(0.62, 0.95), rot = rng(0, Math.PI * 2);
+      bobT83.pine.push({ x, y: heightAt(x, z), z, rot, s: 5.2 * sc });
+      return;
+    }
     const t = new THREE.Group();
     // 彎樹幹：兩段錯位圓柱＋樹根喇叭口
     const root = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.48, 0.5, 8), trunkMat);
@@ -533,9 +545,14 @@ function decorateIsland(group, rawPlanet) {
   }
   // 灌木：屋邊／路邊深淺葉團
   function bush(x, z) {
+    const rot = rng(0, Math.PI);
+    if (modelReady83("shrub")) { // v83 灌木用Bob模型instanced
+      pick(season.leaf); // 食返舊灌木RNG，佈置唔移位
+      bobT83.shrub.push({ x, y: heightAt(x, z), z, rot, s: 1.45 });
+      return;
+    }
     // Phase3 灌木都用葉團貼片（深＋主＋高光三簇交叉）
     const b = new THREE.Group();
-    const rot = rng(0, Math.PI);
     addCluster(b, cardMat(season.leafDark, 0), -0.35, 0.48, 0, 1.35, 1.05, rot);
     addCluster(b, cardMat(pick(season.leaf), 1), 0.32, 0.58, 0.12, 1.45, 1.15, rot + 0.7);
     addCluster(b, cardMat(season.leafLight, 0), 0.05, 0.92, -0.05, 1.0, 0.8, rot + 1.4);
@@ -570,6 +587,10 @@ function decorateIsland(group, rawPlanet) {
     bush(x, z);
   }
   flushCards(); // Phase3 葉團貼片一次過 instanced 落場
+  for (const nm of ["cottage", "pine", "shrub"]) { // v83 Bob裝飾各一個InstancedMesh
+    const inst = makeInstanced83(nm, bobT83[nm]);
+    if (inst) decor.add(inst);
+  }
   // 水晶簇
   for (let i = 0; i < 7; i++) {
     const a = rand() * Math.PI * 2;

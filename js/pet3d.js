@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { loadModel83, makeSkinned83, MODELS83_OFF } from "./models83.js"; // v83 Bob狼/狐助手
 // 註：狐狸唔用 toon.js（第 3 輪修復）——第 2 步（v21）曾將 Fox GLB 轉做 MeshToonMaterial，
 // 結果成隻變全黑剪影。破案：Fox.glb 嘅 primitive 根本冇 NORMAL 屬性
 // （得 JOINTS_0／POSITION／TEXCOORD_0／WEIGHTS_0），MeshStandardMaterial 容忍到
@@ -42,6 +43,21 @@ export function hasPetModel(species) { return !!MODELS[species]; }
 export async function createPetModel(assistant) {
   const spec = MODELS[assistant.species];
   if (!spec) return null;
+  // v83：狼用真Bob狼、狐用Bob狐（骨骼idle/walk/run）；載入失敗退回下面舊fox.glb路
+  if (!MODELS83_OFF && (assistant.species === "wolf" || assistant.species === "fox")) {
+    await loadModel83(assistant.species);
+    const ctl = makeSkinned83(assistant.species, { h: spec.height });
+    if (ctl) {
+      return {
+        object: ctl.object,
+        setLocomotion(speed01) {
+          ctl.play(speed01 < 0.06 ? "idle" : speed01 < 0.72 ? "walk" : "run");
+        },
+        update(dt) { ctl.update(dt); },
+        dispose() { ctl.dispose(); }
+      };
+    }
+  }
 
   const gltf = await loadPetGltf(spec.url);
   const model = cloneSkinned(gltf.scene);

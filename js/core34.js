@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { JOBS, defaultAlloc, sanitizeAlloc, adjustAlloc, autoAlloc, allocIdle, GATHER, buildSpeedMul } from "./workers.js";
 import { state as mainState, addTestPts, loadState, issueSimAeno, aenoLedgerSummary, testPtsDailySummary, TEST_MODE } from "./state.js";
-import { toast as uiToast } from "./ui.js"; // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
+import { toast as uiToast } from "./ui.js";
+import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js"; // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
   { id:"house", name:"房屋·高樓", icon:"🏠", desc:"人口上限（升級向高樓發展）", tech:"fire", base:{wood:60,stone:40}, foot:0.8 }, // v61 屋唔使咁大：佔地1.6→1.0，版圖細都起到，靠升級向高樓要人口
@@ -753,23 +754,29 @@ function cyl(g,rt,rb,h,c,x=0,y=0,z=0,seg=10){ const m=new THREE.Mesh(geo82(`c${r
   m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; }
 function cone(g,r,h,c,x=0,y=0,z=0,seg=4){ const m=new THREE.Mesh(geo82(`k${r},${h},${seg}`,()=>new THREE.ConeGeometry(r,h,seg)),mat(c));
   m.position.set(x,y,z); m.rotation.y=Math.PI/4; m.castShadow=true; g.add(m); return m; }
-function labelSprite(text){ if(LABC82[text]){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:LABC82[text],depthTest:false,transparent:true}));
-    sp.scale.set(2.7,0.68,1); sp.renderOrder=20; return sp; } // v82 標籤貼圖圖集式快取，同字唔重畫
+function labelSprite(text){ if(LABC82[text]){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:LABC82[text],depthTest:true,transparent:true,opacity:0.94}));
+    sp.scale.set(2.4,0.6,1); sp.renderOrder=4; return sp; } // v82 標籤貼圖圖集式快取，同字唔重畫
   const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
   const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(8,8,240,48,24); x.fill();
   x.fillStyle="#fff"; x.font="bold 26px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
   const tex=new THREE.CanvasTexture(cv); LABC82[text]=tex;
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
-  sp.scale.set(2.7,0.68,1); sp.renderOrder=20; return sp; } // v74 標籤放大補返
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:true,transparent:true,opacity:0.94}));
+  sp.scale.set(2.4,0.6,1); sp.renderOrder=4; return sp; } // v74 標籤放大補返
 // 每種建築唔同樣，玩家一眼知建咗咩
-function makeBuildingMesh(type,lv){
+let farmSpots83=[]; // v83 農田作物instancing收集（rebuildPlaced一次過出）
+function makeBuildingMesh(type,lv,forGhost83=false){
   const g=new THREE.Group();
-  const plat=type==="house"?2.3:3.4;
+  const plat=type==="house"?(modelReady83("cottage")?3.2:2.3):3.4;
+  let bobH83=0;
+  const bob83=(name,w)=>{ const m=makeStatic83(name,{w}); if(!m) return false;
+    m.position.y=0.24; g.add(m); bobH83=0.24+m.userData.height83; return true; }; // v83 Bob建築，1 draw call
   const cat82={house:0xe4572e,farm:0x57c46a,lumber:0x8a5a3b,sawmill:0x8a5a3b,quarry:0x8d99ae,ironmine:0xd98a4a,warehouse:0x4a90d9,lab:0x4a6fd9,market:0xff8fa3,factory:0x5b6470,wall:0x7e8a9c,watchtower:0xe4572e,barracks:0xff5f7e,arsenal:0xff8c42}[type]||0x9a8f7a;
   bx(g,plat,0.24,plat,0x9a8f7a,0,0.12,0); ao82(g,plat*1.25,plat*1.25,0.255,0.22);
   bx(g,plat,0.1,0.34,cat82,0,0.29,plat/2-0.17); bx(g,0.34,0.1,plat,cat82,plat/2-0.17,0.29,0); // v82 地面分區邊線+功能色，屋頂/簷口同色系辨識
   if(type==="house"){ // v61 屋縮細佔地、向高樓發展：茅屋1層→摩天16層，底盤細、向上要人口
     const tier=houseTier61(lv||2), floors=tier[3], fh=floors<=2?1.35:0.92, W=floors<=2?1.9:1.65;
+    if(floors<=3&&bob83("cottage",2.9)){ /* v83 低層屋用Bob小屋，高樓保留向高發展外觀 */ }
+    else {
     const wallC=[0xfff1d6,0xf3d9ae,0xd8cfc0,0xc9d6e8,0xaebfd8,0x8fa8c8][HOUSE_TIERS61.indexOf(tier)]||0xfff1d6;
     for(let f=0;f<floors;f++){ bx(g,W,fh,W*0.92,wallC,0,0.24+fh/2+f*fh,0);
       const cols=floors<=2?2:3;
@@ -779,9 +786,13 @@ function makeBuildingMesh(type,lv){
       if(S&&S.dna&&S.dna.gen>0) roof.material=new THREE.MeshLambertMaterial({color:new THREE.Color(`hsl(${dnaGenomeCurrent70().building.roofHue},60%,48%)`)}); }
     else { bx(g,W+0.25,0.22,W*0.92+0.25,0x5b6470,0,topY+0.11,0);
       if(floors>=9) cyl(g,0.05,0.09,1.3,0xd7dde8,0,topY+0.85,0,6); } // 高樓天線
-    bx(g,0.5,0.95,0.08,0x7a4a2b,0,0.72,W*0.46+0.04); }
+    bx(g,0.5,0.95,0.08,0x7a4a2b,0,0.72,W*0.46+0.04); } }
   else if(type==="farm"){ bx(g,3.1,0.3,3.1,0x6b4a2f,0,0.32,0);
-    for(let i=0;i<4;i++){ bx(g,2.9,0.16,0.42,0x54381f,0,0.52,-1.15+i*0.76);
+    if(modelReady83("wheat")&&modelReady83("pumpkin")&&!forGhost83) farmSpots83.push(g); // v83 作物喺rebuildPlaced instanced一次過出
+    else if(modelReady83("wheat")&&modelReady83("pumpkin")){ // 預覽ghost直接放作物
+      for(const [nm,w,x,z,r] of [["wheat",1.9,-0.85,-0.75,0.4],["wheat",1.9,0.9,-0.85,2.2],["pumpkin",1.8,0.15,0.85,1.1]]){
+        const m=makeStatic83(nm,{w}); m.position.set(x,0.45,z); m.rotation.y=r; g.add(m); } }
+    else for(let i=0;i<4;i++){ bx(g,2.9,0.16,0.42,0x54381f,0,0.52,-1.15+i*0.76);
       for(let j=0;j<5;j++) cone(g,0.17,0.62,j%2?0xf2c94c:0x57c46a,-1.15+j*0.58,0.85,-1.15+i*0.76,6); } }
   else if(type==="lumber"){ bx(g,2.3,1.25,1.9,0xb08954,0,0.86,0); cone(g,1.95,0.95,0x6b4a2f,0,1.95,0);
     for(let i=0;i<3;i++){ const log=cyl(g,0.27,0.27,1.7,0x8a5a3b,-1.15,0.42+i*0.42,0.85,9); log.rotation.z=Math.PI/2; }
@@ -795,16 +806,16 @@ function makeBuildingMesh(type,lv){
     bx(g,0.12,0.08,2.0,0x39404d,-0.35,0.3,0.75); bx(g,0.12,0.08,2.0,0x39404d,0.35,0.3,0.75);
     bx(g,0.95,0.55,0.8,0x7a4a2b,0,0.62,1.05); const ore=new THREE.Mesh(new THREE.DodecahedronGeometry(0.34,0),mat(0xd98a4a));
     ore.position.set(0,1.0,1.05); g.add(ore); }
-  else if(type==="warehouse"){ bx(g,2.9,1.9,2.5,0xd9a05b,0,1.18,0); cone(g,2.45,1.05,0x4a90d9,0,2.65,0);
+  else if(type==="warehouse"){ if(!bob83("warehouse",3.3)){ bx(g,2.9,1.9,2.5,0xd9a05b,0,1.18,0); cone(g,2.45,1.05,0x4a90d9,0,2.65,0);
     bx(g,1.15,1.35,0.1,0x6b4a2f,0,0.92,1.28); bx(g,0.09,1.35,0.12,0x39404d,0,0.92,1.3);
-    for(const [x,z] of [[-1.35,1.0],[1.35,1.0],[1.35,0.25]]) cyl(g,0.34,0.38,0.85,0xa9743f,x,0.66,z,10); }
+    for(const [x,z] of [[-1.35,1.0],[1.35,1.0],[1.35,0.25]]) cyl(g,0.34,0.38,0.85,0xa9743f,x,0.66,z,10); } }
   else if(type==="wall"){ bx(g,3.5,1.9,0.85,0x9aa5b5,0,1.18,0);
     for(let i=0;i<5;i++) bx(g,0.5,0.55,0.9,0x7e8a9c,-1.45+i*0.72,2.4,0);
     bx(g,0.75,2.5,1.05,0x8d99ae,-1.85,1.45,0); bx(g,0.75,2.5,1.05,0x8d99ae,1.85,1.45,0);
     cone(g,0.62,0.6,0xe4572e,-1.85,3.0,0); cone(g,0.62,0.6,0xe4572e,1.85,3.0,0); }
-  else if(type==="lab"){ bx(g,2.5,1.8,2.3,0xe8f4ff,0,1.15,0); cone(g,2.2,1.0,0x4a6fd9,0,2.55,0);
-    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),mat(0x7ef0ff)); orb.position.set(0,3.35,0); g.add(orb);
+  else if(type==="lab"){ if(!bob83("lab",3.3)){ bx(g,2.5,1.8,2.3,0xe8f4ff,0,1.15,0); cone(g,2.2,1.0,0x4a6fd9,0,2.55,0);
     bx(g,0.7,1.1,0.1,0x2b3a67,0,0.8,1.18); bx(g,0.9,0.6,0.08,0xbfeaff,0,1.65,1.18); }
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),mat(0x7ef0ff)); orb.position.set(0,Math.max(3.35,bobH83+0.55),0); g.add(orb); }
   else if(type==="market"){ bx(g,3.0,0.25,2.6,0x9a8f7a,0,0.35,0);
     for(const [x,z] of [[-1.3,-1],[1.3,-1],[-1.3,1],[1.3,1]]) bx(g,0.16,1.7,0.16,0x7a4a2b,x,1.2,z);
     const awn=bx(g,3.3,0.16,2.9,0xe4572e,0,2.15,0); awn.rotation.z=0.08;
@@ -825,7 +836,7 @@ function makeBuildingMesh(type,lv){
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
   const b=BUILDINGS.find(x=>x.id===type);
-  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
+  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
   // v55 建築變異標記：DNA代數>0，屋頂浮一粒跟變異色相嘅光球，代數越高越大
   if(S&&S.dna&&S.dna.gen>0){ const hue=((+S.dna.hue||160)%360+360)%360;
     const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22+Math.min(0.3,S.dna.gen*0.03),14,10),
@@ -837,23 +848,44 @@ function makeBuildingMesh(type,lv){
 const bridge=()=>window.__aenoScene||null;
 const groundY=(x,z)=>{ const br=bridge(); const w=br&&br.getWorld(); return w&&w.heightAt?w.heightAt(x,z):0; };
 function disposeObj(root,clonedMats=false){ if(!root) return;
-  root.traverse(o=>{ if(o.geometry&&!Object.values(GEOC82).includes(o.geometry)) o.geometry.dispose(); // v82 共用幾何唔dispose
+  root.traverse(o=>{ if(o.geometry&&!o.geometry.userData.shared83&&!Object.values(GEOC82).includes(o.geometry)) o.geometry.dispose(); // v82/v83 共用幾何唔dispose
     if(o.isSprite&&o.material){ o.material.dispose(); } // v82 標籤貼圖快取共用唔dispose
     else if(clonedMats&&o.material) o.material.dispose(); }); }
 function rebuildPlaced(animateLast=false){
   const br=bridge(); if(!br) return false;
   if(!placedGroup){ placedGroup=new THREE.Group(); placedGroup.name="playerBuildings"; br.scene.add(placedGroup); }
   while(placedGroup.children.length){ const old=placedGroup.children[0]; placedGroup.remove(old); disposeObj(old); } // 共用 MATC 材質唔 dispose，只放幾何同標籤貼圖
+  farmSpots83=[];
   S.placed.forEach((p,i)=>{ const m=makeBuildingMesh(p.type,instLv75(p));
     m.position.set(p.x,groundY(p.x,p.z),p.z); m.rotation.y=p.rot||0; placedGroup.add(m);
     if(animateLast&&i===S.placed.length-1) anims.push({obj:m,t0:performance.now(),base:m.userData.baseScale}); });
+  if(farmSpots83.length){ // v83 全部農田作物：小麥/南瓜各一個InstancedMesh（2 draw call，唔逐格clone）
+    const wheatT=[],pumpT=[];
+    for(const fg of farmSpots83){ const k=fg.scale.x,rot=fg.rotation.y,cs=Math.cos(rot),sn=Math.sin(rot);
+      const put=(arr,ox,oz,h,r)=>arr.push({x:fg.position.x+(ox*cs+oz*sn)*k,y:fg.position.y+0.45*k,
+        z:fg.position.z+(-ox*sn+oz*cs)*k,s:h*k,rot:rot+r});
+      put(wheatT,-0.85,-0.75,1.13,0.4); put(wheatT,0.9,-0.85,1.13,2.2); put(pumpT,0.15,0.85,0.58,1.1); }
+    for(const [nm,arr] of [["wheat",wheatT],["pumpkin",pumpT]]){
+      const inst=makeInstanced83(nm,arr); if(inst) placedGroup.add(inst); } }
   updateLabels68(); window.__aenoColliders=S.placed.filter(p=>p.type!=="farm").map(p=>({x:p.x,z:p.z,r:((BUILDINGS.find(b=>b.id===p.type)||{}).foot||1.8)*0.85})); // v48 碰撞圈俾main推開主角/寵物
   return true;
 }
 function updateLabels68(){ if(!placedGroup) return; const br=bridge(), cam=br&&br.camera;
+  const av=br&&br.getAvatar?br.getAvatar():null;
   const items=placedGroup.children.map(g=>({g,lab:g.getObjectByName("bLabel68"),
     d:cam?Math.hypot(g.position.x-cam.position.x,g.position.z-cam.position.z):0})).filter(x=>x.lab);
-  items.sort((a,b)=>a.d-b.d); items.forEach((x,i)=>{ x.lab.visible=i<2&&x.d<34; }); } // v73 標籤只顯示最近2個兼唔太遠，唔疊埋唔混亂
+  items.sort((a,b)=>a.d-b.d);
+  items.forEach((x,i)=>{ let vis=i<2&&x.d<34;
+    // v83 標籤/建築喺鏡頭同雪凛之間、或者貼近雪凛，就收起唔遮主角
+    if(vis&&av&&cam){ const gx=x.g.position.x,gz=x.g.position.z;
+      if(Math.hypot(gx-av.position.x,gz-av.position.z)<3.2) vis=false;
+      else { const vx=av.position.x-cam.position.x,vz=av.position.z-cam.position.z;
+        const wx=gx-cam.position.x,wz=gz-cam.position.z, L2=vx*vx+vz*vz||1;
+        const t=(wx*vx+wz*vz)/L2;
+        if(t>0.15&&t<0.92&&Math.hypot(wx-vx*t,wz-vz*t)<1.7) vis=false; } }
+    x.lab.visible=vis; }); } // v73 標籤只顯示最近2個兼唔太遠，唔疊埋唔混亂
+whenModels83(["cottage","warehouse","lab","wheat","pumpkin","worker","pine","shrub","wolf","fox"],
+  ()=>{ if(S){ rebuildPlaced(); rebuildWorkerVisuals60(true); } }); // v83 模型載完換上Bob外觀，之前用舊外觀唔等
 function waitBridge(){ if(rebuildPlaced()) return; let n=0;
   const iv=setInterval(()=>{ if(rebuildPlaced()||++n>60) clearInterval(iv); },250); }
 // 起建築動畫：由地台彈起，唔係憑空閃出嚟
@@ -994,7 +1026,7 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
   if(validSpot(sx,sz,type)){ const spot=findFreeSpot(type); // v55 全場搵合法位，唔好預設位唔合法就起唔到第一座
     if(spot){ sx=spot.x; sz=spot.z; }
     else { toast34("🏗️ 領地入面啲位俾建築佔滿/重疊，半徑內空地全部起得，移開啲或升級向高樓"); return; } }
-  ghost=makeBuildingMesh(type,1); // v75 新建築預覽就係Lv.1樣，唔扮同類高等級
+  ghost=makeBuildingMesh(type,1,true); // v75 新建築預覽就係Lv.1樣，唔扮同類高等級
   // v74 虛實同大細：預覽唔再放大1.7倍，起好係幾大預覽就幾大；大格方框先係拖放提示
   ghost.traverse(o=>{ if(o.material){ o.material=o.material.clone(); o.material.transparent=true; o.material.opacity=o.isSprite?0.95:0.62; } o.castShadow=false; });
   ghost.userData.clonedMats=true;
@@ -2072,7 +2104,7 @@ function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); co
    <div class="master-sec74"><b>🔬 科技</b><span>已研究${techDone}/${TECHS.length}${S.research?" · 研究緊"+(TECHS.find(t=>t.id===S.research.id)?.name||""):""}</span>
      <button data-m74="tech">🔬 科技樹</button></div>
    <div class="master-sec74"><b>🎯 任務</b><span>下一步：${nextStep50()}</span>
-     <div>${q?"新手任務："+q.label:"新手任務完成"} · 每日契約${contracts.filter(c=>c.done).length}/${contracts.length} · 未領獎勵${pendingClaims73()}份</div>
+     <div>${q?"新手任務："+q.label:"新手任務完成"} · 每日契約${contracts.filter(c=>c.done).length}/${contracts.length} · 未領獎勵${pendingClaims73().n}份${pendingClaims73().items.length?"（"+pendingClaims73().items.join("、")+"）":""}</div>
      <button data-m74="claim">🎁 一鍵領取</button></div>
    <div class="master-sec74"><b>🗺️ 領地</b><span>半徑${S.territory.r} · 已探索${S.territory.explored.length}格 · 已佔領${S.territory.owned.length}格</span>
      <div class="dim74">黑格未佔領、金邊已佔領；撳邊格選邊格，探索/佔領就係嗰格。</div>
@@ -2412,7 +2444,21 @@ function jobSite60(job,i){
   return {x:Math.cos(ang+i*0.35)*r,z:Math.sin(ang+i*0.35)*r}; }
 function makeWorkerFig60(job){
   const g=new THREE.Group(), col=JOB_COLOR60[job]||0xffffff;
-  bx(g,0.52,0.72,0.34,col,0,0.78,0); // 身
+  const ctl83=makeSkinned83("worker",{h:1.55}); // v83 Bob工人骨骼（idle/walk/work clip）
+  if(ctl83){ g.add(ctl83.object);
+    const ring=new THREE.Mesh(geo82("wring",()=>new THREE.RingGeometry(0.42,0.55,20)),
+      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2; ring.position.y=0.05; g.add(ring); // 工種色腳圈，Bob工人本身橙色反光衣
+    const j2=JOBS.find(x=>x[0]===job);
+    const lab2=labelSprite(`${j2[2]}${j2[1]}`); lab2.name="wLabel82"; lab2.scale.set(1.7,0.42,1);
+    lab2.position.y=2.35; lab2.visible=false; g.add(lab2);
+    ao82(g,1.15,1.15,0.04,0.3); g.scale.setScalar(1.18);
+    const barBg2=bx(g,0.9,0.11,0.05,0x14181f,0,2.08,0);
+    const bar2=bx(g,0.86,0.08,0.06,0x46e6a0,0,2.08,0.04);
+    const dummy=new THREE.Group();
+    g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,lab:lab2,ctl83};
+    return g; }
+  bx(g,0.52,0.72,0.34,col,0,0.78,0); // 身（fallback舊工人）
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,10),mat(0xffd9b3));
   head.position.y=1.42; head.castShadow=true; g.add(head);
   cone(g,0.34,0.3,col,0,1.72,0,10); // 工帽
@@ -2447,9 +2493,11 @@ function rebuildWorkerVisuals60(force=false){
   if(document.getElementById("arenaWrap63")||document.getElementById("tideWrap")) return; // v63 全屏戰鬥時停工人動畫省效能
   if(!S||!workerFigs60.length){ if(S) rebuildWorkerVisuals60(); return; }
   const t=performance.now()/1000;
+  const dt83=Math.min(0.05,Math.max(0,t-(workerLoop60._t83||t))); workerLoop60._t83=t;
   if(!workerLoop60._lod82||t-workerLoop60._lod82>0.5){ workerLoop60._lod82=t; const br=bridge(),cam=br&&br.camera;
     const sorted=[...workerFigs60].sort((a,b)=>cam?(a.fig.position.distanceTo(cam.position)-b.fig.position.distanceTo(cam.position)):0);
     sorted.forEach((w,i)=>{ if(w.lab) w.lab.visible=i<2; }); } // v82 LOD：工人名牌只顯示最近2個，唔同領取/講嘢掣重疊
+  const br83=bridge(), av83=br83&&br83.getAvatar?br83.getAvatar():null, cam83=br83&&br83.camera;
   for(const w of workerFigs60){
     const cyc=((t/14)+w.phase)%1; // 14秒一趟：行去→做嘢→行返
     let x,z,working=false,prog=0;
@@ -2459,10 +2507,20 @@ function rebuildWorkerVisuals60(force=false){
     const bob=working?Math.abs(Math.sin(t*7+w.phase*9))*0.06:Math.abs(Math.sin(t*9+w.phase*9))*0.09;
     w.fig.position.set(x,groundY(x,z)+bob,z);
     w.fig.rotation.y=working?Math.atan2(-w.site.x,-w.site.z):Math.atan2(w.site.x-w.home.x,w.site.z-w.home.z);
+    if(w.ctl83){ w.ctl83.play(working?"work":"walk"); w.ctl83.update(dt83); } // v83 骨骼clip：行路walk、做嘢work鎚擊
     w.arm.rotation.x=working?Math.sin(t*7+w.phase*9)*0.9-0.4:Math.sin(t*9+w.phase*9)*0.35;
     const swing=working?0:Math.sin(t*9+w.phase*9)*0.5;
     w.legL.rotation.x=swing; w.legR.rotation.x=-swing;
     w.bar.scale.x=Math.max(0.03,prog); w.bar.position.x=-0.43*(1-prog);
+    // v83 工人企喺鏡頭同雪凛之間遮主角嗰陣暫時隱藏（走開即刻返嚟），名牌同步收
+    let hide83=false;
+    if(av83&&cam83){ const vx=av83.position.x-cam83.position.x,vz=av83.position.z-cam83.position.z;
+      const wx=w.fig.position.x-cam83.position.x,wz=w.fig.position.z-cam83.position.z,L2=vx*vx+vz*vz||1;
+      const tt=(wx*vx+wz*vz)/L2;
+      // 前景判定：喺鏡頭同雪凛之間（投影距離闊啲）或者貼近鏡頭又同雪凛同方向
+      hide83=(tt>0.1&&tt<0.98&&Math.hypot(wx-vx*tt,wz-vz*tt)<2.4)
+        ||(Math.hypot(wx,wz)<Math.sqrt(L2)*0.9&&tt>0.55); }
+    w.fig.visible=!hide83;
   } })();
 
 // ---------- v63/v78 領地射擊場：獸潮歸獸潮，冇獸潮時入領地射擊場練功（v78改3D同場景） ----------
@@ -2578,6 +2636,52 @@ function arenaCollide63(o){ o.x=Math.max(o.r,Math.min(ARENA_W63-o.r,o.x)); o.y=M
 function arenaLos63(x1,y1,x2,y2){ const steps=Math.max(4,Math.floor(Math.hypot(x2-x1,y2-y1)/26));
   for(let i=1;i<steps;i++){ const x=x1+(x2-x1)*i/steps, y=y1+(y2-y1)*i/steps;
     for(const [rx,ry,rw,rh] of MAZE63) if(x>rx&&x<rx+rw&&y>ry&&y<ry+rh) return false; } return true; }
+// v83 獸繞牆：BFS flow-field（由主角格向外擴散距離場，0.5秒更新一次全獸共用），
+// 唔再直線頂牆停滯。格40px，牆膨脹22px（獸半徑），8方向鄰格揀距離最細嗰格行。
+const FLOW83={cell:40,cols:30,rows:40,dist:null,at:0,hx:-1,hy:-1};
+function arenaFlow83(h,now){
+  const {cell,cols,rows}=FLOW83;
+  const hcx=Math.max(0,Math.min(cols-1,Math.floor(h.x/cell))),hcy=Math.max(0,Math.min(rows-1,Math.floor(h.y/cell)));
+  if(FLOW83.dist&&now-FLOW83.at<500&&hcx===FLOW83.hx&&hcy===FLOW83.hy) return FLOW83.dist;
+  const blocked=new Uint8Array(cols*rows);
+  for(let gy=0;gy<rows;gy++) for(let gx=0;gx<cols;gx++){
+    const cx=gx*cell+cell/2,cy=gy*cell+cell/2;
+    for(const [rx,ry,rw,rh] of MAZE63)
+      if(cx>rx-22&&cx<rx+rw+22&&cy>ry-22&&cy<ry+rh+22){ blocked[gy*cols+gx]=1; break; } }
+  const dist=new Float32Array(cols*rows).fill(Infinity);
+  let sx=hcx,sy=hcy;
+  if(blocked[sy*cols+sx]){ outer: for(let r=1;r<6;r++)
+    for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+      const x=sx+dx,y=sy+dy;
+      if(x>=0&&y>=0&&x<cols&&y<rows&&!blocked[y*cols+x]){ sx=x;sy=y;break outer; } } }
+  dist[sy*cols+sx]=0; const q=[[sx,sy]];
+  for(let qi=0;qi<q.length;qi++){ const [x,y]=q[qi],d0=dist[y*cols+x];
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue;
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||ny<0||nx>=cols||ny>=rows||blocked[ny*cols+nx]) continue;
+      if(dx&&dy&&(blocked[y*cols+nx]||blocked[ny*cols+x])) continue; // 唔斜穿牆角
+      const nd=d0+Math.hypot(dx,dy);
+      if(nd<dist[ny*cols+nx]){ dist[ny*cols+nx]=nd; q.push([nx,ny]); } } }
+  FLOW83.dist=dist; FLOW83.at=now; FLOW83.hx=hcx; FLOW83.hy=hcy;
+  return dist; }
+function arenaFlowDir83(a,h,now){ // 回傳繞牆方向{tx,ty}，直線通就null（用返直線）
+  if(arenaLos63(a.x,a.y,h.x,h.y)) return null;
+  const dist=arenaFlow83(h,now),{cell,cols,rows}=FLOW83;
+  const gx=Math.max(0,Math.min(cols-1,Math.floor(a.x/cell))),gy=Math.max(0,Math.min(rows-1,Math.floor(a.y/cell)));
+  let best=null,bd=dist[gy*cols+gx];
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue;
+    const nx=gx+dx,ny=gy+dy;
+    if(nx<0||ny<0||nx>=cols||ny>=rows) continue;
+    const d=dist[ny*cols+nx];
+    if(d<bd){ bd=d; best=[nx*cell+cell/2,ny*cell+cell/2]; } }
+  if(!best){ // 自己格係牆膨脹區/死位：向最近有距離嘅鄰格走出嚟
+    for(let dy=-2;dy<=2&&!best;dy++) for(let dx=-2;dx<=2;dx++){
+      const nx=gx+dx,ny=gy+dy;
+      if(nx<0||ny<0||nx>=cols||ny>=rows) continue;
+      if(Number.isFinite(dist[ny*cols+nx])) best=[nx*cell+cell/2,ny*cell+cell/2]; } }
+  if(!best) return null;
+  const dx=best[0]-a.x,dy=best[1]-a.y,L=Math.hypot(dx,dy)||1;
+  return {tx:dx/L,ty:dy/L}; }
 // ---- 3D造型（程序建模，同主遊戲低多邊形卡通風；唔用emoji、唔入Quaternius GLB）----
 const aMat78=(c,extra={})=>new THREE.MeshLambertMaterial({color:c,...extra});
 function aBox78(g,w,h,d,c,x=0,y=0,z=0){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),aMat78(c));
@@ -2620,7 +2724,15 @@ const ANIMAL_STYLE78={ // 角色造型：體色/頭/耳角/甲/體型
  elite:{body:0x7a4a8a,belly:0xd8b8e8,ear:"point",tail:1,scale:1.55,spikes:true},
  king:{body:0x3a3f5e,belly:0x8a94c9,ear:"point",tail:1.3,scale:2.15,spikes:true,crown:true}};
 function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.fast, g=new THREE.Group();
-  const bodyMat=aMat78(st.body); if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.35,0.08,0);
+  const ctl83=makeSkinned83("wolf",{h:1.5,ctx:"arena"}); // v83 Bob狼骨骼入射擊（自己context幾何，唔同主場景共用）
+  let legs83=[], bodyMat;
+  if(ctl83){ ctl83.object.rotation.y=Math.PI/2; g.add(ctl83.object); // GLB面向+z，轉到舊動物面向+x
+    ctl83.play(["fast","dash","elite","king"].includes(role)?"run":"walk",0);
+    bodyMat=ctl83.material;
+    if(role!=="fast") bodyMat.color.setHex(st.body).lerp(new THREE.Color(0xffffff),0.5); // 角色tint分工種，配件照舊疊
+    if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.2,0.05,0);
+  } else {
+  bodyMat=aMat78(st.body); if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.35,0.08,0);
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.72,16,12),bodyMat);
   body.scale.set(1.35,0.88,0.85); body.position.y=0.82; g.add(body);
   aSph78(g,0.55,st.belly,0.12,0.62,0,1.25,0.7,0.78);
@@ -2632,10 +2744,9 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
     else if(st.ear==="long"){ const e=aCone78(g,0.14,0.95,0xffffff,0.82,1.85,s*0.22,6); e.rotation.x=s*0.18; }
     else if(st.ear==="round") aSph78(g,0.17,st.body,0.86,1.46,s*0.3);
     if(st.tusks){ const t=aCone78(g,0.07,0.5,0xfff6dd,1.52,0.82,s*0.3,6); t.rotation.z=-0.7; } }
-  const legs=[];
   for(const lx of [-0.58,0.58]) for(const s of [-1,1]){ const leg=new THREE.Group(); leg.position.set(lx,0.62,s*0.34);
-    aCyl78(leg,0.11,0.09,0.62,st.body,0,-0.3,0); g.add(leg); legs.push(leg); }
-  const tail=aCyl78(g,0.06,0.13,1.0*st.tail,st.body,-1.12,1.0,0,6); tail.rotation.z=1.05;
+    aCyl78(leg,0.11,0.09,0.62,st.body,0,-0.3,0); g.add(leg); legs83.push(leg); }
+  const tail=aCyl78(g,0.06,0.13,1.0*st.tail,st.body,-1.12,1.0,0,6); tail.rotation.z=1.05; }
   if(st.shell){ const shell=aSph78(g,0.82,0x3d5a4c,-0.05,1.02,0,1.3,0.72,0.92);
     for(let i=0;i<5;i++) aCone78(g,0.13,0.34,0xd8e8dd,-0.55+i*0.28,1.62,0,5); }
   if(st.spots) for(let i=0;i<7;i++) aSph78(g,0.13,0x6b4a1e,Math.cos(i*2.2)*0.7,1.05+(i%3)*0.16,Math.sin(i*2.2)*0.5);
@@ -2662,7 +2773,7 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
     label.scale.set(3.4,0.74,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
   const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:0xffd76a,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.3); // v82 狼腳下亮圈+假陰影，降飽和背景入面一眼見到
-  g.scale.setScalar(st.scale); g.userData={legs,bodyMat,bar,fg,label,baseScale:st.scale}; return g; }
+  g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
   let seed=78; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
@@ -2703,7 +2814,9 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
     if(MAZE63.some(([rx,ry,rw,rh])=>x>rx-46&&x<rx+rw+46&&y>ry-46&&y<ry+rh+46)) continue;
     if(Math.hypot(x-600,y-820)<150) continue;
     treePos82.push({x:a3x78(x),z:a3z78(y),s:0.8+rnd()*0.75,r:rnd()*6.28,alt:treePos82.length%4===0}); }
-  { const dummy=new THREE.Object3D(), n=treePos82.length; // v82 實例化樹：幹+3層葉+雪頂各一個draw call，唔再52棵逐棵mesh
+  const pine83=makeInstanced83("pine",treePos82.map(t=>({x:t.x,y:0,z:t.z,rot:t.r,s:3.9*t.s})),{ctx:"arena"});
+  if(pine83) scene.add(pine83); // v83 Bob雪松52棵一個InstancedMesh一個draw call
+  else { const dummy=new THREE.Object3D(), n=treePos82.length; // v82 實例化樹fallback：幹+3層葉+雪頂各一個draw call
     const trunkI=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13,0.2,1.1,7),trunkMat,n);
     treePos82.forEach((t,i)=>{ dummy.position.set(t.x,0.55*t.s,t.z); dummy.rotation.set(0,t.r,0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); trunkI.setMatrixAt(i,dummy.matrix); });
     scene.add(trunkI);
@@ -3003,11 +3116,16 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
           for(const o of arena.animals) if(o!==a&&!o.dead&&Math.hypot(o.x-a.x,o.y-a.y)<200)
             o.hp=Math.min(o.maxhp,o.hp+8); }
         if(d<240) sp*=-0.55; }
-      a.vx=(a.vx||0)*0.86+tx*sp*0.14; a.vy=(a.vy||0)*0.86+ty*sp*0.14;
-      { const px=a.x+a.vx*0.45, py=a.y+a.vy*0.45;
-        if(MAZE63.some(([rx,ry,rw,rh])=>px>rx-18&&px<rx+rw+18&&py>ry-18&&py<ry+rh+18)){
-          const side=(a.x-h.x)*(a.y-h.y)>0?1:-1, wx=-a.vy*side, wy=a.vx*side;
-          a.vx=a.vx*0.25+wx*0.95; a.vy=a.vy*0.25+wy*0.95; } }
+      // v83 繞牆：視線俾牆擋就跟flow-field行（spitter/healer退避唔跟，照自己邏輯）
+      if(a.role!=="spitter"&&a.role!=="healer"){
+        const fd=arenaFlowDir83(a,h,now);
+        if(fd){ tx=fd.tx; ty=fd.ty; sp=Math.max(sp,a.spd*1.15); } }
+      a.vx=(a.vx||0)*0.82+tx*sp*0.18; a.vy=(a.vy||0)*0.82+ty*sp*0.18;
+      // v83 防停滯：想行但實際郁得慢（頂牆/俾獸群擠），切線推一把+短暫加速
+      const spdNow83=Math.hypot(a.vx,a.vy);
+      if(d>90&&spdNow83<Math.abs(sp)*0.35&&now>(a.unstick83||0)){ a.unstick83=now+900;
+        const side83=a.orbit||1;
+        a.vx+=-ty*sp*0.8*side83; a.vy+=tx*sp*0.8*side83; }
       a.x+=a.vx*dt; a.y+=a.vy*dt; arenaCollide63(a);
       if(d<a.r+h.r+4&&now>a.atkAt&&now>=arena.invulnUntil){ a.atkAt=now+900;
         hurtHero78(a.dmg,now); h.x+=dx/d*24; h.y+=dy/d*24; arenaCollide63(h);
@@ -3017,7 +3135,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
       const A=arena.animals[i],B=arena.animals[j]; if(A.dead||B.dead) continue;
       const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy),min=(A.r+B.r)*0.82;
       if(d>0.1&&d<min){ const push=(min-d)/d*0.32; A.x-=dx*push; A.y-=dy*push; B.x+=dx*push; B.y+=dy*push; } }
-    for(const a of arena.animals) if(a.dead&&a.obj){ view.scene.remove(a.obj); a.obj=null; }
+    for(const a of arena.animals) if(a.dead&&a.obj){ a.obj.userData.ctl83?.dispose(); view.scene.remove(a.obj); a.obj=null; }
     arena.animals=arena.animals.filter(a=>!a.dead);
     for(const p of arena.eproj){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt;
       if(MAZE63.some(([x,y,w2,h2])=>p.x>x&&p.x<x+w2&&p.y>y&&p.y<y+h2)) p.life=0;
@@ -3046,7 +3164,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
   const st2=arenaEnsure63(), remain=Math.max(0,CHAPTER78-arena.elapsed);
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.0015).toFixed(3)}AENO(模擬)`;
+    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/240 ◈本局約${((arena.aenoUnits79||0)*0.0015).toFixed(4)}AENO(模擬)`;
   arena.wrap.querySelector("#arenaHp78").style.width=Math.max(0,h.hp/h.maxhp*100)+"%";
   arena.wrap.querySelector("#arenaXp78").style.width=Math.min(100,arena.xp/arena.xpNeed*100)+"%";
   const dashBtn=arena.wrap.querySelector("#arenaDash63");
@@ -3088,6 +3206,8 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     if(spd>8) a.obj.rotation.y=-Math.atan2(a.vy,a.vx);
     const legs=a.obj.userData.legs, lsw=Math.sin(ph)*Math.min(0.8,spd*0.006);
     legs.forEach((leg,i)=>leg.rotation.z=(i%2?lsw:-lsw));
+    if(a.obj.userData.ctl83){ const c=a.obj.userData.ctl83; // v83 狼骨骼clip跟速度
+      c.play(spd>55?"run":"walk"); c.update(dt); }
     const flash=now-a.flash<95;
     a.obj.userData.bodyMat.emissive?.setHex(flash?0xaa2233:0x000000);
     a.obj.scale.setScalar(a.obj.userData.baseScale*(flash?1.07:1));
@@ -3159,7 +3279,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     <h2>${reason==="clear"?"🏆 章節通關":dead?"💀 練功結束":"🏹 章節結算"} <span class="arenaGrade78">${grade}</span></h2>
     <p>擊倒 <b>${kills}</b> 隻 · 用時 <b>${mins}:${secs}</b> / 10:00 · 到達第 <b>${round}</b> 波 · Lv.${arena.level}</p>
     <p>材料 +<b>${matGain}</b>（今日 ${st.got}/240 封頂）· 剩餘血量 ${Math.max(0,Math.ceil(arena.hero.hp))}</p>
-    <p>◈ AENO模擬帳 +<b>${led79.amount.toFixed(6)}</b>（${led79.amountMicro.toLocaleString()}微諾，普通擊倒0.0015/精英0.015/獸王0.075${arena.auto?"，自動走位減半":""}）· 今日射擊場 ${led79.routeIssued.toFixed(3)}/${led79.routeCap} · 今日總 ${led79.dayIssued.toFixed(3)}/${led79.dayCap} · 真AENO仍0未真發行</p>
+    <p>◈ AENO模擬帳 +<b>${led79.amount.toFixed(6)}</b>（${led79.amountMicro.toLocaleString()}微諾，普通擊倒0.0015/精英0.015/獸王0.075${arena.auto?"，自動走位減半":""}）· 今日射擊場 ${led79.routeIssued.toFixed(4)}/${led79.routeCap} · 今日總 ${led79.dayIssued.toFixed(4)}/${led79.dayCap} · 真AENO仍0未真發行</p>
     <p class="arenaSettleSkills78">${skillTxt}</p>
     <p class="arenaSettleNote78">獸潮照原玩法（城牆100%觸發），射擊場唔損城牆唔扣資源。</p>
     <div class="arenaSettleBtns78"><button id="arenaAgain78">🔁 再嚟一局</button>
@@ -3188,7 +3308,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,settled:arena.settled}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena)arena.elapsed=n;},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena)arena.elapsed=n;},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,

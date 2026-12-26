@@ -608,7 +608,7 @@ canvas { display: block; }
 .aeno-test-label{font-size:10px;color:var(--gold);white-space:nowrap}
 #topBar{gap:8px;padding-left:10px;padding-right:10px}
 .stats{gap:5px}.stat{padding:5px 8px;font-size:12px;white-space:nowrap}
-@media (max-width:560px){ .brand{font-size:15px} #buildTag{display:none} .stat{font-size:11px;padding:4px 7px} }
+@media (max-width:560px){ .brand{font-size:15px} #buildTag{display:inline;font-size:9px;opacity:.65} .stat{font-size:11px;padding:4px 7px} }
 @media (min-width:561px){ #buildTag{display:inline} }
 /* 面板一律≤25dvh（連桌面），貼底真展開，入面碌；開面板收起底部列唔遮掣 */
 #corePanel,#buildSheet,#techSheet,#offline47,#tutorial47{

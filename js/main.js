@@ -5,6 +5,7 @@ import { buildWorld, rebuildIsland, PALETTE, SUN_DIR } from "./world3d.js";
 import { createCharacter, updateCharacter } from "./characters3d.js";
 import { createPlayer } from "./player3d.js";
 import { createPetModel } from "./pet3d.js";
+import { whenModels83 } from "./models83.js"; // v83 Bob模型載完重建裝飾
 import { assistantFor } from "./data.js";
 import { loadState, saveState, state, currentPlanet, TEST_MODE } from "./state.js";
 import { initUI, showGame, hideLoading, refreshStats, refreshAssistant, renderPlanets } from "./ui.js";
@@ -92,10 +93,10 @@ const WALK_SPEED = 2.6, RUN_SPEED = 6.8;
 
 function disposeTree(obj) {
   obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared83) o.geometry.dispose(); // v83 共用幾何唔dispose
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach(m => m.dispose());
+      mats.forEach(m => { if (!m.userData.shared83) m.dispose(); });
     }
   });
 }
@@ -426,6 +427,9 @@ const offlineGain = loadState();
 world = buildWorld(currentPlanet());
 applyLighting(); // v32 初始季節光照
 scene.add(world.group);
+whenModels83(["cottage", "pine", "shrub"], () => { // v83 Bob裝飾載完換上（之前舊裝飾照行）
+  if (world) rebuildIsland(world, currentPlanet());
+});
 
 // 玩家公仔：非同步載入 GLB，成功就用公仔做主角，失敗退回寵物主角（placePet 會處理）
 // v33 主角載入指示：載入期間畫面講明，唔好以為主角唔見咗
