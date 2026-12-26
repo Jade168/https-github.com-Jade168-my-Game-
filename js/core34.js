@@ -33,17 +33,20 @@ const tileCenter74=(gx,gz)=>({x:gx*TILE74,z:gz*TILE74});
 const tileAt74=(x,z)=>({gx:Math.max(TILE_MIN74,Math.min(TILE_MAX74,Math.round(x/TILE74))),gz:Math.max(TILE_MIN74,Math.min(TILE_MAX74,Math.round(z/TILE74)))});
 let tileSel74=null; // 玩家親手撳揀嗰格；探索/佔領掣只做呢格，唔偷偷做第二格
 // 科技樹：前置未研究唔准跳級；兩條早期路線（生產 stoneTools / 糧食 agriculture）畀玩家揀
+// v90 Peter糾正：科技8日完全開發唔合理。按遊戲幾十年拉長、越後越長——公開基準現實1日=遊戲10年，
+// 全鏈約52.4現實日=約524遊戲年（機械5日=50年、機器人14日=140年、量子30日=300年）；研究所加速封頂快一倍，最快全鏈約26日。
+// 真流速分段減速追2066、倍率保密唔估，呢度只係公開顯示換算。舊存檔已研究唔刪唔降，新玩家跟新時間。
 const TECHS = [
   { id:"fire", name:"用火", icon:"🔥", req:[], secs:0, cost:{}, unlock:"茅屋·房屋", desc:"領袖帶住量子飾品喺45億年前荒野點起第一堆火" },
-  { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:300, cost:{wood:60,food:40}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
-  { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:600, cost:{food:80,wood:50}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
-  { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:1800, cost:{stone:100,food:80}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
-  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:3600, cost:{stone:250,wood:120}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
-  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:10800, cost:{stone:300,food:200,gold:200}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
-  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:14400, cost:{food:250,gold:200}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
-  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:43200, cost:{iron:300,stone:400,gold:1000}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
-  { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:172800, cost:{iron:800,gold:3000}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
-  { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:432000, cost:{iron:1500,gold:8000}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
+  { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:600, cost:{wood:60,food:40}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
+  { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:1800, cost:{food:80,wood:50}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
+  { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:7200, cost:{stone:100,food:80}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
+  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:21600, cost:{stone:250,wood:120}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
+  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:86400, cost:{stone:600,food:400,gold:600}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
+  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:172800, cost:{food:600,gold:800}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
+  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:432000, cost:{iron:900,stone:1200,gold:3000}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
+  { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:1209600, cost:{iron:3000,gold:12000}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
+  { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:2592000, cost:{iron:6000,gold:30000}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
 ];
 // 時代清單：科技＋已起建築齊先升時代，唔可以直衝科技跳過成個時代
 const ERAS = [
@@ -65,7 +68,7 @@ const spendable67=k=>GOODS67[k]?(S.goods?.[k]||0):(S.res[k]||0)+(k==="gold"?0:(S
 const MATS60={flint:["燧石","🪨","stone","採石"],seed:["種子","🌱","food","農作"],clay:["黏土","🏺","stone","採石"],
  fiber:["植物纖維","🌿","food","農作"],copper:["銅礦","🟠","iron","採礦"],quartz:["石英","💎","stone","採石"]};
 const TECH_MAT60={stoneTools:{flint:3},agriculture:{seed:3},pottery:{clay:8},masonry:{clay:20,flint:10},
- writing:{fiber:30},bronze:{copper:30},engineering:{copper:40,quartz:20},robotics:{copper:40,quartz:80},quantum:{quartz:200}}; // v88 材料成本跟時代升，唔再幾粒就研發成功
+ writing:{fiber:30},bronze:{copper:30},engineering:{copper:120,quartz:60},robotics:{copper:160,quartz:240},quantum:{quartz:600}}; // v90 材料成本跟時代升，後期科技要大量物種材料，唔再幾粒就研發成功
 const matNeed60=id=>TECH_MAT60[id]||{};
 const matText60=id=>Object.entries(matNeed60(id)).map(([k,v])=>`${MATS60[k][1]}${MATS60[k][0]} ${Math.floor(S.mats[k]||0)}/${v}（派${MATS60[k][3]}工人採集）`).join("、");
 const matLack60=id=>Object.entries(matNeed60(id)).filter(([k,v])=>(S.mats[k]||0)<v)
@@ -1835,7 +1838,7 @@ function buildUI(){
   techSheet=document.createElement("section"); techSheet.id="techSheet";
   techSheet.innerHTML=`<div class="core-head"><b>🔬 科技樹 — 唔可以跳級</b>
     <button id="techClose">收起</button></div><div id="techEra"></div><div id="techList"></div>
-    <div class="build-hint">研究一次一項，按時代分段：早期分鐘、青銅約3小時、文字約4小時、機械約12小時、機器人約2日、量子約5日（研究所加速最多快一倍）；要資源＋物種材料＋遊戲時間。真流速公式保密，呢度只顯示時代。</div>`;
+    <div class="build-hint">研究一次一項，按時代分段：石器約10分鐘、農業約30分鐘、製陶約2小時、砌石約6小時、青銅約1日、文字約2日、機械約5日（50遊戲年）、機器人約14日（140遊戲年）、量子約30日（300遊戲年）；全鏈約52現實日＝約524遊戲年，研究所加速最多快一倍都要約26日，唔再8日研發晒成棵科技樹；要資源＋物種材料＋遊戲時間。真流速公式保密，呢度只顯示時代。</div>`;
   document.body.appendChild(techSheet);
   techSheet.querySelector("#techClose").onclick=()=>techSheet.classList.remove("open");
   listSheet72=document.createElement("section"); listSheet72.id="listSheet72";
@@ -2158,7 +2161,7 @@ function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
       if(el) techSheet.scrollTop=Math.max(0,el.offsetTop-64); } } }
 function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   const era=currentEra();
-  techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}<br><small>⏱時間比：公開基準現實1日=遊戲10年（真流速分段減速追2066、倍率保密）；科技全鏈約7.9現實日＝約79遊戲年，量子一項5日＝50遊戲年，研究越後越長。</small>`+
+  techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}<br><small>⏱時間比：公開基準現實1日=遊戲10年（真流速分段減速追2066、倍率保密）；科技全鏈約52現實日＝約524遊戲年，量子一項30日＝300遊戲年、機器人14日＝140遊戲年，研究越後越長，研究所加速封頂最快全鏈約26日。</small>`+
     (S.research?` · 🔬研究中 ${techOf(S.research.id).name} 剩${researchDurText88(Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000)))} <button id="techCancel">取消(退半)</button>`:"");
   const cx=techSheet.querySelector("#techCancel"); if(cx) cx.onclick=cancelResearch;
   techSheet.querySelector("#techList").innerHTML=TECHS.map(t=>{
