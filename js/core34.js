@@ -2444,17 +2444,17 @@ function jobSite60(job,i){
   return {x:Math.cos(ang+i*0.35)*r,z:Math.sin(ang+i*0.35)*r}; }
 function makeWorkerFig60(job){
   const g=new THREE.Group(), col=JOB_COLOR60[job]||0xffffff;
-  const ctl83=makeSkinned83("worker",{h:1.55}); // v83 Bob工人骨骼（idle/walk/work clip）
+  const ctl83=makeSkinned83("worker",{h:0.95}) // v84 Peter糾正：工人明顯縮細細過主角1.68，建築保持v83原大小唔放大; // v83 Bob工人骨骼（idle/walk/work clip）
   if(ctl83){ g.add(ctl83.object);
     const ring=new THREE.Mesh(geo82("wring",()=>new THREE.RingGeometry(0.42,0.55,20)),
       new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
     ring.rotation.x=-Math.PI/2; ring.position.y=0.05; g.add(ring); // 工種色腳圈，Bob工人本身橙色反光衣
     const j2=JOBS.find(x=>x[0]===job);
     const lab2=labelSprite(`${j2[2]}${j2[1]}`); lab2.name="wLabel82"; lab2.scale.set(1.7,0.42,1);
-    lab2.position.y=2.35; lab2.visible=false; g.add(lab2);
-    ao82(g,1.15,1.15,0.04,0.3); g.scale.setScalar(1.18);
-    const barBg2=bx(g,0.9,0.11,0.05,0x14181f,0,2.08,0);
-    const bar2=bx(g,0.86,0.08,0.06,0x46e6a0,0,2.08,0.04);
+    lab2.position.y=1.35; lab2.visible=false; g.add(lab2);
+    ao82(g,0.8,0.8,0.04,0.3); // v84 唔再放大工人
+    const barBg2=bx(g,0.7,0.11,0.05,0x14181f,0,1.18,0);
+    const bar2=bx(g,0.66,0.08,0.06,0x46e6a0,0,1.18,0.04);
     const dummy=new THREE.Group();
     g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,lab:lab2,ctl83};
     return g; }
@@ -2469,7 +2469,7 @@ function makeWorkerFig60(job){
   const legL=bx(g,0.18,0.5,0.2,0x39404d,-0.15,0.25,0), legR=bx(g,0.18,0.5,0.2,0x39404d,0.15,0.25,0);
   const j=JOBS.find(x=>x[0]===job);
   const lab=labelSprite(`${j[2]}${j[1]}`); lab.name="wLabel82"; lab.scale.set(1.7,0.42,1); lab.position.y=2.25; lab.visible=false; g.add(lab);
-  ao82(g,1.15,1.15,0.04,0.3); g.scale.setScalar(1.18); // v82 工人放大+blob假陰影，名牌預設隱藏唔疊掣
+  ao82(g,0.8,0.8,0.04,0.3); g.scale.setScalar(0.62); // v84 fallback工人同步縮細，名牌預設隱藏唔疊掣
   const barBg=bx(g,0.9,0.11,0.05,0x14181f,0,1.98,0);
   const bar=bx(g,0.86,0.08,0.06,0x46e6a0,-0.0,1.98,0.04);
   g.userData={arm,legL,legR,bar,lab};
