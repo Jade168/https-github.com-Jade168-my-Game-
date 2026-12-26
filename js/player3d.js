@@ -12,9 +12,9 @@ import { TOON_RAMP } from "./toon.js"; // 第 2 步：GLB 後備公仔同世界�
 
 const XUELIN_B64_PARTS = 16; // v52 分檔同源並行載入顯示進度（connector 唔推二進制）
 const GLB_URL = "./assets/models/player.glb";
-const TARGET_HEIGHT = 1.68; // v74 Peter糾正：唔放大主角，只縮建築
+const TARGET_HEIGHT = 2.05; // v85 Peter：主角太細，放大突出（建築唔放大、工人縮到屋高三分一）
 // v84 主角金圈突出雪凛（唔取代模型）
-function goldRing84(root){ const ring=new THREE.Mesh(new THREE.RingGeometry(0.55,0.72,32),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.name="heroGoldRing84"; root.add(ring); }
+function goldRing84(root){ const ring=new THREE.Mesh(new THREE.RingGeometry(0.7,0.92,32),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.name="heroGoldRing84"; root.add(ring); }
 
 
 // ---------- 通用 ----------
