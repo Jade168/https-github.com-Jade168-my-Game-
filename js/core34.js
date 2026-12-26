@@ -1926,7 +1926,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   h.setAttribute("role","slider"); h.setAttribute("aria-label","拖拉面板高度");
   el.prepend(h);
   const key="aeno_sheet_h_"+el.id;
-  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.92,px));
+  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.62,px)); // v95 面板封頂62%唔再大片黑屏遮3D
     el.style.height=v+"px"; el.style.maxHeight=v+"px"; return v; };
   try{ const saved=+localStorage.getItem(key); if(saved>0) apply(saved); }catch{}
   let drag=null;
@@ -1938,7 +1938,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
     try{localStorage.setItem(key,Math.round(el.getBoundingClientRect().height));}catch{} };
   h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
   h.addEventListener("dblclick",()=>{ const cur=el.getBoundingClientRect().height;
-    const v=apply(cur<innerHeight*0.55?innerHeight*0.85:innerHeight*0.35);
+    const v=apply(cur<innerHeight*0.45?innerHeight*0.62:innerHeight*0.35);
     try{localStorage.setItem(key,Math.round(v));}catch{} }); }
 // ---------- v74 語音指揮助手（Peter例子：語音問「有咩建築幾多級」，對話即時彈出，唔使搵） ----------
 // 輕量方案評估：唔內置大模型（whisper/Vosk細模型都要幾十MB下載+耗電，手機網頁唔輕量）。
@@ -2165,7 +2165,7 @@ function buildMaster74(){ if(master74) return;
   document.body.appendChild(master74);
   master74.querySelector("#masterClose74").onclick=()=>master74.classList.remove("open");
   makeSheetDrag74(master74); }
-function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); if(master74)master74.classList.remove("open"); }
+function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); if(master74)master74.classList.remove("open"); document.body.classList.remove("sheet-open"); requestAnimationFrame(()=>dispatchEvent(new Event("resize"))); } // v95 閂面板觸發resize恢復3D全屏
 function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
   if(techSheet){ techSheet.classList.add("open");
     if(!focusId) techSheet.scrollTop=0;
@@ -2900,7 +2900,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
     particles:[],combo:0,comboAt:0,hitStopUntil:0,dashCdUntil:0,dashUntil:0,invulnUntil:0,heroFlashUntil:0,
     lastMoveAng:-Math.PI/2,paused:false,over:false,settled:false,t0:Date.now(),elapsed:0,shake:0,
-    budget:460,spawned:0,eliteAt:[180,360],kingSpawned:false,kingDead:false,matGot0:st.got,aenoUnits79:0,
+    budget:460,spawned:0,emptySince95:0,farSince95:0,eliteAt:[180,360],kingSpawned:false,kingDead:false,matGot0:st.got,aenoUnits79:0,
     camX:600,camY:820,walkPhase:0,moving:false};
   arena.queue=arena.budget;
   const setWep=i=>{ arena.weapon=i;
@@ -2935,6 +2935,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
     if(e.key==="Escape") endArena63(false,"quit"); };
   arena.keyUp=e=>{ arena.keys[e.key.toLowerCase()]=false; };
   addEventListener("keydown",arena.keyDown); addEventListener("keyup",arena.keyUp);
+  for(let i=0;i<6;i++) spawnArenaAnimal63(); // v95 開局即刷第一批獸,唔等計時
   toast34(`🏹 ${view.pal.label}射擊場章節：10分鐘潮水獸群，左搖桿走位自動瞄準，升級三選一，9分鐘獸王`);
   requestAnimationFrame(arenaLoop63); }
 function castNova78(){ if(!arena||arena.paused||!arena.unlockNova) return; const now=performance.now();
@@ -2964,10 +2965,10 @@ function spawnArenaAnimal63(forceRole){ const t=arena.elapsed, round=arena.round
     spitter:BEASTS[2],elite:BEASTS[3],king:BEASTS[4]}[role];
   const agg=dnaParamsAgg(), hpMul=(1+t/60*0.22)*agg.hpMul*(elite?7:1);
   let x=600,y=200,tries=0;
-  do{ const ang=Math.random()*Math.PI*2, dist=390+Math.random()*190; // 潮水由畫面外湧入
+  do{ const ang=Math.random()*Math.PI*2, dist=235+Math.random()*125; // v95 近距離可見生成,唔再隔迷宮唔見獸
     x=Math.max(70,Math.min(ARENA_W63-70,arena.hero.x+Math.cos(ang)*dist));
     y=Math.max(70,Math.min(ARENA_H63-70,arena.hero.y+Math.sin(ang)*dist)); tries++; }
-  while(tries<28&&(Math.hypot(x-arena.hero.x,y-arena.hero.y)<330||
+  while(tries<40&&(Math.hypot(x-arena.hero.x,y-arena.hero.y)<205||!arenaLos63(x,y,arena.hero.x,arena.hero.y)||
     MAZE63.some(([rx,ry,rw,rh])=>x>rx-26&&x<rx+rw+26&&y>ry-26&&y<ry+rh+26)));
   const a={...base,role,x,y,r:(boss?52:elite?44:role==="tank"||role==="armor"?36:29)*agg.sizeMul,
     hp:Math.round(base.hp*(role==="healer"?0.8:role==="spitter"?0.9:1)*hpMul),
@@ -2985,7 +2986,7 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
   if(now-arena.lastShot<w.rate*arena.rateMul) return;
   let best=null,bd=1e18; const range=w.range*arena.rangeMul;
   for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
-    if(d<range+a.r&&d<bd&&arenaLos63(h.x,h.y,a.x,a.y)){bd=d;best=a;} }
+    if(d<range+a.r&&d<bd&&(d<300||arenaLos63(h.x,h.y,a.x,a.y))){bd=d;best=a;} }
   if(!best) return; arena.lastShot=now; h.face=Math.atan2(best.y-h.y,best.x-h.x);
   const pellets=w.pellets+arena.extraPellets+(arena.evolved.barrage&&w.id==="assault"?2:0);
   for(let i=0;i<pellets;i++){ const ang=h.face+(Math.random()-0.5)*2*w.spread+(pellets>1?(i/(pellets-1)-0.5)*w.spread*1.7:0);
@@ -3097,6 +3098,13 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
     const aliveCap=Math.min(14+arena.round*2,30);
     if(!arena.kingSpawned&&arena.elapsed>=540){ arena.kingSpawned=true; spawnArenaAnimal63("king"); }
     if(arena.eliteAt.length&&arena.elapsed>=arena.eliteAt[0]){ arena.eliteAt.shift(); spawnArenaAnimal63("elite"); }
+    { const nearD=arena.animals.length?Math.min(...arena.animals.map(a=>Math.hypot(a.x-h.x,a.y-h.y))):1e9;
+      if(arena.animals.length<4){ if(!arena.emptySince95)arena.emptySince95=now;
+        if(now-arena.emptySince95>1200){ for(let i=arena.animals.length;i<4;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
+      else arena.emptySince95=0;
+      if(nearD>560){ if(!arena.farSince95)arena.farSince95=now;
+        if(now-arena.farSince95>3500){ const a=arena.animals[0]; if(a){a.x=h.x+260;a.y=h.y;arenaCollide63(a);} arena.farSince95=0; } }
+      else arena.farSince95=0; } // v95 空場/獸太遠保底
     if(now>arena.spawnAt&&arena.animals.length<aliveCap&&arena.spawned<arena.budget&&!arena.kingDead){
       const burstN=arena.elapsed>420?3:arena.elapsed>180?2:1;
       for(let i=0;i<burstN&&arena.animals.length<aliveCap;i++) spawnArenaAnimal63();
@@ -3332,7 +3340,7 @@ setInterval(()=>{ try{autoClaimContracts63();refreshClaimBtn73();}catch(e){} // 
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
   if(_pf&&_cd>0) _pf.textContent=`❌ 冷卻中，${_cd}秒後再試（撳🔊聽清楚先打）`;
-  updateEdgeHint47(); updateWallRing47(); produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); checkUpgrades88(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save();
+  updateEdgeHint47(); updateWallRing47(); produce(1/60); refreshTaskRes68(); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); checkUpgrades88(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save();
   // v53 面板唔好每秒重建DOM（掣會detach撳唔到）：4秒一次＋啱啱撳過就等
   if(Date.now()-(window.__aenoLastInteract53||0)>3000&&Date.now()-(window.__aenoLastRender53||0)>4000){
     window.__aenoLastRender53=Date.now();

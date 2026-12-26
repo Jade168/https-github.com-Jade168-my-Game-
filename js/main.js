@@ -26,8 +26,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.72; // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
-document.body.appendChild(renderer.domElement);
+renderer.toneMappingExposure = 0.62; // v95 降過曝 // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
+renderer.domElement.id="sceneCanvas95"; document.body.appendChild(renderer.domElement);
 const fx = createPostFX(renderer, scene, camera);
 
 const controls = new OrbitControls(camera, renderer.domElement);

@@ -117,7 +117,7 @@ addEventListener("storage",e=>{ if(e.key!==KEY||!e.newValue||state.readOnly) ret
 export function resetState() {
   sessionStorage.setItem("aeno_resetting","1"); state.readOnly=true;
   localStorage.removeItem(KEY);
-  localStorage.removeItem("aeno_v3_core34"); // 統一重置，唔留半套舊進度
+  localStorage.removeItem("aeno_v3_core34"); localStorage.removeItem("aeno_defense94"); // 統一重置，唔留半套舊進度
   location.reload();
 }
 

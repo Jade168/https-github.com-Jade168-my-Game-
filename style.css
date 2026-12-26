@@ -838,3 +838,11 @@ body.arena-open82 #corePanel,body.arena-open82 #buildSheet,body.arena-open82 #te
 #arenaHudBtns78{margin-left:auto;display:flex;gap:8px}
 #tutorial47,#offline47{top:auto!important;bottom:calc(96px + env(safe-area-inset-bottom,0px))!important;max-height:34dvh!important;z-index:66}
 body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer-events:none}
+
+/* v95 缺陷修:面板黑屏/科技掣切底/3D恢復 */
+#sceneCanvas95{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important;z-index:0}
+#actionBar{position:fixed!important;left:0;right:0;bottom:0;z-index:70;padding:8px 10px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+#actionBar .action{flex:1 1 0;min-width:0;min-height:56px;padding:7px 4px}
+#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{max-height:62dvh!important}
+#techSheet{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+@media (min-width:900px){#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{left:auto!important;right:6px!important;width:min(560px,55vw)!important}}

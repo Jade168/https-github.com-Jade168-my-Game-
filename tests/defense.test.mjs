@@ -32,7 +32,11 @@ test("驗證器亂命令+原子CP",()=>{
   assert.equal(validateOrders(st,[{type:"deploy",dir:0,squad:"a",txId:"1"},{type:"deploy",dir:1,squad:"a",txId:"2"},{type:"deploy",dir:2,squad:"a",txId:"3"},{type:"focus",dir:3,txId:"4"}]).ok,false); // CP超
   assert.equal(validateOrders(st,[{type:"focus",dir:0,txId:"1",evil:1}]).ok,false);
   const b=builtinCommander({dirs:[{threat:2,siege:1,flyer:0,healer:0},{threat:0,siege:0,flyer:0,healer:0},{threat:1,siege:0,flyer:2,healer:0},{threat:0,siege:0,flyer:0,healer:0}]});
-  assert.equal(b.orders.length,2); assert.ok(b.orders.every(o=>o.type==="focus")); });
+  assert.ok(b.orders.length>=2);
+  const early=builtinCommander({dirs:[{threat:1,siege:0,flyer:0,healer:0,ground:3},{threat:0,siege:0,flyer:0,healer:0,ground:0},{threat:0,siege:0,flyer:0,healer:0,ground:0},{threat:0,siege:0,flyer:0,healer:0,ground:0}]});
+  assert.ok(early.orders.length>=1); // v95 前期冇特殊獸都有建議
+  assert.equal(validateOrders(st,[{type:"constructor",dir:0,txId:"x"}]).ok,false);
+  assert.equal(validateOrders({cpLeft:NaN,squads:[],txIds:[]},[]).ok,false); });
 test("波次確定性4方位",()=>{ assert.deepEqual(waveFor(42,3),waveFor(42,3)); assert.equal(waveFor(42,1).dirs.length,4); });
 test("小遊戲同種子唔重刷",()=>{ let s=newEcoState("2026-12-26");
   let r=settleGather(s,9,"r1",999); s=r.state; const first=r.granted;
