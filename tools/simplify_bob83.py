@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# v83 Bob模型離線簡化：剝燈光/相機/transmission等擴展，材質烘vertex color，
-# 靜態/骨骼各合併成1個mesh(1 draw call)，網格聚類decimate降面。
+# v86 Bob模型離線處理（源頭控面版）：.pipe已降segs/rings/remesh/重複件數，
+# 呢度只做剝燈光/相機/transmission等擴展、材質烘vertex color、合併1個mesh、
+# 生成box投影UV（手繪程序貼圖用）；網格聚類decimate只作輕微保底：
+# 源頭面數超預算先壓到預算（v86實測壓幅0-27%，v83係62-67%），唔再靠事後壓面。
 # 用法: python3 tools/simplify_bob83.py <bob glb目錄> <輸出目錄>
 import json,struct,os,sys
 import numpy as np
-TARGETS={'cottage':2800,'warehouse':2800,'lab_workshop':2900,'pine_tree':1100,'shrub':1000,
+TARGETS={'cottage':2900,'warehouse':2900,'lab_workshop':2900,'pine_tree':1300,'shrub':1300,
  'crop_wheat':1300,'crop_pumpkin':1300,'wolf':2500,'fox':3000,'worker':3800}
 CT={5120:np.int8,5121:np.uint8,5122:np.int16,5123:np.uint16,5125:np.uint32,5126:np.float32}
 NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
@@ -99,14 +101,24 @@ class Builder:
  def raw_acc(self,j,binb,i):
   arr,a=acc(j,binb,i)
   return self.add(arr,a['type'],a['componentType'],a.get('normalized',False))
+def box_uv(p,n):
+ # box投影UV：按法線主軸揀投影面，世界單位*0.35（同對比圖C版），手繪貼圖平鋪
+ an=np.abs(n); uv=np.empty((len(p),2))
+ mx=np.argmax(an,axis=1)
+ uv[mx==0]=p[mx==0][:,[2,1]]; uv[mx==1]=p[mx==1][:,[0,2]]; uv[mx==2]=p[mx==2][:,[0,1]]
+ return (uv*0.35).astype(np.float32)
 def build(name,src,dst):
  j,binb=load(src); P,N,C,J,W,I,skinned=merged(j,binb)
  orig=len(I)//3
- p,n,c,jj,ww,idx,cell=decimate(P,N,C,J,W,I,TARGETS[name],skinned,nk=0 if name in ('pine_tree','shrub','crop_wheat','crop_pumpkin') else 0.6)
+ if orig<=TARGETS[name]*1.02:  # 源頭已達預算：唔decimate，只合併/烘色/剝擴展
+  p,n,c,jj,ww,idx,cell=P,N,C,J,W,I,0.0
+ else:  # 輕微保底：壓到預算，壓幅print出嚟講明
+  p,n,c,jj,ww,idx,cell=decimate(P,N,C,J,W,I,TARGETS[name],skinned,nk=0 if name in ('pine_tree','shrub','crop_wheat','crop_pumpkin') else 0.6)
  b=Builder()
  attrs={'POSITION':b.add(p.astype(np.float32),'VEC3',5126,minmax=True),
         'NORMAL':b.add(np.round(np.clip(n,-1,1)*127).astype(np.int8),'VEC3',5120,True),
-        'COLOR_0':b.add(np.round(np.clip(c,0,1)*255).astype(np.uint8),'VEC3',5121,True)}
+        'COLOR_0':b.add(np.round(np.clip(c,0,1)*255).astype(np.uint8),'VEC3',5121,True),
+        'TEXCOORD_0':b.add(box_uv(p,n),'VEC2',5126)}
  if skinned:
   attrs['JOINTS_0']=b.add(jj.astype(np.uint8),'VEC4',5121)
   attrs['WEIGHTS_0']=b.add(np.round(ww*255).astype(np.uint8),'VEC4',5121,True)
@@ -154,7 +166,7 @@ def build(name,src,dst):
   f.write(struct.pack('<III',0x46546C67,2,total))
   f.write(struct.pack('<II',len(js),0x4E4F534A));f.write(js)
   f.write(struct.pack('<II',len(binb2),0x004E4942));f.write(binb2)
- print(f"{name}: {orig} -> {len(idx)//3} tris, verts {len(p)}, {os.path.getsize(dst)//1024} KiB, cell {cell:.3f}, skinned={skinned}, clips={[a.get('name') for a in out.get('animations',[])]}")
+ print(f"{name}: src {orig} -> {len(idx)//3} tris (decimate保底壓幅 {100*(1-len(idx)//3/orig):.0f}%), verts {len(p)}, {os.path.getsize(dst)//1024} KiB, cell {cell:.3f}, skinned={skinned}, clips={[a.get('name') for a in out.get('animations',[])]}")
  return orig,len(idx)//3,os.path.getsize(dst)
 if __name__=='__main__':
  srcdir,dstdir=sys.argv[1],sys.argv[2];os.makedirs(dstdir,exist_ok=True)

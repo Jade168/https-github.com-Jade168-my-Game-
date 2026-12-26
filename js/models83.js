@@ -1,7 +1,10 @@
-// js/models83.js — v83 Bob模型批量載入層（建築/植物/動物/工人）
-// 模型已離線簡化（tools/simplify_bob83.py）：剝燈光/相機/transmission、
-// 材質烘vertex color、每款合併1個mesh=1 draw call、decimate降面
-// （建築≤3k、植物≤1.5k、工人≤4k、狼~2.5k），總量約0.9MB。
+// js/models83.js — v83 Bob模型批量載入層，v86卡通化（源頭控面+Toon+外框+手繪貼圖）
+// v86：.pipe源頭降segs/rings/remesh/重複件數（腳本入倉assets/models/bob83/scripts/），
+// 離線工具只合併1mesh/烘vertex color/剝燈光擴展/生成box投影UV，
+// decimate只作輕微保底（壓幅0-27%，唔再靠事後聚類壓面）。
+// 材質改MeshToonMaterial+全場共用TOON_RAMP+手繪程序貼圖（canvas，定種子），
+// 加BackSide外框（法線外擴shader，骨骼模型外框跟骨骼一齊郁）；
+// 色調跟雪凛場景冷色光統一（同一條ramp+場景燈光，唔另加燈）。
 // 懶載入：首次需要先fetch，唔入sw precache；開局延遲少少唔同雪凛搶頻寬。
 // 載入失敗/未載完：make*回傳null，呼叫方用返舊程序外觀（fallback），
 // 載完經whenModels83通知呼叫方重建換上。?models=off 全關用返舊外觀。
@@ -11,6 +14,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { TOON_RAMP } from "./toon.js";
 
 export const MODELS83_OFF = new URLSearchParams(location.search).get("models") === "off";
 const FILES83 = {
@@ -67,9 +71,46 @@ export function whenModels83(names, cb) {
   if (MODELS83_OFF) return;
   Promise.all(names.map(loadModel83)).then(() => { try { cb(); } catch (e) { console.warn(e); } });
 }
-// 共用材質：一隻Lambert+vertexColors全場共用（主場景context）
-const _lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
+// 手繪程序貼圖（定種子RNG，次次一樣）：暖紙紋+橫紋筆觸，乘vertex color，
+// 同雪凛卡通感統一；box投影UV由離線工具生成（TEXCOORD_0）。
+function handTexture83() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const x = c.getContext("2d");
+  let seed = 86; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = `rgba(${120 + rnd() * 80 | 0},${90 + rnd() * 60 | 0},60,${rnd() * .12})`;
+    x.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 14, 1 + rnd() * 3);
+  }
+  x.strokeStyle = "rgba(90,60,40,.18)";
+  for (let y = 0; y < 256; y += 32) { x.beginPath(); x.moveTo(0, y + rnd() * 4); x.lineTo(256, y + rnd() * 4); x.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const _handTex = handTexture83();
+// 共用材質：一隻Toon+vertexColors+手繪貼圖全場共用（主場景context）
+const _lambert = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_RAMP, map: _handTex });
 _lambert.userData.shared83 = true;
+// 外框材質：BackSide深啡，頂點沿法線外擴（begin_vertex注入，skinning之前，
+// 骨骼模型外框自動跟骨骼）；寬度按模型尺寸比例，每款一份cache。
+const _outlineMats = new Map();
+function outlineMat83(width) {
+  const k = width.toFixed(4);
+  if (!_outlineMats.has(k)) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x2b2118, side: THREE.BackSide });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uOutline83 = { value: width };
+      sh.vertexShader = "uniform float uOutline83;\n" + sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\ntransformed += normal * uOutline83;");
+    };
+    m.userData.shared83 = true;
+    _outlineMats.set(k, m);
+  }
+  return _outlineMats.get(k);
+}
 const _ctxGeo = new Map(); // "ctx:name" -> geometry（每context一份，唔跨renderer共用）
 function geoFor83(name, gltf, ctx) {
   const src = meshOf83(gltf);
@@ -107,9 +148,12 @@ export function makeStatic83(name, opts = {}) {
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.scale.setScalar(s);
   mesh.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, -(bb.min.z + bb.max.z) / 2 * s);
+  const outline = new THREE.Mesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.006));
+  outline.scale.copy(mesh.scale); outline.position.copy(mesh.position);
+  outline.name = "bob83_outline_" + name;
   const g = new THREE.Group();
   g.name = "bob83_" + name;
-  g.add(mesh);
+  g.add(outline); g.add(mesh);
   g.userData.model83 = name;
   g.userData.height83 = size.y * s;
   return g;
@@ -138,9 +182,19 @@ export function makeInstanced83(name, transforms, opts = {}) {
   inst.instanceMatrix.needsUpdate = true;
   inst.castShadow = true; inst.receiveShadow = true;
   inst.name = "bob83_inst_" + name;
-  return inst;
+  const grp = new THREE.Group(); grp.name = "bob83_instgrp_" + name;
+  // 射擊場52棵雪松唔加外框（外框會令嗰度三角面翻倍，Toon+貼圖已夠分層）
+  if (!(opts.ctx && name === "pine")) {
+    const oInst = new THREE.InstancedMesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.008), transforms.length);
+    oInst.instanceMatrix.array.set(inst.instanceMatrix.array);
+    oInst.instanceMatrix.needsUpdate = true;
+    oInst.name = "bob83_inst_outline_" + name;
+    grp.add(oInst);
+  }
+  grp.add(inst);
+  return grp;
 }
-// 骨骼模型實例（工人/狼/狐）：SkeletonUtils複製，材質換共用Lambert
+// 骨骼模型實例（工人/狼/狐）：SkeletonUtils複製，材質換共用Toon
 // （vertex color已烘，唔用原PBR/transmission），保留idle/walk/run/work clips。
 // 回傳 {object, play(name), update(dt), dispose()} 或null（未載完/失敗）
 export function makeSkinned83(name, opts = {}) {
@@ -159,6 +213,18 @@ export function makeSkinned83(name, opts = {}) {
       o.frustumCulled = false; // 骨骼動畫bbox唔準，唔好俾frustum剔走
     }
     if (o.isLight || o.isCamera) o.visible = false;
+  });
+  // 外框：複製skinned mesh共用同一副骨骼，法線外擴，跟動畫一齊郁
+  model.traverse(o => {
+    if (o.isSkinnedMesh && !o.userData.outline83) {
+      const bb0 = o.geometry.boundingBox || o.geometry.computeBoundingBox();
+      const sz = new THREE.Vector3(); o.geometry.boundingBox.getSize(sz);
+      const om = new THREE.SkinnedMesh(o.geometry, outlineMat83(Math.max(sz.x, sz.y, sz.z) * 0.01));
+      om.bind(o.skeleton, o.bindMatrix);
+      om.frustumCulled = false; om.userData.outline83 = true;
+      om.name = "bob83_outline_" + name;
+      o.parent.add(om);
+    }
   });
   const box = new THREE.Box3().setFromObject(model);
   const size = new THREE.Vector3(); box.getSize(size);
