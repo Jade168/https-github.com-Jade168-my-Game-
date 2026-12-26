@@ -35,15 +35,15 @@ let tileSel74=null; // 玩家親手撳揀嗰格；探索/佔領掣只做呢格�
 // 科技樹：前置未研究唔准跳級；兩條早期路線（生產 stoneTools / 糧食 agriculture）畀玩家揀
 const TECHS = [
   { id:"fire", name:"用火", icon:"🔥", req:[], secs:0, cost:{}, unlock:"茅屋·房屋", desc:"領袖帶住量子飾品喺45億年前荒野點起第一堆火" },
-  { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:30, cost:{wood:40,food:30}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
-  { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:45, cost:{food:60,wood:30}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
-  { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:90, cost:{stone:60,food:50}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
-  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:150, cost:{stone:120,wood:60}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
-  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:240, cost:{stone:100,food:80,gold:50}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
-  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:240, cost:{food:100,gold:50}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
-  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:420, cost:{iron:80,stone:120,gold:250}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
-  { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:720, cost:{iron:200,gold:600}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
-  { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:1200, cost:{iron:400,gold:1500}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
+  { id:"stoneTools", name:"石器工具", icon:"🪓", req:["fire"], secs:300, cost:{wood:60,food:40}, unlock:"伐木場、採石場", desc:"打磨石斧石鎬，先可以穩定攞木同石" },
+  { id:"agriculture", name:"原始農業", icon:"🌱", req:["fire"], secs:600, cost:{food:80,wood:50}, unlock:"農田", desc:"由採集狩獵轉去種糧，人口先養得起" },
+  { id:"pottery", name:"製陶儲糧", icon:"🏺", req:["agriculture"], secs:1800, cost:{stone:100,food:80}, unlock:"倉庫", desc:"陶罐存糧存水，物資唔再放天生天養" },
+  { id:"masonry", name:"砌石工程", icon:"🧱", req:["stoneTools","pottery"], secs:3600, cost:{stone:250,wood:120}, unlock:"城牆、保安所·兵營、瞭望塔", desc:"砌石圍牆，獸潮嚟先有得上牆射擊" },
+  { id:"bronze", name:"青銅冶煉", icon:"🥉", req:["masonry"], secs:10800, cost:{stone:300,food:200,gold:200}, unlock:"鐵礦場、兵工廠", desc:"冶煉金屬，開礦場攞鐵起高階建築" },
+  { id:"writing", name:"文字記錄", icon:"📜", req:["pottery"], secs:14400, cost:{food:250,gold:200}, unlock:"研究所、市集", desc:"有文字先有研究同交易，文明成形" },
+  { id:"engineering", name:"機械工程", icon:"⚙️", req:["bronze","writing"], secs:43200, cost:{iron:300,stone:400,gold:1000}, unlock:"工廠、鋸木廠", desc:"機械生產，工廠出商品賺金幣" },
+  { id:"robotics", name:"機器人科技", icon:"🤖", req:["engineering"], secs:172800, cost:{iron:800,gold:3000}, unlock:"機器人派遣強化（後續）", desc:"機器人代探索其他星球" },
+  { id:"quantum", name:"量子科技", icon:"◈", req:["robotics"], secs:432000, cost:{iron:1500,gold:8000}, unlock:"FTL／黑洞科技（後續）", desc:"追平2066前嘅終極科技，高階要用AENO（安全套最後）" },
 ];
 // 時代清單：科技＋已起建築齊先升時代，唔可以直衝科技跳過成個時代
 const ERAS = [
@@ -64,8 +64,8 @@ const spendable67=k=>GOODS67[k]?(S.goods?.[k]||0):(S.res[k]||0)+(k==="gold"?0:(S
 // v60 物種/材料前置：研究科技要真材料，工人去採集先有，唔係撳掣就有
 const MATS60={flint:["燧石","🪨","stone","採石"],seed:["種子","🌱","food","農作"],clay:["黏土","🏺","stone","採石"],
  fiber:["植物纖維","🌿","food","農作"],copper:["銅礦","🟠","iron","採礦"],quartz:["石英","💎","stone","採石"]};
-const TECH_MAT60={stoneTools:{flint:3},agriculture:{seed:3},pottery:{clay:4},masonry:{clay:4,flint:2},
- writing:{fiber:4},bronze:{copper:4},engineering:{copper:4,quartz:2},robotics:{quartz:6},quantum:{quartz:10}};
+const TECH_MAT60={stoneTools:{flint:3},agriculture:{seed:3},pottery:{clay:8},masonry:{clay:20,flint:10},
+ writing:{fiber:30},bronze:{copper:30},engineering:{copper:40,quartz:20},robotics:{copper:40,quartz:80},quantum:{quartz:200}}; // v88 材料成本跟時代升，唔再幾粒就研發成功
 const matNeed60=id=>TECH_MAT60[id]||{};
 const matText60=id=>Object.entries(matNeed60(id)).map(([k,v])=>`${MATS60[k][1]}${MATS60[k][0]} ${Math.floor(S.mats[k]||0)}/${v}（派${MATS60[k][3]}工人採集）`).join("、");
 const matLack60=id=>Object.entries(matNeed60(id)).filter(([k,v])=>(S.mats[k]||0)<v)
@@ -399,7 +399,22 @@ function nextEraHint(){ const i=ERAS.indexOf(currentEra()); if(i>=ERAS.length-1)
   e.tech.forEach(t=>{ if(!hasTech(t)) miss.push("研究"+techOf(t).name); });
   Object.entries(e.build).forEach(([id,n])=>{ if(builtCount(id)<n) miss.push("起"+BUILDINGS.find(b=>b.id===id).name); });
   return `下一時代「${e.name}」：${miss.join("、")||"就快到"}`; }
-function researchSecs(t){ const lab=maxLv75("lab"); return Math.max(10,Math.round(t.secs/((1+lab*0.25)*buildSpeedMul(S.workerAlloc||{})))); } // 建築工人加速研究
+function researchSecs(t){ const lab=maxLv75("lab"); const div=Math.min(2,(1+Math.min(0.64,lab*0.08))*buildSpeedMul(S.workerAlloc||{})); return Math.max(60,Math.round(t.secs/div)); } // v88 研究所/工人加速封頂最多快一倍，唔再Lv高就幾分鐘研發完量子科技
+function researchDurText88(secs){ const real=secs>=86400?`約${(secs/86400).toFixed(secs%86400?1:0)}日`:secs>=3600?`約${(secs/3600).toFixed(secs%3600?1:0)}小時`:secs>=60?`約${Math.round(secs/60)}分鐘`:`約${secs}秒`;
+  return `${real}（${gameTimeText62(secs/60)}）`; } // v88 按遊戲時間顯示：公開基準現實1日=遊戲10年
+// v88 建築升級計時（Peter：1級2級100級唔可能一樣咁快）：Lv1→2約1分鐘、Lv10約12分鐘、Lv20約2.3小時、Lv30約31小時、封頂7日；升級期間嗰座唔可以再升，夠鐘先真正升Lv
+const upgradeSecs88=fromLv=>Math.min(7*86400,Math.round(60*Math.pow(1.30,Math.max(0,fromLv-1))));
+const upgrading88=pl=>!!(pl&&pl.upDoneAt&&Date.now()<pl.upDoneAt);
+function startUpgrade88(b,pl,from){ const secs=upgradeSecs88(from),doneAt=Date.now()+secs*1000;
+  if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; } else S.houseUp88={doneAt,to:from+1};
+  return secs; }
+function checkUpgrades88(){ if(!S) return false; let changed=false;
+  for(const pl of S.placed){ if(pl.upDoneAt&&Date.now()>=pl.upDoneAt){ pl.lv=pl.upTo||instLv75(pl)+1; delete pl.upDoneAt; delete pl.upTo;
+    syncTypeLv75(pl.type); if(pl.type==="house") syncWorkers47(); if(pl.type==="wall") S.wallPct=Math.min(100,S.wallPct+25); changed=true;
+    const b=BUILDINGS.find(x=>x.id===pl.type); toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${pl.lv}`); } }
+  if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${S.lv.house}，人口上限${popCap47()}`); }
+  if(changed){ save(); rebuildPlaced(); render(); }
+  return changed; }
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
     S.tech[S.research.id]=true; S.research=null; save();
     toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}`); render(); renderBuildSheet(); renderTechSheet(); } }
@@ -412,7 +427,7 @@ function startResearch(id){ const t=techOf(id); if(!t||hasTech(id)) return;
   pay(t.cost); for(const k in matNeed60(id)) S.mats[k]-=matNeed60(id)[k];
   const secs=researchSecs(t);
   S.research={id,doneAt:Date.now()+secs*1000,secs,mats:{...matNeed60(id)}}; save(); render(); renderTechSheet();
-  toast34(`🔬 開始研究${t.icon}${t.name}，約${secs}秒`); }
+  toast34(`🔬 開始研究${t.icon}${t.name}，${researchDurText88(secs)}`); }
 function cancelResearch(){ if(!S.research) return; const t=techOf(S.research.id);
   for(const k in t.cost) S.res[k]=Math.min(k==="gold"?999999:cap(),S.res[k]+Math.floor(t.cost[k]/2));
   for(const k in (S.research.mats||{})) S.mats[k]=(S.mats[k]||0)+Math.floor(S.research.mats[k]/2);
@@ -495,21 +510,19 @@ function assistantResearch(){
     pay(t.cost); for(const k in matNeed60(id)) S.mats[k]-=matNeed60(id)[k];
     const secs=researchSecs(t);
     S.research={id,doneAt:Date.now()+secs*1000,secs,mats:{...matNeed60(id)}}; S.assistant.researched++;
-    return `助手開始研究 ${t.icon}${t.name}（約${secs}秒，解鎖${t.unlock}）`; }
+    return `助手開始研究 ${t.icon}${t.name}（${researchDurText88(secs)}，解鎖${t.unlock}）`; }
   return null;
 }
 function assistantUpgrade(){ // v71 有目標升級：市集/生產/研究所優先，倉庫唔再胡亂升燒金；助手封頂Lv12，玩家手動無限升級照舊
   const pri={market:100,factory:95,lab:90,farm:80,lumber:75,quarry:75,ironmine:75,sawmill:70,house:60,barracks:50,watchtower:45,arsenal:45,wall:40};
-  const cands=BUILDINGS.filter(b=>pri[b.id]&&buildingUnlocked(b)&&lowestInst75(b.id)&&instLv75(lowestInst75(b.id))<12)
+  const cands=BUILDINGS.filter(b=>pri[b.id]&&buildingUnlocked(b)&&lowestInst75(b.id)&&!upgrading88(lowestInst75(b.id))&&instLv75(lowestInst75(b.id))<12)
     .map(b=>({b,pl:lowestInst75(b.id),c:costOf(b,instLv75(lowestInst75(b.id)))}))
     .filter(x=>canAfford(x.c)&&reserveOk(x.c)&&(x.c.gold||0)<=Math.max(60,S.res.gold*0.2))
     .sort((a,b2)=>(pri[b2.b.id]-instLv75(b2.pl)*4)-(pri[a.b.id]-instLv75(a.pl)*4));
   if(!cands.length) return null;
-  const {b,c,pl}=cands[0]; pay(c); pl.lv=instLv75(pl)+1; syncTypeLv75(b.id);
-  if(b.id==="house") syncWorkers47();
-  if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
+  const {b,c,pl}=cands[0]; pay(c); const from88=instLv75(pl), secs88=startUpgrade88(b,pl,from88);
   S.assistant.upgraded++; assistJob(pl.x,pl.z,"upgrade");
-  return `助手升級一座${b.icon}${b.name}到 Lv.${pl.lv}（只升嗰座，其他座不變：${lvList75(b.id)}）`;
+  return `助手開始升級一座${b.icon}${b.name} Lv.${from88}→${from88+1}（${researchDurText88(secs88)}後完成，只升嗰座）`;
 }
 function assistantWork(){
   if(!orderActive()&&!(S.assistant.autoDispatch&&["auto","build","upgrade"].includes(assistMode()))) return null;
@@ -520,15 +533,16 @@ function assistantUpgradeOne61(id){ const b=BUILDINGS.find(x=>x.id===id); if(!b|
   if(builtCount(id)===0&&id!=="house") return assistantBuildOne(b);
   const pl=lowestInst75(id);
   if(!pl){ if(id!=="house") return assistantBuildOne(b);
+    if(S.houseUp88) return null;
     const c0=costOf(b,Math.max(1,S.lv.house||2)); if(!canAfford(c0)||!reserveOk(c0)) return null;
-    pay(c0); S.lv.house++; syncWorkers47(); S.assistant.upgraded++;
-    return `助手升級起始房屋到 Lv.${S.lv.house}，人口上限${popCap47()}`; }
+    pay(c0); const secs88=startUpgrade88(b,null,Math.max(1,S.lv.house||2)); S.assistant.upgraded++;
+    return `助手開始升級起始房屋（${researchDurText88(secs88)}後完成，人口上限之後先加）`; }
+  if(upgrading88(pl)) return null;
   const c=costOf(b,instLv75(pl));
   if(!canAfford(c)||!reserveOk(c)) return null;
-  pay(c); pl.lv=instLv75(pl)+1; syncTypeLv75(id); if(id==="house") syncWorkers47();
-  if(id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
+  pay(c); const from88=instLv75(pl), secs88=startUpgrade88(b,pl,from88);
   S.assistant.upgraded++; assistJob(pl.x,pl.z,"upgrade");
-  return `助手升級一座${b.icon}${b.name}到 Lv.${pl.lv}（各座${lvList75(id)}）`; }
+  return `助手開始升級一座${b.icon}${b.name} Lv.${from88}→${from88+1}（${researchDurText88(secs88)}後完成，各座${lvList75(id)}）`; }
 const marketCap71=()=>Math.max(500,Math.round(cap()*0.1)); // v71 成交上限跟倉容走，倉容幾萬時500根本清唔到爆倉
 function assistantSellSurplus66(){ // v71 爆倉先加工/賣換金，唔係升倉庫：過85%即賣，批量跟盈餘走，價遞減防印錢
   if(Date.now()-(S.assistant.lastSell71||0)<600000) return null; // 賣一次唔好霸住助手，之後起建築升科技
@@ -942,13 +956,12 @@ function manualUpgrade72(id,placedIdx=null){ const b=BUILDINGS.find(x=>x.id===id
   const startHouse=id==="house"&&!pl; // 冇新屋就升起始茅屋；有新屋Lv1就先升最低嗰座，獨立升級
   if(!pl&&!startHouse){ toast34(`🏗️ ${b.name}未起，先起一座Lv.1先升級得`); return false; }
   const from=startHouse?Math.max(1,S.lv.house||2):instLv75(pl), c=costOf(b,from);
+  if(startHouse?S.houseUp88:upgrading88(pl)){ const left=Math.max(0,Math.ceil(((startHouse?S.houseUp88.doneAt:pl.upDoneAt)-Date.now())/1000));
+    toast34(`⏳ 呢座${b.name}升級緊，剩${researchDurText88(left)}，完成先再升`); return false; }
   if(!canAfford(c)){ toast34(`⬆️ 升級呢座${b.name} Lv.${from}→${from+1}要 ${costText(c)}${lackSuffix(c)}`); return false; }
-  pay(c);
-  if(startHouse) S.lv.house=from+1; else { pl.lv=from+1; syncTypeLv75(id); }
-  if(id==="house") syncWorkers47();
-  if(id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
-  save(); rebuildPlaced(); render(); renderList72();
-  toast34(`⬆️ 只升級一座${b.icon}${b.name}到 Lv.${from+1}，其他座不變（各座${lvList75(id)}）`);
+  pay(c); const secs88=startUpgrade88(b,startHouse?null:pl,from);
+  save(); render(); renderList72();
+  toast34(`⬆️ 開始升級一座${b.icon}${b.name} Lv.${from}→${from+1}，${researchDurText88(secs88)}後完成，其他座不變`);
   return true; }
 function locate72(type,idx){ const list=S.placed.filter(pl=>pl.type===type); const pl=list[idx]||list[0];
   const b=BUILDINGS.find(x=>x.id===type);
@@ -969,12 +982,12 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
         ...S.placed.map((pl,gidx)=>({pl,gidx})).filter(x=>x.pl.type==="house").map((x,idx)=>({start:false,idx,gidx:x.gidx,pl:x.pl}))]
       :S.placed.map((pl,gidx)=>({pl,gidx,idx:S.placed.filter((q,j)=>q.type===b.id&&j<=gidx).length-1})).filter(x=>x.pl.type===b.id);
     html+=`<div class="list72-type"><b>${b.icon} ${b.name} · ${b.id==="house"?houseCount():builtCount(b.id)}座 · 各座${lvList75(b.id)}</b><small>${outputText72(b)}</small>
-      <button class="list72-up" data-up72="${b.id}" ${ok?"":"disabled"}>⬆️ 升級最低嗰座 Lv.${from}→${from+1}：${costText(c)}${lackSuffix(c)}</button></div>`;
+      <button class="list72-up" data-up72="${b.id}" ${ok?"":"disabled"}>⬆️ 升級最低嗰座 Lv.${from}→${from+1}：${costText(c)} · ⏱${researchDurText88(upgradeSecs88(from))}${lackSuffix(c)}</button></div>`;
     instances.forEach((inst,i)=>{ const ilv=inst.start?Math.max(1,S.lv.house||2):instLv75(inst.pl);
       const ic=costOf(b,ilv), iok=canAfford(ic);
       html+=`<div class="list72-row"><span>${b.icon} 第${i+1}座 Lv.${ilv}${inst.start?"（起始營地）":`（位置 ${Math.round(inst.pl.x)},${Math.round(inst.pl.z)}）`}</span>
       ${inst.start?"":`<button class="list72-locate" data-locate72="${b.id}:${inst.idx}">📍跳去</button>`}
-      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>⬆️升呢座→Lv.${ilv+1}</button></div>`; }); }
+      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>${inst.start?(S.houseUp88?"⏳升級緊":"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv))):(upgrading88(inst.pl)?"⏳升級緊剩"+researchDurText88(Math.max(0,Math.ceil((inst.pl.upDoneAt-Date.now())/1000))):"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv)))}</button></div>`; }); }
   if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築 ${unbuilt.length}類（起一座或者先研究科技）</div>`;
     for(const b of unbuilt){ const un=buildingUnlocked(b), t=techOf(b.tech), c=newCost(b);
       html+=`<div class="list72-row"><span>${un?b.icon:"🔒"} ${b.name}（未起）<small>${un?b.desc+" · 起一座 "+costText(c):"先研究 "+t.icon+t.name}</small></span>
@@ -1709,11 +1722,11 @@ function expandStatusText(){
   const nt=nextExpandTech();
   if(S.territory.r>=44) return `領土半徑44/44 大城，面積約起始村${areaMult()}倍（已封頂）· 半徑內空地全部起得，唔使逐格佔領`;
   if(nt){ const t=techOf(nt);
-    return `擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程；下一步研究${t.icon}${t.name}（${costText(t.cost)}，約${researchSecs(t)}秒），之後擴土要 ${costText(expandCost())}`; }
+    return `擴土科技鏈：石器工具→原始農業→製陶儲糧→砌石工程；下一步研究${t.icon}${t.name}（${costText(t.cost)}，${researchDurText88(researchSecs(t))}），之後擴土要 ${costText(expandCost())}`; }
   return `領土半徑${S.territory.r}/44，面積約起始村${areaMult()}倍，半徑內空地全部起得；擴土到${Math.min(44,S.territory.r+2)}要 ${costText(expandCost())}${lackSuffix(expandCost())}`; }
 // 單一下一步：任務、雙循環、擴土鏈全部收斂做一條，唔再互相打架
 function nextStep50(){
-  if(S.research) return `等研究「${techOf(S.research.id).name}」完成（剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒）`;
+  if(S.research) return `等研究「${techOf(S.research.id).name}」完成（剩${researchDurText88(Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000)))}）`;
   const q=currentQuest47();
   if(q&&q.test()) return `領任務獎勵「${q.label}」`;
   const nt=nextExpandTech();
@@ -1817,7 +1830,7 @@ function buildUI(){
   techSheet=document.createElement("section"); techSheet.id="techSheet";
   techSheet.innerHTML=`<div class="core-head"><b>🔬 科技樹 — 唔可以跳級</b>
     <button id="techClose">收起</button></div><div id="techEra"></div><div id="techList"></div>
-    <div class="build-hint">研究一次一項，要資源＋現實時間；研究所加速。真流速公式保密，呢度只顯示時代。</div>`;
+    <div class="build-hint">研究一次一項，按時代分段：早期分鐘、青銅約3小時、文字約4小時、機械約12小時、機器人約2日、量子約5日（研究所加速最多快一倍）；要資源＋物種材料＋遊戲時間。真流速公式保密，呢度只顯示時代。</div>`;
   document.body.appendChild(techSheet);
   techSheet.querySelector("#techClose").onclick=()=>techSheet.classList.remove("open");
   listSheet72=document.createElement("section"); listSheet72.id="listSheet72";
@@ -2141,14 +2154,14 @@ function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
 function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   const era=currentEra();
   techSheet.querySelector("#techEra").innerHTML=`🌍 <b>${era.name}</b> · ${era.age} · ${nextEraHint()}`+
-    (S.research?` · 🔬研究中 ${techOf(S.research.id).name} 剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒 <button id="techCancel">取消(退半)</button>`:"");
+    (S.research?` · 🔬研究中 ${techOf(S.research.id).name} 剩${researchDurText88(Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000)))} <button id="techCancel">取消(退半)</button>`:"");
   const cx=techSheet.querySelector("#techCancel"); if(cx) cx.onclick=cancelResearch;
   techSheet.querySelector("#techList").innerHTML=TECHS.map(t=>{
     const done=hasTech(t.id), miss=t.req.filter(r=>!hasTech(r)), doing=S.research&&S.research.id===t.id;
     const afford=canAfford(t.cost), can=!done&&!miss.length&&!S.research&&afford&&!matLack60(t.id);
-    const status=done?"✅ 已研究":doing?`⏳ 研究中 剩${Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000))}秒`
+    const status=done?"✅ 已研究":doing?`⏳ 研究中 剩${researchDurText88(Math.max(0,Math.ceil((S.research.doneAt-Date.now())/1000)))}`
       :miss.length?`🔒 前置：${miss.map(r=>techOf(r).name).join("、")}`
-      :S.research?"⏸ 等研究完上一項":matLack60(t.id)?`缺物種材料：${matLack60(t.id)}`:!afford?`資源唔夠 ${costText(t.cost)}`:`研究 ${costText(t.cost)} · 約${researchSecs(t)}秒`;
+      :S.research?"⏸ 等研究完上一項":matLack60(t.id)?`缺物種材料：${matLack60(t.id)}`:!afford?`資源唔夠 ${costText(t.cost)}`:`研究 ${costText(t.cost)} · ${researchDurText88(researchSecs(t))}`;
     return `<div class="tech-node ${done?"done":miss.length?"locked":""} ${focusId===t.id?"focus":""}" id="tech-${t.id}">
       <span class="tech-ico">${done?t.icon:miss.length?"🔒":t.icon}</span>
       <span class="tech-main"><b>${t.name}</b><small>${t.desc}</small><small>解鎖：${t.unlock}${t.req.length?" · 前置 "+t.req.map(r=>techOf(r).name).join("＋"):""}${matText60(t.id)?" · 物種材料 "+matText60(t.id):""}</small></span>
@@ -3299,7 +3312,7 @@ setInterval(()=>{ try{autoClaimContracts63();refreshClaimBtn73();}catch(e){} // 
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
   if(_pf&&_cd>0) _pf.textContent=`❌ 冷卻中，${_cd}秒後再試（撳🔊聽清楚先打）`;
-  updateEdgeHint47(); updateWallRing47(); produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save();
+  updateEdgeHint47(); updateWallRing47(); produce(1/60); S.lastSettledAt=Math.max(S.lastSettledAt||0,Date.now()); checkResearch(); checkUpgrades88(); robotCollect(); {const days=Math.floor((Date.now()-(S.dna.lastAt||Date.now()))/86400000); if(days>=1){const add=Math.min(days,14); S.dna.lastAt=(S.dna.lastAt||Date.now())+days*86400000; S.dna.points+=add; save(); toast34(`🧬 DNA周期到：+${add}點（100遊戲年=現實1日，每日一代）`);}} checkTideCycle(); assistantTick(); save();
   // v53 面板唔好每秒重建DOM（掣會detach撳唔到）：4秒一次＋啱啱撳過就等
   if(Date.now()-(window.__aenoLastInteract53||0)>3000&&Date.now()-(window.__aenoLastRender53||0)>4000){
     window.__aenoLastRender53=Date.now();
