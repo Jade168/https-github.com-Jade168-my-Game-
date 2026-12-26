@@ -1941,7 +1941,7 @@ function voiceCmd74(raw){ const txt=String(raw||"").trim(); if(!txt) return "";
   voiceSay74(`主人，我係${who}。你可以咁叫我：「有咩建築幾多級」「資源幾多」「升級市集」「起農田」「探索」「佔領」「擴土」「招募」「一鍵領取」「帶我去打獵」「去城牆睇外面」「去市集」「有幾多AENO」。`);
   return "help"; }
 let voiceRec75=null,voiceListening75=false,voiceLangIdx75=0;
-const VOICE_LANGS75=["yue-Hant-HK","zh-HK","zh-TW","zh-CN"]; // 粵語唔支援就自動退去中文，唔好扮聽唔到
+const VOICE_LANGS75=["zh-HK","yue-Hant-HK","zh-TW","zh-CN"]; // zh-HK兼容性最好行先；Edge等瀏覽器唔支援某語言碼會報network，自動換語言重試
 function setVoiceBtn75(){ const btn=document.getElementById("voiceBtn74"); if(!btn)return;
   btn.textContent=voiceListening75?"🔴 聽緊…講啦（再撳停）":"🎤 講嘢指揮";
   btn.classList.toggle("listening75",voiceListening75); }
@@ -1969,15 +1969,23 @@ function startVoice75(){ const SR=window.SpeechRecognition||window.webkitSpeechR
     if(heard) voiceBox74.querySelector("#voiceText74").textContent="🎤 你講：「"+heard+"」";
     if(finalText.trim()){ try{r.stop();}catch{} finish(); } };
   r.onerror=e=>{ const err=e.error||"unknown";
-    if((err==="language-not-supported"||err==="service-not-allowed")&&voiceLangIdx75<VOICE_LANGS75.length-1){
+    // network唔等於玩家斷網：遊戲玩到即網絡正常，多數係瀏覽器語音服務（Edge常見）
+    // 連唔到或唔支援呢個語言碼。自動換語言重試晒先講，唔誤報網絡唔通。
+    if((err==="language-not-supported"||err==="service-not-allowed"||err==="network")
+        &&voiceLangIdx75<VOICE_LANGS75.length-1){
       voiceLangIdx75++; voiceListening75=false; setVoiceBtn75();
-      setTimeout(startVoice75,150); return; } // 換語言真重試，唔係叫玩家自己再撳
+      voiceBox74.querySelector("#voiceText74").textContent=
+        "🎤 呢個語言設定唔得，自動換"+VOICE_LANGS75[voiceLangIdx75]+"再聽…";
+      setTimeout(startVoice75,250); return; }
     done=true; voiceListening75=false; setVoiceBtn75();
+    const online=navigator.onLine!==false;
     const msg={"not-allowed":"瀏覽器未俾咪高峰權限：撳網址列🔒/網站設定→咪高峰→允許，再撳🎤。",
-      "service-not-allowed":"瀏覽器語音服務唔俾用，試Chrome開，或者撳⌨️打字。",
+      "service-not-allowed":"呢個瀏覽器語音服務唔俾用（Edge常見），用Chrome開遊戲講嘢，或者撳⌨️打字。",
       "no-speech":"冇聽到聲，近啲咪高峰再撳🎤講一次。",
       "audio-capture":"搵唔到咪高峰，檢查手機咪高峰權限。",
-      "network":"語音識別要上網，而家網絡唔通；撳⌨️打字都得。",
+      "network":online
+        ?"你網絡冇問題，遊戲都玩到；係呢個瀏覽器嘅語音服務連唔到（Edge常見），唔係聽唔到你把聲。用Chrome開遊戲再撳🎤，或者撳⌨️打字一樣指揮。"
+        :"手機而家真係離線，連返網再撳🎤，或者撳⌨️打字。",
       "aborted":"語音停咗，再撳🎤講一次。"}[err]||("語音出錯（"+err+"），再撳🎤或者撳⌨️打字。");
     voiceSay74("主人，"+msg,false); };
   r.onend=()=>{ if(!done&&heard.trim()) finish(); else { voiceListening75=false; setVoiceBtn75(); } };
