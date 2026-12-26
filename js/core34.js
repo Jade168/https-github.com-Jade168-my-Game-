@@ -741,23 +741,33 @@ function setAssistantMode(m){ const label=(ASSIST_MODES.find(x=>x[0]===m)||[])[1
 // ---------- v35 真建造：揀建築 → 撳地面放位 → 3D 即刻起 ----------
 let placedGroup=null, ghost=null, ghostRing=null, placing=null, buildSheet=null, placeBar=null;
 const anims=[];
-const MATC={};
+const MATC={},GEOC82={},LABC82={};
 const mat=c=>MATC[c]||(MATC[c]=new THREE.MeshLambertMaterial({color:c}));
-function bx(g,w,h,d,c,x=0,y=0,z=0,ry=0){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+const geo82=(k,f)=>GEOC82[k]||(GEOC82[k]=f()); // v82 幾何快取合併：同尺寸共用，減記憶體同建立開銷
+function ao82(g,w,d,y=0.26,op=0.28){ const m=new THREE.Mesh(geo82("ao",()=>new THREE.CircleGeometry(0.5,20)),
+  new THREE.MeshBasicMaterial({color:0x101820,transparent:true,opacity:op,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.scale.set(w,d,1); m.position.y=y; m.renderOrder=1; g.add(m); return m; } // v82 假陰影AO貼片，唔加點光/即時陰影
+function bx(g,w,h,d,c,x=0,y=0,z=0,ry=0){ const m=new THREE.Mesh(geo82(`b${w},${h},${d}`,()=>new THREE.BoxGeometry(w,h,d)),mat(c));
   m.position.set(x,y,z); m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; g.add(m); return m; }
-function cyl(g,rt,rb,h,c,x=0,y=0,z=0,seg=10){ const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat(c));
+function cyl(g,rt,rb,h,c,x=0,y=0,z=0,seg=10){ const m=new THREE.Mesh(geo82(`c${rt},${rb},${h},${seg}`,()=>new THREE.CylinderGeometry(rt,rb,h,seg)),mat(c));
   m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; }
-function cone(g,r,h,c,x=0,y=0,z=0,seg=4){ const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg),mat(c));
+function cone(g,r,h,c,x=0,y=0,z=0,seg=4){ const m=new THREE.Mesh(geo82(`k${r},${h},${seg}`,()=>new THREE.ConeGeometry(r,h,seg)),mat(c));
   m.position.set(x,y,z); m.rotation.y=Math.PI/4; m.castShadow=true; g.add(m); return m; }
-function labelSprite(text){ const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
+function labelSprite(text){ if(LABC82[text]){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:LABC82[text],depthTest:false,transparent:true}));
+    sp.scale.set(2.7,0.68,1); sp.renderOrder=20; return sp; } // v82 標籤貼圖圖集式快取，同字唔重畫
+  const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
   const x=cv.getContext("2d"); x.fillStyle="rgba(10,16,34,.82)"; x.beginPath(); x.roundRect(8,8,240,48,24); x.fill();
   x.fillStyle="#fff"; x.font="bold 26px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,34);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
+  const tex=new THREE.CanvasTexture(cv); LABC82[text]=tex;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
   sp.scale.set(2.7,0.68,1); sp.renderOrder=20; return sp; } // v74 標籤放大補返
 // 每種建築唔同樣，玩家一眼知建咗咩
 function makeBuildingMesh(type,lv){
   const g=new THREE.Group();
-  const plat=type==="house"?2.3:3.4; bx(g,plat,0.24,plat,0x9a8f7a,0,0.12,0); // 地台（v61 房屋地台縮細）
+  const plat=type==="house"?2.3:3.4;
+  const cat82={house:0xe4572e,farm:0x57c46a,lumber:0x8a5a3b,sawmill:0x8a5a3b,quarry:0x8d99ae,ironmine:0xd98a4a,warehouse:0x4a90d9,lab:0x4a6fd9,market:0xff8fa3,factory:0x5b6470,wall:0x7e8a9c,watchtower:0xe4572e,barracks:0xff5f7e,arsenal:0xff8c42}[type]||0x9a8f7a;
+  bx(g,plat,0.24,plat,0x9a8f7a,0,0.12,0); ao82(g,plat*1.25,plat*1.25,0.255,0.22);
+  bx(g,plat,0.1,0.34,cat82,0,0.29,plat/2-0.17); bx(g,0.34,0.1,plat,cat82,plat/2-0.17,0.29,0); // v82 地面分區邊線+功能色，屋頂/簷口同色系辨識
   if(type==="house"){ // v61 屋縮細佔地、向高樓發展：茅屋1層→摩天16層，底盤細、向上要人口
     const tier=houseTier61(lv||2), floors=tier[3], fh=floors<=2?1.35:0.92, W=floors<=2?1.9:1.65;
     const wallC=[0xfff1d6,0xf3d9ae,0xd8cfc0,0xc9d6e8,0xaebfd8,0x8fa8c8][HOUSE_TIERS61.indexOf(tier)]||0xfff1d6;
@@ -827,8 +837,8 @@ function makeBuildingMesh(type,lv){
 const bridge=()=>window.__aenoScene||null;
 const groundY=(x,z)=>{ const br=bridge(); const w=br&&br.getWorld(); return w&&w.heightAt?w.heightAt(x,z):0; };
 function disposeObj(root,clonedMats=false){ if(!root) return;
-  root.traverse(o=>{ if(o.geometry) o.geometry.dispose();
-    if(o.isSprite&&o.material){ if(o.material.map) o.material.map.dispose(); o.material.dispose(); }
+  root.traverse(o=>{ if(o.geometry&&!Object.values(GEOC82).includes(o.geometry)) o.geometry.dispose(); // v82 共用幾何唔dispose
+    if(o.isSprite&&o.material){ o.material.dispose(); } // v82 標籤貼圖快取共用唔dispose
     else if(clonedMats&&o.material) o.material.dispose(); }); }
 function rebuildPlaced(animateLast=false){
   const br=bridge(); if(!br) return false;
@@ -2412,10 +2422,11 @@ function makeWorkerFig60(job){
   bx(arm,0.34,0.12,0.12,0xd7dde8,0,-0.88,0.38);
   const legL=bx(g,0.18,0.5,0.2,0x39404d,-0.15,0.25,0), legR=bx(g,0.18,0.5,0.2,0x39404d,0.15,0.25,0);
   const j=JOBS.find(x=>x[0]===job);
-  const lab=labelSprite(`${j[2]}${j[1]}`); lab.scale.set(1.7,0.42,1); lab.position.y=2.25; g.add(lab);
+  const lab=labelSprite(`${j[2]}${j[1]}`); lab.name="wLabel82"; lab.scale.set(1.7,0.42,1); lab.position.y=2.25; lab.visible=false; g.add(lab);
+  ao82(g,1.15,1.15,0.04,0.3); g.scale.setScalar(1.18); // v82 工人放大+blob假陰影，名牌預設隱藏唔疊掣
   const barBg=bx(g,0.9,0.11,0.05,0x14181f,0,1.98,0);
   const bar=bx(g,0.86,0.08,0.06,0x46e6a0,-0.0,1.98,0.04);
-  g.userData={arm,legL,legR,bar};
+  g.userData={arm,legL,legR,bar,lab};
   return g; }
 function rebuildWorkerVisuals60(force=false){
   const br=bridge(); if(!br||!S) return false;
@@ -2436,6 +2447,9 @@ function rebuildWorkerVisuals60(force=false){
   if(document.getElementById("arenaWrap63")||document.getElementById("tideWrap")) return; // v63 全屏戰鬥時停工人動畫省效能
   if(!S||!workerFigs60.length){ if(S) rebuildWorkerVisuals60(); return; }
   const t=performance.now()/1000;
+  if(!workerLoop60._lod82||t-workerLoop60._lod82>0.5){ workerLoop60._lod82=t; const br=bridge(),cam=br&&br.camera;
+    const sorted=[...workerFigs60].sort((a,b)=>cam?(a.fig.position.distanceTo(cam.position)-b.fig.position.distanceTo(cam.position)):0);
+    sorted.forEach((w,i)=>{ if(w.lab) w.lab.visible=i<2; }); } // v82 LOD：工人名牌只顯示最近2個，唔同領取/講嘢掣重疊
   for(const w of workerFigs60){
     const cyc=((t/14)+w.phase)%1; // 14秒一趟：行去→做嘢→行返
     let x,z,working=false,prog=0;
@@ -2646,6 +2660,8 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
     c.fillStyle=role==="king"?"#ff8fa3":"#e3c8ff"; c.fillText(role==="king"?"👑 獸王·夜魘":"⭐ 精英獸",128,38);
     label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
     label.scale.set(3.4,0.74,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
+  const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:0xffd76a,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
+  ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.3); // v82 狼腳下亮圈+假陰影，降飽和背景入面一眼見到
   g.scale.setScalar(st.scale); g.userData={legs,bodyMat,bar,fg,label,baseScale:st.scale}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
@@ -2661,14 +2677,14 @@ function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.wi
   const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; return tex; }
 function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[season];
   const renderer=new THREE.WebGLRenderer({canvas:wrap.querySelector("#arenaCv63"),antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25)); // v82 封頂pixel ratio保FPS
   const scene=new THREE.Scene(); scene.background=new THREE.Color(pal.sky);
   scene.fog=new THREE.Fog(pal.fog,34,78);
   const camera=new THREE.PerspectiveCamera(50,1,0.1,220);
   scene.add(new THREE.HemisphereLight(0xdfeeff,0x8a94b8,1.15));
   const sun=new THREE.DirectionalLight(0xfff1dd,2.1); sun.position.set(-14,26,10); scene.add(sun);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(ARENA_W63*ARENA_SC78+16,ARENA_H63*ARENA_SC78+16),
-    new THREE.MeshLambertMaterial({map:arenaGroundTex78(pal)}));
+    new THREE.MeshLambertMaterial({map:arenaGroundTex78(pal),color:0xb8b8b8})); // v82 射擊環境降飽和，突出狼輪廓
   ground.rotation.x=-Math.PI/2; scene.add(ground);
   // 3D石牆＋樹籬＋雪頂（冬季）
   const wallMat=aMat78(pal.wall), hedgeMat=aMat78(pal.hedge), capMat=aMat78(pal.cap);
@@ -2682,18 +2698,22 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   // 季節樹：冬季雪松（唔再棕櫚），其他季節跟主遊戲色板
   let seed=63; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
   const trunkMat=aMat78(0x6b4a2f), leafMat=aMat78(pal.tree), leaf2Mat=aMat78(pal.tree2), capMat2=aMat78(pal.cap);
-  let placedTrees=0,tries=0;
-  while(placedTrees<52&&tries++<600){ const x=60+rnd()*1080,y=60+rnd()*1480;
+  const treePos82=[]; let tries=0;
+  while(treePos82.length<52&&tries++<600){ const x=60+rnd()*1080,y=60+rnd()*1480;
     if(MAZE63.some(([rx,ry,rw,rh])=>x>rx-46&&x<rx+rw+46&&y>ry-46&&y<ry+rh+46)) continue;
     if(Math.hypot(x-600,y-820)<150) continue;
-    const g=new THREE.Group(), s=0.8+rnd()*0.75;
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,1.1,7),trunkMat); trunk.position.y=0.55; g.add(trunk);
-    const lm=placedTrees%4===0?leaf2Mat:leafMat;
-    for(let i=0;i<3;i++){ const cone=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*0.26,1.5,8),lm);
-      cone.position.y=1.5+i*0.78; g.add(cone); }
-    if(season==="winter"){ const cap=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.7,8),capMat2);
-      cap.position.y=3.35; g.add(cap); }
-    g.position.set(a3x78(x),0,a3z78(y)); g.scale.setScalar(s); g.rotation.y=rnd()*6.28; scene.add(g); placedTrees++; }
+    treePos82.push({x:a3x78(x),z:a3z78(y),s:0.8+rnd()*0.75,r:rnd()*6.28,alt:treePos82.length%4===0}); }
+  { const dummy=new THREE.Object3D(), n=treePos82.length; // v82 實例化樹：幹+3層葉+雪頂各一個draw call，唔再52棵逐棵mesh
+    const trunkI=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13,0.2,1.1,7),trunkMat,n);
+    treePos82.forEach((t,i)=>{ dummy.position.set(t.x,0.55*t.s,t.z); dummy.rotation.set(0,t.r,0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); trunkI.setMatrixAt(i,dummy.matrix); });
+    scene.add(trunkI);
+    for(let layer=0;layer<3;layer++){ const coneI=new THREE.InstancedMesh(new THREE.ConeGeometry(1.05-layer*0.26,1.5,8),leafMat,n);
+      treePos82.forEach((t,i)=>{ dummy.position.set(t.x,(1.5+layer*0.78)*t.s,t.z); dummy.rotation.set(0,t.r,0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); coneI.setMatrixAt(i,dummy.matrix);
+        coneI.setColorAt(i,new THREE.Color(t.alt?pal.tree2:pal.tree)); });
+      if(coneI.instanceColor) coneI.instanceColor.needsUpdate=true; scene.add(coneI); }
+    if(season==="winter"){ const capI=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,0.7,8),capMat2,n);
+      treePos82.forEach((t,i)=>{ dummy.position.set(t.x,3.35*t.s,t.z); dummy.rotation.set(0,t.r,0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); capI.setMatrixAt(i,dummy.matrix); });
+      scene.add(capI); } }
   // 雪/花瓣粒子（跟季節）
   const pCount=season==="winter"?260:160, pGeo=new THREE.BufferGeometry(), pPos=new Float32Array(pCount*3);
   for(let i=0;i<pCount;i++){ pPos[i*3]=(rnd()-0.5)*70; pPos[i*3+1]=rnd()*16; pPos[i*3+2]=(rnd()-0.5)*70; }
@@ -2702,7 +2722,8 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   scene.add(snow);
   const heroObj=buildHero78(); scene.add(heroObj);
   return {renderer,scene,camera,heroObj,snow,season,pal}; }
-function startArena63(){ if(arena||tide) return; panel.classList.remove("open");
+function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.body.classList.add("arena-open82");
+  document.getElementById("tutorial47")?.remove(); document.getElementById("offline47")?.remove(); // v82 入射擊關建造面板同彈窗，唔同HUD重疊
   const st=arenaEnsure63(); st.plays++; save();
   const wrap=document.createElement("div"); wrap.id="arenaWrap63";
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
@@ -3120,7 +3141,7 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     el.style.top=((-_v78.y*0.5+0.5)*innerHeight)+"px";
     el.style.color=f.col; el.style.fontSize=f.size+"px";
     el.style.opacity=String(1-(now-f.t)/780); el.textContent=f.txt; }); }
-function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true; arena.settled=true;
+function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true; arena.settled=true; document.body.classList.remove("arena-open82");
   const kills=arena.kills, round=arena.round, st=arenaEnsure63();
   const mins=Math.floor(arena.elapsed/60), secs=String(Math.floor(arena.elapsed%60)).padStart(2,"0");
   const matGain=Math.max(0,st.got-arena.matGot0);

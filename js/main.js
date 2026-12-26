@@ -20,7 +20,7 @@ camera.position.set(3.6, 3.4, 6.2); // 第 1 步：預設拉近（有效距離�
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // 第 1 步：手機直屏效能上限 1.5
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); // 第 1 步：手機直屏效能上限 1.5
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;

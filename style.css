@@ -830,3 +830,11 @@ body.sheet-open #voiceBtn74,body.placing59 #voiceBtn74{visibility:hidden;pointer
 .arenaSettleNote78{font-size:12px;opacity:.75}
 .arenaSettleBtns78{display:flex;gap:10px;margin-top:14px}
 .arenaSettleBtns78 button{flex:1;min-height:56px;border:none;border-radius:14px;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 16px var(--font)}
+
+/* v82 畫面批量：遮擋bug修復 */
+body.arena-open82 #corePanel,body.arena-open82 #buildSheet,body.arena-open82 #techSheet,body.arena-open82 #listSheet72,body.arena-open82 #actionBar,body.arena-open82 #nextTask68,body.arena-open82 #resBar68,body.arena-open82 #claimAll73,body.arena-open82 #voiceBtn74,body.arena-open82 #tutorial47,body.arena-open82 #offline47{visibility:hidden!important;pointer-events:none!important}
+#arenaHud63{flex-wrap:wrap}
+#arenaInfo63{flex:1 1 100%;white-space:normal;overflow-wrap:anywhere;line-height:1.45;font-size:12.5px;background:rgba(10,16,34,.55);border-radius:10px;padding:6px 8px}
+#arenaHudBtns78{margin-left:auto;display:flex;gap:8px}
+#tutorial47,#offline47{top:auto!important;bottom:calc(96px + env(safe-area-inset-bottom,0px))!important;max-height:34dvh!important;z-index:66}
+body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer-events:none}
