@@ -3100,7 +3100,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
     if(arena.eliteAt.length&&arena.elapsed>=arena.eliteAt[0]){ arena.eliteAt.shift(); spawnArenaAnimal63("elite"); }
     { const nearD=arena.animals.length?Math.min(...arena.animals.map(a=>Math.hypot(a.x-h.x,a.y-h.y))):1e9;
       if(arena.animals.length<4){ if(!arena.emptySince95)arena.emptySince95=now;
-        if(now-arena.emptySince95>1200){ for(let i=arena.animals.length;i<4;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
+        if(now-arena.emptySince95>1200){ for(let i=arena.animals.length;i<4&&arena.spawned<arena.budget;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
       else arena.emptySince95=0;
       if(nearD>560){ if(!arena.farSince95)arena.farSince95=now;
         if(now-arena.farSince95>3500){ const a=arena.animals[0]; if(a){a.x=h.x+260;a.y=h.y;arenaCollide63(a);} arena.farSince95=0; } }
