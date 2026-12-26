@@ -5,7 +5,7 @@ import { rngInt } from "./rng.js";
 
 export const SIM_TICK_HZ = 10;
 export const SIM_TICK_MS = 1000 / SIM_TICK_HZ;
-export const ATTACK_COOLDOWN_TICKS = 10; // 1 秒
+export const ATTACK_COOLDOWN_TICKS = 10; // 語意凍結:攻擊後隔10 tick冷卻,第11 tick再攻(向量凍結,唔靜默改)
 
 // 由經過毫秒換 tick 數，封頂防離線/卡頓一次過爆跑（封頂值由呼叫方定，預設 100 tick=10 秒）
 export function ticksForElapsed(elapsedMs, capTicks = 100) {
@@ -15,6 +15,16 @@ export function ticksForElapsed(elapsedMs, capTicks = 100) {
 
 // entity: {id, team, x, y, hp, maxHp, atk, range, cooldown} 全部整數
 export function createSimState(seed, entities) {
+  if (!Number.isFinite(seed)) throw new TypeError("seed must be finite");
+  if (!Array.isArray(entities)) throw new TypeError("entities must be array");
+  const ids = new Set();
+  for (const e of entities) {
+    if (!e || typeof e.id !== "string" || !e.id) throw new TypeError("entity id must be non-empty string");
+    if (ids.has(e.id)) throw new RangeError(`duplicate entity id ${e.id}`);
+    ids.add(e.id);
+    for (const k of ["team","x","y","hp","atk","range"]) if (!Number.isFinite(e[k])) throw new TypeError(`entity ${e.id} ${k} must be finite`);
+    if (e.hp < 0 || e.atk < 0 || e.range < 0) throw new RangeError(`entity ${e.id} negative stat`);
+  }
   return { seed: Math.trunc(seed), tick: 0,
     entities: entities.map(e => ({ cooldown: 0, ...e, hp: Math.trunc(e.hp),
       x: Math.trunc(e.x), y: Math.trunc(e.y), atk: Math.trunc(e.atk), range: Math.trunc(e.range) })) };

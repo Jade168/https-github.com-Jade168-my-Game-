@@ -57,11 +57,15 @@ export function segmentValue(g, name) {
 // 每域解碼器介面：decoder(genome, seg) -> {traits:{名:0..1}, power:未封頂戰力傾向}
 // 新域/新解碼器用 registerDecoder 掛，引擎本身唔寫死任何域結果。
 const decoders = new Map();
+let decodersFrozen = false;
 export function registerDecoder(domain, fn) {
+  if (decodersFrozen) throw new Error("decoders frozen (genomeVersion freeze)");
   if (!GENOME_DOMAINS.includes(domain)) throw new RangeError(`unknown domain ${domain}`);
   if (typeof fn !== "function") throw new TypeError("decoder must be function");
+  if (decoders.has(domain)) throw new Error(`decoder ${domain} already registered`);
   decoders.set(domain, fn);
 }
+export function freezeDecoders(){ decodersFrozen = true; }
 const DOMAIN_TRAITS = { // 傾向名單只係介面標籤，數值全部由基因位點解碼
   animal: ["speed", "bite", "sense", "endurance"],
   plant: ["yield", "hardiness", "spread", "glow"],
@@ -83,6 +87,7 @@ for (const domain of GENOME_DOMAINS) {
   });
 }
 
+freezeDecoders();
 // 解碼 + budget 封頂：power = min(cap, 未封頂 × (1 - 代價折扣))，代價越高折扣越大，強制取捨。
 // 回傳只係表現型傾向，唔含貨幣/成本豁免；玩法層照收研發時間同資源。
 export function decodeGenome(domain, g) {
@@ -112,6 +117,7 @@ export function mutateGenome(g, seed, entity, generation, p = 0.01) {
 }
 // 重組：兩親本同長度，逐分段揀來源（分段連鎖保留），揀邊個由 counter RNG 定。
 export function recombineGenome(a, b, seed, entity, generation) {
+  for (const g of [a,b]) { const e=validateGenome(g); if(e.length) throw new Error(`invalid parent: ${e.join(";")}`); }
   if (a.bits !== b.bits) throw new RangeError("parents must have same bits");
   let hex = a.hex;
   const ranges = segmentRanges(a.bits);
@@ -131,6 +137,14 @@ export function genomeDelta(base, g) {
   return diff;
 }
 export function applyGenomeDelta(base, diff) {
+  const errs = validateGenome(base); if (errs.length) throw new Error(`invalid base: ${errs.join(";")}`);
+  if (!Array.isArray(diff)) throw new TypeError("delta must be array");
+  const seen = new Set();
+  for (const i of diff) {
+    if (!Number.isInteger(i) || i < 0 || i >= base.bits) throw new RangeError(`delta index ${i} out of range`);
+    if (seen.has(i)) throw new RangeError(`delta index ${i} duplicated`);
+    seen.add(i);
+  }
   let hex = base.hex;
   for (const i of diff) hex = withBit(hex, i, bitAt(hex, i) ^ 1);
   return { bits: base.bits, hex, genomeVersion: base.genomeVersion };

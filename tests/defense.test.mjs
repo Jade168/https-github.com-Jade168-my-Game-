@@ -1,0 +1,46 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import { ECO,newEcoState,rollDay,grantMaterials,expeditionLoot,socketMultiplier } from "../js/defense/economy.js";
+import { validateOrders,builtinCommander,CP_MAX } from "../js/defense/commander.js";
+import { waveFor,COUNTER } from "../js/defense/waves.js";
+import { expeditionMap,settleExpedition,socketBonus } from "../js/defense/expedition.js";
+import { settleGather } from "../js/defense/minigame.js";
+import { createGenome,applyGenomeDelta,registerDecoder } from "../js/foundation/genome.js";
+import { createSimState } from "../js/foundation/sim.js";
+
+test("數字表凍結",()=>{ assert.equal(ECO.dailyMaterialCap,120); assert.equal(ECO.budgetMultiplierCap,1.35);
+  assert.equal(CP_MAX,6); assert.equal(COUNTER.bow.flyer,1.15); assert.equal(socketBonus(100),1.25);
+  assert.equal(socketMultiplier([1.25,1.15,1.15]),1.35); });
+test("攻擊:reload重放+改鐘回撥唔重置",()=>{
+  let s=newEcoState("2026-12-26"); let r=grantMaterials(s,"tx1",50); s=r.state; assert.equal(r.granted,50);
+  s=JSON.parse(JSON.stringify(s)); // reload
+  r=grantMaterials(s,"tx1",50); assert.equal(r.granted,0); assert.equal(r.duplicate,true);
+  s=rollDay(s,"2026-12-25"); assert.equal(s.earnedToday,50); // 回撥唔重置
+  s=rollDay(s,"2026-12-27"); assert.equal(s.earnedToday,0); });
+test("攻擊:即入即退刷礦期望負",()=>{
+  const map=expeditionMap(7,5); const early=settleExpedition(map,0,false);
+  assert.ok(early.progressPct<30||early.loot<=Math.floor(early.raw*0.7));
+  assert.equal(expeditionLoot(100,10,false),0); assert.equal(expeditionLoot(100,50,false),70);
+  assert.equal(expeditionLoot(100,50,true),100); });
+test("30日刷模擬唔超上限",()=>{
+  for(let d=0;d<30;d++){ let s=newEcoState(`d${String(d).padStart(2,"0")}`);
+    for(let i=0;i<50;i++){ const r=grantMaterials(s,`t${i}`,20,i%3?"expedition":"assistant"); s=r.state; }
+    assert.ok(s.earnedToday<=120); assert.ok(s.assistantToday<=20); } });
+test("驗證器亂命令+原子CP",()=>{
+  const st={cpLeft:6,squads:[{id:"a",alive:true}],txIds:[]};
+  assert.equal(validateOrders(st,[{type:"focus",dir:0,target:"siege",txId:"1"}]).ok,true);
+  assert.equal(validateOrders(st,[{type:"focus",dir:9,txId:"1"}]).ok,false);
+  assert.equal(validateOrders(st,[{type:"deploy",dir:0,squad:"a",txId:"1"},{type:"deploy",dir:1,squad:"a",txId:"2"},{type:"deploy",dir:2,squad:"a",txId:"3"},{type:"focus",dir:3,txId:"4"}]).ok,false); // CP超
+  assert.equal(validateOrders(st,[{type:"focus",dir:0,txId:"1",evil:1}]).ok,false);
+  const b=builtinCommander({dirs:[{threat:2,siege:1,flyer:0,healer:0},{threat:0,siege:0,flyer:0,healer:0},{threat:1,siege:0,flyer:2,healer:0},{threat:0,siege:0,flyer:0,healer:0}]});
+  assert.equal(b.orders.length,2); assert.ok(b.orders.every(o=>o.type==="focus")); });
+test("波次確定性4方位",()=>{ assert.deepEqual(waveFor(42,3),waveFor(42,3)); assert.equal(waveFor(42,1).dirs.length,4); });
+test("小遊戲同種子唔重刷",()=>{ let s=newEcoState("2026-12-26");
+  let r=settleGather(s,9,"r1",999); s=r.state; const first=r.granted;
+  r=settleGather(s,9,"r1",999); assert.equal(r.granted,0); assert.ok(first<=18); });
+test("地基修復:decoder freeze/delta驗證/sim驗證",()=>{
+  assert.throws(()=>registerDecoder("animal",()=>{}),/frozen/);
+  const g=createGenome(1,"x",128);
+  assert.throws(()=>applyGenomeDelta(g,[999]),/out of range/);
+  assert.throws(()=>applyGenomeDelta(g,[1,1]),/duplicated/);
+  assert.throws(()=>createSimState(1,[{id:5,team:0,x:0,y:0,hp:1,atk:1,range:1}]),/string/);
+  assert.throws(()=>createSimState(1,[{id:"a",team:0,x:0,y:0,hp:NaN,atk:1,range:1}]),/finite/); });
