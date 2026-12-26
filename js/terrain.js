@@ -111,10 +111,13 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const colors = new Float32Array(pos.count * 3);
   const base = new THREE.Color(planet.ground);
   if (planet.season !== "winter") base.lerp(new THREE.Color(0x2e7d32), 0.22); // 冬天保持雪白，唔好染綠
-  const deep = base.clone().lerp(new THREE.Color(0x000000), 0.25);
-  const light = base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
+  const winter87 = planet.season === "winter";
+  const deep = winter87 ? base.clone().lerp(new THREE.Color(0x7d9cc8), 0.52) // v87 雪影藍紫，唔再一片白
+    : base.clone().lerp(new THREE.Color(0x000000), 0.25);
+  const light = winter87 ? base.clone().lerp(new THREE.Color(0xffffff), 0.25)
+    : base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
   const rock = base.clone().lerp(new THREE.Color(0x8a7f70), 0.6).lerp(new THREE.Color(0x000000), 0.15);
-  const dirt = new THREE.Color(planet.season === "winter" ? 0xbcd6e8 : planet.season === "autumn" ? 0xa66a36 : 0xc9a06b);
+  const dirt = new THREE.Color(planet.season === "winter" ? 0x9db9d9 : planet.season === "autumn" ? 0xa66a36 : 0xc9a06b); // v87 壓實雪路偏藍
   const sand = new THREE.Color(planet.season === "winter" ? 0xe8f3fb : 0xd9c08a);
   // v32 花田色板/強度逐季（seasons.js flowers/flowerStrength；冬只有淡色雪地花斑）
   const sd = planet.seasonDef || {};
@@ -159,6 +162,55 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 }
 
+// v87 手繪地面貼圖：頂點色只做到大色斑，近睇仍然一大片平色。
+// 貼圖乘頂點色（貼圖近白底），加藍紫雪影、積雪厚薄、路徑同腳印，
+// 冬天唔再白到曝光；其他季節用同構圖換暖色斑，唔改高度/玩法。
+function groundTexture87(planet) {
+  const S = 1024, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d");
+  let seed = 87; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const winter = planet.season === "winter";
+  x.fillStyle = winter ? "#f4f8fd" : "#ffffff"; x.fillRect(0, 0, S, S);
+  const blobCols = winter
+    ? ["rgba(122,150,205,.20)", "rgba(155,140,205,.16)", "rgba(190,214,240,.28)", "rgba(255,255,255,.35)"]
+    : ["rgba(120,90,40,.10)", "rgba(255,255,230,.16)", "rgba(70,110,60,.10)", "rgba(255,240,200,.14)"];
+  for (let i = 0; i < 260; i++) {
+    x.fillStyle = blobCols[i % blobCols.length];
+    x.beginPath();
+    x.ellipse(rnd() * S, rnd() * S, 24 + rnd() * 110, 12 + rnd() * 46, rnd() * Math.PI, 0, Math.PI * 2);
+    x.fill();
+  }
+  // 筆觸碎點（手繪紙感，唔用噪點雜訊）
+  for (let i = 0; i < 1400; i++) {
+    x.fillStyle = winter ? `rgba(105,135,190,${0.05 + rnd() * 0.10})` : `rgba(90,70,40,${0.04 + rnd() * 0.07})`;
+    x.fillRect(rnd() * S, rnd() * S, 2 + rnd() * 9, 1 + rnd() * 2.5);
+  }
+  const uv = (wx, wz) => [(wx / (2 * ISLAND_TOP_R) + 0.5) * S, (wz / (2 * ISLAND_TOP_R) + 0.5) * S];
+  // 主路徑：暖沙/壓實雪色帶＋深色邊，沿 PATH 畫，唔另鋪 mesh 唔改碰撞
+  x.lineCap = "round"; x.lineJoin = "round";
+  for (const [wdt, col] of [[26, winter ? "rgba(140,168,205,.55)" : "rgba(150,110,60,.45)"],
+                            [18, winter ? "rgba(205,222,242,.85)" : "rgba(226,196,150,.80)"]]) {
+    x.strokeStyle = col; x.lineWidth = wdt; x.beginPath();
+    PATH.forEach(([px, pz], i) => { const [u, v] = uv(px, pz); i ? x.lineTo(u, v) : x.moveTo(u, v); });
+    x.stroke();
+  }
+  // 腳印：沿路徑左右交替小橢圓
+  x.fillStyle = winter ? "rgba(95,125,180,.45)" : "rgba(110,80,45,.35)";
+  for (let i = 0; i < PATH.length - 1; i++) {
+    const [ax, az] = PATH[i], [bx, bz] = PATH[i + 1];
+    const len = Math.hypot(bx - ax, bz - az), steps = Math.floor(len / 0.55);
+    for (let j = 0; j < steps; j++) {
+      const t = j / Math.max(1, steps), side = (j % 2 ? 1 : -1) * 0.22;
+      const dx = (bz - az) / len, dz = -(bx - ax) / len;
+      const [u, v] = uv(ax + (bx - ax) * t + dx * side, az + (bz - az) * t + dz * side);
+      x.beginPath(); x.ellipse(u, v, 3.2, 5.2, Math.atan2(bz - az, bx - ax), 0, Math.PI * 2); x.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+
 // 建立地形網格（徑向網格：中心＋72 圈 × 144 扇，圓形島，唔用方形平面）。
 // 回傳 { mesh, heightAt }；heightAt 係傳入嗰個（同 mesh 用同一函數）。
 export function buildTerrain(planet, heightAt) {
@@ -199,7 +251,7 @@ export function buildTerrain(planet, heightAt) {
   geo.computeVertexNormals();
   paintVertexColors(geo, planet, heightAt, seed);
 
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_RAMP });
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_RAMP, map: groundTexture87(planet) }); // v87 手繪地面貼圖
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; // 接樹／屋／公仔嘅長影；本身唔投射（免 toon 自陰影 acne）
   mesh.castShadow = false;

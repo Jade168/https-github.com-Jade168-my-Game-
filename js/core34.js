@@ -815,7 +815,7 @@ function makeBuildingMesh(type,lv,forGhost83=false){
     cone(g,0.62,0.6,0xe4572e,-1.85,3.0,0); cone(g,0.62,0.6,0xe4572e,1.85,3.0,0); }
   else if(type==="lab"){ if(!bob83("lab",3.3)){ bx(g,2.5,1.8,2.3,0xe8f4ff,0,1.15,0); cone(g,2.2,1.0,0x4a6fd9,0,2.55,0);
     bx(g,0.7,1.1,0.1,0x2b3a67,0,0.8,1.18); bx(g,0.9,0.6,0.08,0xbfeaff,0,1.65,1.18); }
-    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,16,12),mat(0x7ef0ff)); orb.position.set(0,Math.max(3.35,bobH83+0.55),0); g.add(orb); }
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.24,16,12),mat(0x7ef0ff)); orb.position.set(0,Math.max(3.1,bobH83+0.3),0); orb.name="v87_lab_orb"; g.add(orb); } // v87 光球收細貼近屋頂
   else if(type==="market"){ bx(g,3.0,0.25,2.6,0x9a8f7a,0,0.35,0);
     for(const [x,z] of [[-1.3,-1],[1.3,-1],[-1.3,1],[1.3,1]]) bx(g,0.16,1.7,0.16,0x7a4a2b,x,1.2,z);
     const awn=bx(g,3.3,0.16,2.9,0xe4572e,0,2.15,0); awn.rotation.z=0.08;
@@ -830,18 +830,15 @@ function makeBuildingMesh(type,lv,forGhost83=false){
   else if(type==="barracks"){ bx(g,3.0,1.9,2.4,0xd9c9a8,0,1.15,0); cone(g,2.4,1.0,0x39404d,0,2.6,0);
     bx(g,0.8,1.3,0.1,0x14181f,0,0.85,1.23); bx(g,0.14,2.6,0.14,0x7a4a2b,1.35,2.2,0.9); bx(g,0.85,0.5,0.06,0xff5f7e,1.8,3.25,0.9); }
   else if(type==="arsenal"){ bx(g,2.9,1.8,2.4,0x8d99ae,0,1.1,0); bx(g,3.1,0.3,2.6,0x39404d,0,2.15,0);
-    cyl(g,0.3,0.38,1.8,0x5b6470,-1.0,3.0,-0.6,12); const fire=new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10),new THREE.MeshBasicMaterial({color:0xff8c42})); fire.position.set(0.7,0.75,1.25); g.add(fire);
+    cyl(g,0.3,0.38,1.8,0x5b6470,-1.0,3.0,-0.6,12); const fire=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),new THREE.MeshBasicMaterial({color:0xff8c42})); fire.position.set(0.7,0.62,1.25); g.add(fire); // v87
     bx(g,0.9,0.9,0.1,0x14181f,-0.7,0.75,1.23); }
   else if(type==="sawmill"){ bx(g,2.8,1.5,2.2,0xb08954,0,0.95,0); cone(g,2.2,0.9,0x6b4a2f,0,2.15,0);
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
   const b=BUILDINGS.find(x=>x.id===type);
   const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
-  // v55 建築變異標記：DNA代數>0，屋頂浮一粒跟變異色相嘅光球，代數越高越大
-  if(S&&S.dna&&S.dna.gen>0){ const hue=((+S.dna.hue||160)%360+360)%360;
-    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22+Math.min(0.3,S.dna.gen*0.03),14,10),
-      new THREE.MeshBasicMaterial({color:new THREE.Color(`hsl(${hue},90%,62%)`)}));
-    orb.position.set(1.35,3.1,1.1); orb.name="dnaOrb55"; g.add(orb); }
+  // v87 清走浮動橙色光球：舊v55 DNA光球浮喺屋頂半空，同場景風格唔夾。
+  // 變異色相仍然喺屋頂色/助手面板顯示，唔再用浮空圓點標記。
   const k=0.5*(1+Math.min(0.25,(lv-1)*0.02)); g.scale.setScalar(k); g.userData.baseScale=k; // v74 Peter真機：建築冇縮小主角好細。模型真縮至約五成（平台3.4→1.7闊，喺4單位格入面有空位），高樓靠層數向上唔靠底盤大
   return g;
 }
@@ -895,13 +892,13 @@ function waitBridge(){ if(rebuildPlaced()) return; let n=0;
     a.obj.scale.set(a.base*(0.85+0.15*e),a.base*Math.max(0.04,e+bounce),a.base*(0.85+0.15*e));
     if(t>=1){ a.obj.scale.setScalar(a.base); anims.splice(i,1); } } })();
 
-function openBuildSheet(){ renderBuildSheet(); closeAllSheets50(); buildSheet.classList.add("open"); buildSheet.scrollTop=0; }
+function openBuildSheet(){ renderBuildSheet(); closeAllSheets50(); buildSheet.classList.add("open"); buildSheet.scrollTop=0; updateShadow3D(); } // v87 建造模式先顯示格線
 window.__aenoOpenBuild=openBuildSheet; // 底部建造掣同名同效（唔靠?test鉤子）
 window.__aenoOpenCore=(sectionId)=>{ closeAllSheets50(); if(panel){ panel.classList.add("open"); render();
   const el=sectionId&&panel.querySelector("#"+sectionId);
   if(el) setTimeout(()=>{ panel.scrollTop=Math.max(0,el.offsetTop-70); el.style.outline="2px solid #ffd76a";
     setTimeout(()=>el.style.outline="",1600); },60); } };
-function closeBuildSheet(){ if(buildSheet) buildSheet.classList.remove("open"); }
+function closeBuildSheet(){ if(buildSheet) buildSheet.classList.remove("open"); updateShadow3D(); } // v87 離開建造收起格線
 function renderBuildSheet(){ if(!buildSheet) return; const _st59=buildSheet.scrollTop;
   const era=currentEra();
   buildSheet.querySelector("#buildRes").innerHTML=
@@ -1036,6 +1033,7 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
   ghostRing.renderOrder=15;
   const near0=nearestValid59(sx,sz,type); if(near0){ sx=near0.x; sz=near0.z; }
   placing={type,x:sx,z:sz,rot:0,err:""};
+  updateShadow3D(); // v87 放置模式顯示格線
   br.scene.add(ghost,ghostRing); br.controls.enabled=false;
   document.body.classList.add("placing59"); // 放置時收起擴土/動作列，唔遮預覽同大掣
   placeBar.classList.add("open"); moveGhost(sx,sz);
@@ -1052,6 +1050,7 @@ function cancelPlacing(silent=false){ const br=bridge();
   if(ghost&&br) br.scene.remove(ghost); if(ghostRing&&br) br.scene.remove(ghostRing);
   disposeObj(ghost,true); disposeObj(ghostRing,true);
   ghost=ghostRing=null; placing=null; document.body.classList.remove("placing59"); if(placeBar) placeBar.classList.remove("open");
+  updateShadow3D(); // v87 取消放置收起格線
   if(br) br.controls.enabled=true; if(!silent) toast34("取消建造，冇扣資源"); }
 function confirmPlacing(){ if(!placing||placing.err) return false;
   if(S.placed.length>=200){ toast34("🏗️ 建築已到上限200座，唔再起新座（舊建築保留唔刪）"); cancelPlacing(true); return false; }
@@ -1230,9 +1229,12 @@ function selectTile74(gx,gz,announce=true){ gx=Math.max(TILE_MIN74,Math.min(TILE
   if(announce) toast34(`📍 揀咗格 ${tileSel74.key}：${st.label}`);
   return st; }
 let shadow3D=null, shadowSig=null, shadowWorld=null, shadowDisposals=0;
-function updateShadow3D(){ const br=bridge(); if(!br) return;
+function updateShadow3D(){ const br=bridge(); if(!br||!S) return;
   const world=br.getWorld();
-  const sig=S.territory.r+"|"+[...(S.territory.explored||[])].sort().join(";")+"|"+[...(S.territory.owned||[])].sort().join(";"); // v65 半徑變要重繪可建範圍
+  // v87 格線只喺建造/放置模式顯示，平時只留黑影明暗，地面唔再俾格線切碎
+  const grid87=!!placing||!!(buildSheet&&buildSheet.classList.contains("open"));
+  window.__aenoGridMode87=grid87?"build":"normal";
+  const sig=S.territory.r+"|"+(grid87?"grid":"nogrid")+"|"+[...(S.territory.explored||[])].sort().join(";")+"|"+[...(S.territory.owned||[])].sort().join(";"); // v65 半徑變要重繪可建範圍
   if(shadow3D&&sig===shadowSig&&world===shadowWorld) return; // 冇變唔重建（15秒定時檢查唔漏資源）
   if(shadow3D){ br.scene.remove(shadow3D);
     if(shadow3D.material.map) shadow3D.material.map.dispose();
@@ -1247,8 +1249,8 @@ function updateShadow3D(){ const br=bridge(); if(!br) return;
     // 格gx邊界x=gx*4±2，平面-46..46映射460px：px=(gx+11)*20，中心正好喺格中間。
     const cs=460/23, px=(gx+11)*cs, py=(gz+11)*cs;
     x.fillRect(px,py,cs,cs);
-    if(!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(0,0,0,0.85)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); }
-    if(owned.has(k)){ x.strokeStyle="rgba(255,215,106,0.55)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
+    if(grid87&&!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(0,0,0,0.85)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); }
+    if(grid87&&owned.has(k)){ x.strokeStyle="rgba(255,215,106,0.55)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
   const tex=new THREE.CanvasTexture(cv); tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false; // 格邊唔俾線性濾波化開
   // 跟地形：平面切88x88格，每頂點貼 heightAt+0.18，唔再係 y=0.35 平面穿山/浮空
   const geo=new THREE.PlaneGeometry(TILE74*23,TILE74*23,92,92); geo.rotateX(-Math.PI/2); // 23格×4=92

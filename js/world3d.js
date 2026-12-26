@@ -41,6 +41,15 @@ void main() {
   float streak2 = sin(az * 11.0 - h * 30.0 + 2.0);
   float cloudBand2 = smoothstep(0.75, 0.98, streak2) * smoothstep(0.65, 0.35, h) * smoothstep(0.10, 0.22, h);
   col = mix(col, vec3(1.0, 0.98, 0.94), cloudBand2 * 0.35);
+  // v87 遠山剪影：兩層鋸齒山脊＋雪帽，地平線唔再一條白線，主角白髮有深色背景襯
+  float ridge = 0.055 + 0.045 * abs(sin(az * 5.0 + 1.3)) + 0.028 * abs(sin(az * 11.0));
+  float mtn = smoothstep(ridge, ridge - 0.012, h) * smoothstep(-0.02, 0.015, h);
+  col = mix(col, vec3(0.45, 0.56, 0.74), mtn * 0.38);
+  float cap = smoothstep(ridge - 0.018, ridge - 0.004, h) * mtn;
+  col = mix(col, vec3(0.92, 0.96, 1.0), cap * 0.5);
+  float ridge2 = 0.028 + 0.030 * abs(sin(az * 7.0 + 4.0)) + 0.016 * abs(sin(az * 15.0 + 2.0));
+  float mtn2 = smoothstep(ridge2, ridge2 - 0.010, h) * smoothstep(-0.02, 0.01, h);
+  col = mix(col, vec3(0.34, 0.44, 0.62), mtn2 * 0.36);
   // 飽和提升：霧＋分級會將天空沖到灰白，推返出動漫藍
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, 1.85);
@@ -86,7 +95,7 @@ export function planetHorizon(planet) {
 }
 
 const OUTLINE = 0x2a2440;
-function outlined(mesh, scale = 1.06) {
+function outlined(mesh, scale = 1.09) { // v87 外框加粗，手機睇得到
   const o = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide }));
   o.scale.multiplyScalar(scale);
   mesh.add(o);
@@ -95,7 +104,7 @@ function outlined(mesh, scale = 1.06) {
 function box(w, h, d, mat, outlineIt = false) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.castShadow = true; m.receiveShadow = true;
-  return outlineIt ? outlined(m, 1.05) : m;
+  return outlineIt ? outlined(m, 1.08) : m; // v87
 }
 function ball(r, mat, seg = 14) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg), mat);
@@ -586,21 +595,76 @@ function decorateIsland(group, rawPlanet) {
     if (Math.hypot(x, z) < 5) continue;
     bush(x, z);
   }
+  // v87 構圖：主路石板＋路邊圍欄＋燈柱（純裝飾，唔加碰撞/唔改玩法，唔用點光源）
+  // 建築唔再成堆擺喺平地：路同燈柱俾畫面有前中後層次，夜晚/雪地都讀得出村落感。
+  {
+    const road87 = new THREE.Group(); road87.name = "v87_road";
+    const stone87 = painted(0x9aa3b5, "rock"), wood87 = painted(0x7a5230, "trunk");
+    const lampGlow87 = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+    const PATH87 = [[0, 7], [2, 2], [1, -4], [-3, -9]];
+    for (let i = 0; i < PATH87.length - 1; i++) {
+      const [ax, az] = PATH87[i], [bx, bz] = PATH87[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bx - ax, bz - az);
+      const nx = (bz - az) / len, nz = -(bx - ax) / len;
+      for (let d = 0.6; d < len; d += 1.15) { // 石板路
+        const t = d / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        const slab = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.09, 7), stone87);
+        slab.position.set(x, heightAt(x, z) + 0.06, z); slab.rotation.y = ang + d;
+        slab.receiveShadow = true; slab.name = "v87_slab"; road87.add(slab);
+      }
+      for (const side of [-1, 1]) { // 圍欄：柱＋兩條橫木，隔段留缺口唔封死條路
+        if ((i + (side > 0 ? 1 : 0)) % 2 === 1) continue;
+        for (let d = 0.4; d < len; d += 1.8) {
+          const t = d / len, x = ax + (bx - ax) * t + nx * side * 1.55, z = az + (bz - az) * t + nz * side * 1.55;
+          const post = box(0.13, 0.78, 0.13, wood87, true);
+          post.position.set(x, heightAt(x, z) + 0.39, z); post.name = "v87_fence"; road87.add(post);
+          if (d + 1.8 < len) for (const ry of [0.34, 0.62]) {
+            const mx = ax + (bx - ax) * ((d + 0.9) / len) + nx * side * 1.55;
+            const mz = az + (bz - az) * ((d + 0.9) / len) + nz * side * 1.55;
+            const rail = box(0.07, 0.09, 1.85, wood87);
+            rail.position.set(mx, heightAt(mx, mz) + ry, mz); rail.rotation.y = ang;
+            rail.name = "v87_fence"; road87.add(rail);
+          }
+        }
+      }
+    }
+    for (const [lx, lz] of [[-2.8, 5.2], [-2.6, 0.2], [3.4, -3.6], [-5.0, -7.0]]) { // v87 唔擺出生點/開場鏡頭前景
+      const g87 = new THREE.Group(); g87.name = "v87_lamp";
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.1, 8), wood87);
+      pole.position.y = 1.05; pole.castShadow = true; g87.add(outlined(pole, 1.12));
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 8), toon(0x39404d));
+      shade.position.y = 2.32; g87.add(outlined(shade, 1.08));
+      const bulb = ball(0.17, lampGlow87, 10); bulb.position.y = 2.12; bulb.name = "v87_lamp_glow"; g87.add(bulb);
+      const halo = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.16, depthWrite: false }));
+      halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; halo.renderOrder = 1; g87.add(halo);
+      g87.position.set(lx, heightAt(lx, lz), lz);
+      road87.add(g87);
+    }
+    decor.add(road87);
+  }
   flushCards(); // Phase3 葉團貼片一次過 instanced 落場
   for (const nm of ["cottage", "pine", "shrub"]) { // v83 Bob裝飾各一個InstancedMesh
     const inst = makeInstanced83(nm, bobT83[nm]);
     if (inst) decor.add(inst);
   }
-  // 水晶簇
-  for (let i = 0; i < 7; i++) {
+  // v87 水晶簇收細兼避開出生點/開場鏡頭：舊版前景一支巨大藍錐遮畫面，
+  // 同全場風格唔夾。而家細簇三支、半埋地、遠離中心，做遠景點綴。
+  for (let i = 0; i < 5; i++) {
     const a = rand() * Math.PI * 2;
-    const r = rng(6, 21);
+    const r = rng(13, 22);
     const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
-    const c = new THREE.Mesh(new THREE.ConeGeometry(rng(0.3, 0.5), rng(1.1, 2.2), 6), crystalMat);
-    c.position.set(cx, heightAt(cx, cz) + rng(0.5, 0.9), cz); // 新第 2 步：跟地形
-    c.rotation.z = rng(-0.15, 0.15);
-    c.castShadow = true;
-    decor.add(c);
+    if (Math.hypot(cx, cz - 7) < 9) continue;
+    const cluster87 = new THREE.Group(); cluster87.name = "v87_crystal";
+    for (let j = 0; j < 3; j++) {
+      const h87 = rng(0.45, 0.85);
+      const c = new THREE.Mesh(new THREE.ConeGeometry(rng(0.14, 0.22), h87, 6), crystalMat);
+      c.position.set(rng(-0.3, 0.3), h87 * 0.32, rng(-0.3, 0.3));
+      c.rotation.z = rng(-0.22, 0.22); c.castShadow = true;
+      cluster87.add(outlined(c, 1.1));
+    }
+    cluster87.position.set(cx, heightAt(cx, cz), cz);
+    decor.add(cluster87);
   }
   // P0/P1 季節粒子：冬天雪花、春天花瓣（夏花粉／秋落葉共用同一系統）
   const pcfg = season.particle;

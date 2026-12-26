@@ -14,7 +14,7 @@ const XUELIN_B64_PARTS = 16; // v52 分檔同源並行載入顯示進度（conne
 const GLB_URL = "./assets/models/player.glb";
 const TARGET_HEIGHT = 2.05; // v85 Peter：主角太細，放大突出（建築唔放大、工人縮到屋高三分一）
 // v84 主角金圈突出雪凛（唔取代模型）
-function goldRing84(root){ const ring=new THREE.Mesh(new THREE.RingGeometry(0.7,0.92,32),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.name="heroGoldRing84"; root.add(ring); }
+function goldRing84(root){ const ring=new THREE.Mesh(new THREE.RingGeometry(0.5,0.66,32),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.name="heroGoldRing84"; root.add(ring); } // v87 金圈收細，唔搶主角
 
 
 // ---------- 通用 ----------
@@ -71,7 +71,56 @@ async function createVrmPlayer() {
   const model = vrm.scene;
   model.traverse(o => {
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+    // v87 主角光影：實測頭髮材質 outline=none、衫/皮膚 outlineWidth 只有0.0008，
+    // 手機上等於冇外框，白髮撞白天空似冇頭。頭髮/衫/皮膚開返世界座標外框
+    // 加粗到0.007，面/眼唔加（免糊面）；alphaTest材質強制depthWrite減雜點；
+    // MToon陰影階加硬、邊緣光保留，唔取代雪凛模型。
+    const mats87 = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats87) {
+      if (!m) continue;
+      try {
+        if (m.alphaTest > 0) { m.depthWrite = true; if (/hair/i.test(m.name || "")) m.alphaTest = Math.max(m.alphaTest, 0.5); }
+        const nm87 = m.name || "";
+        if (/hair|cloth|skin|body|tops|bottoms|shoes/i.test(nm87) && !/face|eye/i.test(nm87)
+            && "outlineWidthFactor" in m) {
+          m.outlineWidthMode = "worldCoordinates";
+          m.outlineWidthFactor = 0.007; // 頭髮原值0.5係screen模式殘值，轉world要定死，唔可以max
+          if (m.outlineColorFactor && m.outlineColorFactor.setRGB) m.outlineColorFactor.setRGB(0.16, 0.10, 0.16);
+        }
+        if ("shadingToonyFactor" in m) m.shadingToonyFactor = Math.max(m.shadingToonyFactor || 0, 0.9);
+        if ("rimLightingMixFactor" in m) m.rimLightingMixFactor = Math.max(m.rimLightingMixFactor || 0, 0.85);
+        m.needsUpdate = true;
+      } catch (e) { /* 個別材質唔支援就沿用原設定，唔阻載入 */ }
+    }
   });
+
+  // v87 頭髮外框：原材質outline=none，載入器冇生成外框mesh，改參數唔會自己生。
+  // 複製頭髮skinned mesh做BackSide深色外框（同貼圖alphaTest，唔變實心 blob），
+  // 法線外擴0.008跟骨骼郁，白髮同天空分得開。
+  try {
+    const hairMeshes87 = [];
+    model.traverse(o => {
+      if (o.isSkinnedMesh && (Array.isArray(o.material) ? o.material : [o.material])
+          .some(m => m && /hair/i.test(m.name || ""))) hairMeshes87.push(o);
+    });
+    for (const hm of hairMeshes87) {
+      const src87 = (Array.isArray(hm.material) ? hm.material : [hm.material])
+        .find(m => m && /hair/i.test(m.name || ""));
+      const om87 = new THREE.MeshBasicMaterial({
+        map: src87 && src87.map ? src87.map : null, color: 0x33263d,
+        alphaTest: 0.5, side: THREE.BackSide
+      });
+      om87.onBeforeCompile = sh => {
+        sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>",
+          "#include <begin_vertex>\ntransformed += normal * 0.008;");
+      };
+      const outline87 = new THREE.SkinnedMesh(hm.geometry, om87);
+      outline87.bind(hm.skeleton, hm.bindMatrix);
+      outline87.frustumCulled = false; outline87.name = "v87_hair_outline";
+      hm.parent.add(outline87);
+    }
+    window.__aenoHairOutline87 = hairMeshes87.length;
+  } catch (e) { console.warn("[aeno] 頭髮外框失敗，沿用原頭髮：", e); }
 
   // 頭髮/衫擺物理放軟：pixiv 樣本預設 stiffness 偏硬，行走時頭髮幾乎唔郁。
   // 降 stiffness 令髮尾滯後擺動更明顯、降 dragForce 減少阻尼；改唔到就靜默沿用預設。
@@ -193,12 +242,17 @@ async function createVrmPlayer() {
       pose(B.armRU, -s * amp * 0.62, 0, 1.15 - s * 0.03);
       pose(B.armLL, -0.28 - Math.max(0, s) * 0.18 * blend, 0, -0.06);
       pose(B.armRL, -0.28 - Math.max(0, -s) * 0.18 * blend, 0, 0.06);
-      // 身體：呼吸 / 前傾 / 搖擺
-      const breathe = Math.sin(clock * 1.7) * 0.018 * (1 - blend);
-      pose(B.chest, breathe - blend * 0.06, s * 0.045 * blend, s * 0.02 * blend);
-      pose(B.spine, breathe * 0.5 - blend * 0.03, 0, 0);
-      pose(B.head, 0, Math.sin(clock * 0.43) * 0.07 * (1 - blend), Math.sin(clock * 0.31) * 0.02);
-      B.hips.position.y = hipsRestY - Math.abs(c) * 0.05 * blend;
+      // 身體：呼吸 / 前傾 / 搖擺（v87 待機加明顯呼吸+重心微移+手臂微擺，唔再企定定）
+      const breathe = Math.sin(clock * 1.7) * 0.032 * (1 - blend);
+      pose(B.chest, breathe - blend * 0.06, s * 0.045 * blend + Math.sin(clock * 0.5) * 0.02 * (1 - blend), s * 0.02 * blend);
+      pose(B.spine, breathe * 0.6 - blend * 0.03, 0, Math.sin(clock * 0.5) * 0.015 * (1 - blend));
+      pose(B.head, Math.sin(clock * 0.9) * 0.02 * (1 - blend), Math.sin(clock * 0.43) * 0.09 * (1 - blend), Math.sin(clock * 0.31) * 0.03);
+      if (blend < 0.5) { // 待機手臂跟呼吸微擺（行走時由上面步態接管）
+        const sway87 = Math.sin(clock * 1.7) * 0.035 * (1 - blend);
+        pose(B.armLU, sway87, 0, -1.15 - sway87 * 0.6);
+        pose(B.armRU, -sway87, 0, 1.15 + sway87 * 0.6);
+      }
+      B.hips.position.y = hipsRestY - Math.abs(c) * 0.05 * blend + Math.sin(clock * 1.7) * 0.008 * (1 - blend);
 
       // 眨眼
       if (blinkT < 0 && clock >= nextBlink) blinkT = 0;

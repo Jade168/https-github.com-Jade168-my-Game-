@@ -148,7 +148,7 @@ export function makeStatic83(name, opts = {}) {
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.scale.setScalar(s);
   mesh.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, -(bb.min.z + bb.max.z) / 2 * s);
-  const outline = new THREE.Mesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.006));
+  const outline = new THREE.Mesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.014)); // v87 外框加粗一倍有多，手機睇得到
   outline.scale.copy(mesh.scale); outline.position.copy(mesh.position);
   outline.name = "bob83_outline_" + name;
   const g = new THREE.Group();
@@ -185,7 +185,7 @@ export function makeInstanced83(name, transforms, opts = {}) {
   const grp = new THREE.Group(); grp.name = "bob83_instgrp_" + name;
   // 射擊場52棵雪松唔加外框（外框會令嗰度三角面翻倍，Toon+貼圖已夠分層）
   if (!(opts.ctx && name === "pine")) {
-    const oInst = new THREE.InstancedMesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.008), transforms.length);
+    const oInst = new THREE.InstancedMesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.016), transforms.length); // v87
     oInst.instanceMatrix.array.set(inst.instanceMatrix.array);
     oInst.instanceMatrix.needsUpdate = true;
     oInst.name = "bob83_inst_outline_" + name;
@@ -219,7 +219,7 @@ export function makeSkinned83(name, opts = {}) {
     if (o.isSkinnedMesh && !o.userData.outline83) {
       const bb0 = o.geometry.boundingBox || o.geometry.computeBoundingBox();
       const sz = new THREE.Vector3(); o.geometry.boundingBox.getSize(sz);
-      const om = new THREE.SkinnedMesh(o.geometry, outlineMat83(Math.max(sz.x, sz.y, sz.z) * 0.01));
+      const om = new THREE.SkinnedMesh(o.geometry, outlineMat83(Math.max(sz.x, sz.y, sz.z) * 0.02)); // v87
       om.bind(o.skeleton, o.bindMatrix);
       om.frustumCulled = false; om.userData.outline83 = true;
       om.name = "bob83_outline_" + name;
