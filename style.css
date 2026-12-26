@@ -794,3 +794,39 @@ body.sheet-open #voiceBtn74,body.placing59 #voiceBtn74{visibility:hidden;pointer
   background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 14px var(--font)}
 .dim74{color:var(--txt-dim)}
 @media (max-width:700px){ #planetBar,#ctrlHint{display:none!important} }
+
+/* v78 射擊場3D化：介面收乾淨，左搖桿右閃避+武器+最多2技能掣，唔再5大掣密排 */
+#arenaWrap63{background:#9fc7e8}
+#arenaHud63{font-size:13px;align-items:center}
+#arenaInfo63{background:rgba(10,16,34,.72);border-radius:999px;padding:8px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#arenaHudBtns78{display:flex;gap:8px;flex:0 0 auto}
+#arenaAuto63.on{background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f}
+#arenaBar78{position:absolute;top:calc(56px + env(safe-area-inset-top,0px));left:12px;width:min(46vw,220px);pointer-events:none}
+#arenaBar78>div{height:9px;border-radius:99px;background:rgba(10,16,34,.65);overflow:hidden;margin-bottom:4px;position:relative}
+#arenaHp78{height:100%;width:100%;background:linear-gradient(90deg,#ff5f7e,#ff8fa3);transition:width .18s}
+#arenaXp78{height:100%;width:0;background:linear-gradient(90deg,#46e6ff,#46e6a0);transition:width .18s}
+#arenaFx78{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.arenaFxNum78{position:absolute;transform:translate(-50%,-50%);font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.75);white-space:nowrap}
+#arenaBtns78{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;gap:10px;z-index:2}
+#arenaBtns78 button{--cd:100;border-radius:50%;border:2px solid rgba(255,255,255,.5);color:#fff;font:800 15px var(--font);display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(rgba(126,240,255,.45) calc(var(--cd)*1%),rgba(10,16,34,.88) 0)}
+#arenaBtns78 button small{font-size:11px;font-weight:800}
+#arenaBtns78 button.cooling{opacity:.72}
+#arenaDash63{position:static;width:92px;height:92px;font-size:26px;border-color:#7ef0ff}
+#arenaWep78{width:68px;height:68px;font-size:22px}
+.arenaSkill78{width:60px;height:60px;font-size:20px}
+.arenaSkill78.hidden{display:none}
+#arenaChoice63{top:auto;bottom:18%;left:10px;right:10px;background:rgba(10,16,34,.94)}
+.arenaCards78{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.arenaCards78 button{min-height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 6px}
+.arenaCards78 button b{font-size:16px}
+.arenaCards78 button small{font-size:12px;line-height:1.35;opacity:.85}
+.arenaCardIcon78{font-size:34px}
+#arenaSettle78{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(6,10,24,.55);padding:16px}
+#arenaSettle78.hidden{display:none}
+.arenaSettleCard78{width:min(92vw,460px);background:rgba(10,16,34,.96);border:2px solid #ffd76a;border-radius:20px;color:#fff;padding:20px;text-align:center;line-height:1.55}
+.arenaSettleCard78 h2{margin:0 0 10px;font-size:24px}
+.arenaGrade78{display:inline-block;min-width:52px;padding:2px 12px;border-radius:12px;background:linear-gradient(92deg,#ffd76a,#ff9a5c);color:#40260a;font-size:30px;vertical-align:middle}
+.arenaSettleSkills78{font-size:13px;color:#cfe8ff}
+.arenaSettleNote78{font-size:12px;opacity:.75}
+.arenaSettleBtns78{display:flex;gap:10px;margin-top:14px}
+.arenaSettleBtns78 button{flex:1;min-height:56px;border:none;border-radius:14px;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font:800 16px var(--font)}
