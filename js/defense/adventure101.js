@@ -112,3 +112,16 @@ export function fleeDrop102(carry){ return Math.ceil(Math.max(0,Math.floor(carry
 
 export const WILD_R103 = 8; // 野外保護圈半徑:覆蓋地貌伸展,圈內唔佔領唔建造
 export function inWild103(x,z){ return DESTS101.some(d=>Math.hypot(x-d.x,z-d.z)<=WILD_R103); }
+
+// v110 Peter真機:人已喺城入面撳狩獵,負重40/40+今日池120/120就跳「先返城交貨」卡死,冇交貨掣。
+// 自動交貨計劃(純邏輯):倉庫待交先入池(FIFO),再交背包;池滿剩貨卸入倉庫待交(上限一背包40,唔繞過每日120池,明日自動入池)。
+export const WAREHOUSE_CAP110 = 40;
+export function autoDeliverPlan110(carry, pending, poolRoom){
+  let c=Math.max(0,Math.floor(carry)||0), w=Math.max(0,Math.floor(pending)||0);
+  let room=Math.max(0,Math.floor(poolRoom)||0);
+  const grantedFromPending=Math.min(w,room); w-=grantedFromPending; room-=grantedFromPending;
+  const grantedFromCarry=Math.min(c,room); c-=grantedFromCarry; room-=grantedFromCarry;
+  const movedToWarehouse=Math.min(c,Math.max(0,WAREHOUSE_CAP110-w)); c-=movedToWarehouse; w+=movedToWarehouse;
+  return { granted:grantedFromPending+grantedFromCarry, grantedFromPending, grantedFromCarry,
+    movedToWarehouse, carry:c, pending:w };
+}
