@@ -3463,13 +3463,16 @@ const TIMED97_WINS=[["am","🌅晨間06-10",6,10],["pm","☀️午間12-14",12,1
 function timed97LocalDay(d=new Date()){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function timed97Counters(){ return {built:S.built||0,explored:(S.territory?.explored||[]).length,tide:S.tideWins||0,gen:S.dna?.gen||0,arena:S.arena63?.plays||0}; }
 function timed96Ensure(){ if(!S.timed96||typeof S.timed96!=="object") S.timed96={};
-  const t=S.timed96,day=timed97LocalDay();
+  const t=S.timed96; let day=timed97LocalDay();
   if(!t.win||typeof t.win!=="object") t.win={};
-  if(t.day!==day){ t.day=day; t.win={}; t.base=timed97Counters(); }
-  if(!t.base) t.base=timed97Counters();
+  // v97c防撥鐘:本地日單調守衛,撥返轉唔退/唔夠20小時唔重置,唔可以來回切日刷獎
+  if(t.day&&day<=t.day) day=t.day;
+  else if(t.day&&Date.now()-(t.lastResetAt||0)<20*3600000) day=t.day;
+  if(t.day!==day){ t.day=day; t.win={}; t.base=timed97Counters(); t.lastResetAt=Date.now(); }
+  if(!t.base||typeof t.base!=="object") t.base=timed97Counters(); for(const k in t.base) t.base[k]=Math.max(0,Math.floor(+t.base[k])||0);
   const wk=day.slice(0,4)+"-W"+Math.floor((Date.parse(day)-Date.parse(day.slice(0,4)+"-01-01"))/604800000);
-  if(t.week!==wk){ t.week=wk; t.weekClaimed=false; t.weekBase=timed97Counters(); }
-  if(!t.weekBase) t.weekBase=timed97Counters();
+  if(t.week&&wk<t.week){} else if(t.week!==wk){ t.week=wk; t.weekClaimed=false; t.weekBase=timed97Counters(); }
+  if(!t.weekBase||typeof t.weekBase!=="object") t.weekBase=timed97Counters(); for(const k in t.weekBase) t.weekBase[k]=Math.max(0,Math.floor(+t.weekBase[k])||0);
   t.breakClaimed=Math.max(0,Math.floor(+t.breakClaimed)||0);
   return t; }
 function timed97Acted(t){ const c=timed97Counters(),b=t.base||c;
