@@ -9,15 +9,15 @@ test("v108 hunting ground: one-tap random place, roaming beasts+mystery in scene
   assert.ok(pick && pick.index<4 && pick.supplyCost<=20);
   assert.equal(huntPick108(nodes,4,0,0.5),null); // 補給唔夠唔亂入
   const sp=huntSpawn108(nodes[0],0);
-  assert.ok(sp.beasts.length>=4 && sp.beasts.length<=6);
+  assert.ok(sp.beasts.length>=3 && sp.beasts.length<=5);
   assert.ok(sp.beasts.every(b=>nodes[0].beastKinds.includes(b.kind)));
   const s=read("js/defense/live94.js");
   assert.match(s,/btnHunt108.*🏹野外狩獵/);
   assert.match(s,/btnHunt108\.onclick=wildHunt108/);
-  assert.match(s,/huntPick108\(nodes,revealed,sup\.n,Math\.random\(\)\)/);
+  assert.match(s,/huntPick108\(nodes,revealed,sup\.n,Math\.random\(\),st\.advLv101\)/);
   assert.match(s,/roam108/); assert.match(s,/mystery108/);
   assert.match(s,/wildCapture108/); assert.match(s,/wildRecruit108/);
   assert.doesNotMatch(s,/fleeDrop102\(st\.advCarry101\); st\.advCarry101=d\.carry/); // 逃走真扣負重
-  assert.match(read("index.html"),/>v108</);
-  assert.match(read("sw.js"),/aeno-v3-108-hunting-ground/);
+  assert.match(read("index.html"),/>v109</);
+  assert.match(read("sw.js"),/aeno-v3-109-hunt-safe/);
 });
