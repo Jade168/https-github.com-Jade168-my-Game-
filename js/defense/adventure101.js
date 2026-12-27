@@ -1,0 +1,102 @@
+// v101 真城外冒險採集（Peter糾正：唔係撳格小遊戲，主角真去城外河/海/山/森林）
+// 純邏輯：目的地、野獸、海獸、飛禽、走獸、槍擊、經驗、快慢採、負重、資源枯竭輪換。
+// 材料仍入共用每日120池（economy.js），唔改AENO，經驗只係冒險等級。
+export const DESTS101 = Object.freeze([
+  { id:"river",  label:"🌊河邊",   x:-30, z:-24, res:"河魚·蘆葦", base:8,  beastKinds:["land","bird"] },
+  { id:"sea",    label:"🏖️海邊",   x:34,  z:-20, res:"海鹽·貝殼", base:9,  beastKinds:["sea","bird"] },
+  { id:"mountain",label:"⛰️山礦",  x:-26, z:30,  res:"礦石",     base:12, beastKinds:["land","bird"], ore:true },
+  { id:"forest", label:"🌲森林",   x:28,  z:28,  res:"木材·野果", base:10, beastKinds:["land","bird"] },
+]);
+export const BEASTS101 = Object.freeze({
+  land:{ label:"🐺野獸", hp:30, xp:12, dmg:6 },
+  sea:{ label:"🦈海獸", hp:42, xp:18, dmg:9 },
+  bird:{ label:"🦅飛禽", hp:20, xp:10, dmg:4 },
+});
+export const GUN101 = Object.freeze({ dmg:12, cooldownMs:450 }); // 帶槍射擊
+export function xpNeed101(lv){ return 40 + (Math.max(1,lv)-1)*30; }
+export function gainXp101(st, amount){
+  let lv = Math.max(1, Math.floor(st.advLv101)||1);
+  let xp = Math.max(0, Math.floor(st.advXp101)||0) + Math.max(0, Math.floor(amount)||0);
+  let ups = 0;
+  while (xp >= xpNeed101(lv)) { xp -= xpNeed101(lv); lv++; ups++; }
+  return { advLv101:lv, advXp101:xp, ups };
+}
+// 同一地點連續採收益遞減，迫輪換；換地點或隔日重置（呼叫方傳streak）
+export function gatherYield101(dest, mode, streak, lv){
+  const s = Math.max(0, Math.floor(streak)||0);
+  const decay = Math.max(0.35, 1 - s*0.18);
+  const modeMul = mode==="fast" ? 1.35 : 0.9;         // 快採多但嘈易引獸；慢採少但安全高品質
+  const lvMul = 1 + Math.min(0.5, (Math.max(1,lv)-1)*0.03);
+  return Math.max(1, Math.round(dest.base * decay * modeMul * lvMul));
+}
+export function encounterChance101(mode, streak){
+  return Math.min(0.85, (mode==="fast"?0.55:0.22) + Math.max(0,streak)*0.06);
+}
+export function pickBeast101(dest, roll){ // roll 0..1
+  const kinds = dest.beastKinds;
+  const kind = kinds[Math.min(kinds.length-1, Math.floor(Math.max(0,Math.min(0.999,roll))*kinds.length))];
+  return { kind, ...BEASTS101[kind] };
+}
+export function shoot101(beastHp, lv){
+  const dmg = GUN101.dmg + Math.min(12, (Math.max(1,lv)-1)*1); // 等級升槍傷微升
+  const hp = Math.max(0, beastHp - dmg);
+  return { dmg, hp, dead: hp<=0 };
+}
+export const CARRY_CAP101 = 40; // 負重：採滿要返城交貨先再採，唔可以無限掛機
+// 神秘人物：俘虜/招攬→認主→幫手跟住冒險，多個幫手各有專長
+export const HELPER_KINDS101 = Object.freeze([
+  { kind:"swordsman", label:"⚔️劍客", color:0x4a6fd5, shoot:4, gather:0.04 },
+  { kind:"hunter",    label:"🏹獵人", color:0x3f9e4d, shoot:3, gather:0.08 },
+  { kind:"miner",     label:"⛏️礦工", color:0xd58a3a, shoot:1, gather:0.14 },
+  { kind:"healer",    label:"🌿藥師", color:0x53c8b0, shoot:1, gather:0.06, heal:3 },
+]);
+export const HELPER_NAMES101 = Object.freeze(["阿嵐","阿澈","阿玥","阿衡","阿蘅","阿曜","阿霽","阿澄"]);
+export const HELPER_CAP101 = 6;
+export function helperBonus101(helpers){
+  const hs = Array.isArray(helpers)?helpers.slice(0,HELPER_CAP101):[];
+  let shoot=0, gather=0, heal=0;
+  for(const h of hs){ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
+    const lvMul=1+Math.min(1,(Math.max(1,h.lv||1)-1)*0.15);
+    shoot+=k.shoot*lvMul; gather+=k.gather*lvMul; heal+=(k.heal||0)*lvMul; }
+  return { shoot:Math.round(shoot), gatherMul:1+Math.min(0.8,gather), heal:Math.round(heal), count:hs.length };
+}
+export function captureReady101(hp, maxHp){ return hp>0 && hp<=Math.max(10, Math.round(maxHp*0.35)); } // 打到殘血先俘虜認主，唔打死
+// 玩家追殺只射傷唔打死：血跌到10%自動回城，100%復原先再出；勝者獎勵，傷者掉一件野外獵物
+export const WOUND_RETURN_PCT101 = 10;
+export function woundReturn101(hp, maxHp){ return hp <= Math.max(1, Math.round(maxHp*WOUND_RETURN_PCT101/100)); }
+export function recoveryMs101(hp, maxHp, healerCount){ // 後台按傷勢判斷復原時間，藥師幫手加速
+  const missing = Math.max(0, maxHp-hp);
+  const perHp = 1200 / (1 + Math.min(3,Math.max(0,healerCount||0))*0.5);
+  return Math.round(missing*perHp);
+}
+export const PREY101 = Object.freeze({ land:"🐺獸皮", sea:"🦈海獸珠", bird:"🦅飛羽", mystery:"🎒神秘包袱", rival:"🏆獵物獎勵" });
+// 礦石分級 + 主城煉石室提煉（未必成功）+ DNA異變食礦加成（power封頂不變）
+export const ORE_GRADES101 = Object.freeze([
+  { id:"common", label:"🪨凡礦", refineTo:"spirit", need:3, chance:0.70 },
+  { id:"spirit", label:"🔷靈礦", refineTo:"mystic", need:3, chance:0.50 },
+  { id:"mystic", label:"🟣玄礦", refineTo:"heaven", need:3, chance:0.30 },
+  { id:"heaven", label:"🌟天礦", refineTo:null, need:0, chance:0 },
+]);
+export function oreDrop101(roll, streak, hasMiner){ // 山礦採集掉礦等級
+  const bonus=(hasMiner?0.06:0)+Math.min(0.10,Math.max(0,streak)*0.015);
+  const r=Math.max(0,Math.min(0.999,roll));
+  if(r<0.02+bonus*0.3) return "heaven";
+  if(r<0.10+bonus) return "mystic";
+  if(r<0.38+bonus) return "spirit";
+  return "common";
+}
+export function refineOre101(ores, gradeId, roll, minerCount){
+  const g=ORE_GRADES101.find(x=>x.id===gradeId);
+  if(!g||!g.refineTo) return { ok:false, reason:"呢級唔可以再提煉" };
+  const have=Math.max(0,Math.floor(ores?.[gradeId])||0);
+  if(have<g.need) return { ok:false, reason:`要${g.need}粒${g.label}先煉得` };
+  const chance=Math.min(0.9, g.chance+Math.min(0.15,Math.max(0,minerCount||0)*0.05));
+  const next={...ores}; next[gradeId]=have-g.need;
+  if(Math.max(0,Math.min(0.999,roll))<chance){ next[g.refineTo]=(next[g.refineTo]||0)+1;
+    return { ok:true, success:true, ores:next, chance, to:g.refineTo }; }
+  next[gradeId]+=1; // 失敗唔全清：退返1粒，刺激但唔勸退
+  return { ok:true, success:false, ores:next, chance, to:g.refineTo };
+}
+export function bestOre101(ores){ for(let i=ORE_GRADES101.length-1;i>=0;i--)
+  if((ores?.[ORE_GRADES101[i].id]||0)>0) return ORE_GRADES101[i].id; return null; }
+export const ORE_MUTATE_P101 = Object.freeze({ common:0.03, spirit:0.05, mystic:0.08, heaven:0.12 }); // 食礦異變翻位率，越高級越勁，power仍封頂

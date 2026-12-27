@@ -4,14 +4,14 @@
 // v33：大檔唔入 precache——舊版 install 預載 16 份雪凛分檔＋GLB 約 11MB，
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
-const CACHE = "aeno-v3-100-byok-providers";
+const CACHE = "aeno-v3-101-adventure";
 const ASSETS = [
   "./", "./index.html", "./style.css",
   "./manifest.json", "./planets.json",
   "./vendor/three.module.min.js", "./vendor/three-vrm.module.min.js",
   "./js/main.js", "./js/data.js", "./js/state.js",
   "./js/ui.js", "./js/game.js", "./js/world3d.js", "./js/characters3d.js",
-  "./js/player3d.js",  "./js/pet3d.js", "./js/models83.js", "./js/toon.js", "./js/paint.js", "./js/terrain.js", "./js/clouds.js", "./js/seasons.js", "./js/core34.js", "./js/defense/live94.js", "./js/defense/shared98.js", "./js/defense/waves.js", "./js/defense/commander.js", "./js/defense/economy.js", "./js/defense/expedition.js", "./js/defense/minigame.js", "./js/foundation/genome.js", "./js/foundation/rng.js", "./js/workers.js", "./js/live2d.js"
+  "./js/player3d.js",  "./js/pet3d.js", "./js/models83.js", "./js/toon.js", "./js/paint.js", "./js/terrain.js", "./js/clouds.js", "./js/seasons.js", "./js/core34.js", "./js/defense/live94.js", "./js/defense/adventure101.js", "./js/defense/shared98.js", "./js/defense/waves.js", "./js/defense/commander.js", "./js/defense/economy.js", "./js/defense/expedition.js", "./js/defense/minigame.js", "./js/foundation/genome.js", "./js/foundation/rng.js", "./js/workers.js", "./js/live2d.js"
 ];
 const BIG_FILE = /(\.(glb|vrm|png|jpe?g|webp|mp3|ogg|wav)|\.b64(\.\d+)?)(\?|$)/i; // v83 Bob模型b64都係大檔cache-first，唔入precache
 
