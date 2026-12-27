@@ -3,19 +3,39 @@
 // 存檔 additive 獨立 key,唔改舊 S 存檔結構;舊檔照用。
 import { waveFor, COUNTER } from "./waves.js";
 import { builtinCommander, validateOrders, CP_MAX, ORDER_COST } from "./commander.js";
-import { newEcoState, rollDay, grantMaterials, ECO } from "./economy.js";
+import { newEcoState, grantMaterials, ECO } from "./economy.js";
 import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import { gatherRound, settleGather } from "./minigame.js";
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
+import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
 
 const KEY = "aeno_defense94";
 const dayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
 let st;
 try { st = JSON.parse(localStorage.getItem(KEY)) || null; } catch { st = null; }
 if (!st || typeof st !== "object") st = { eco: newEcoState(dayKey()), materials: 0, wave: 1, wins: 0, ore: null, gen: 0, socketed: false, expSeed: 1, gatherN: 0, lastMutateAt: 0 };
-st.eco = rollDay(st.eco || newEcoState(dayKey()), dayKey());
+st.eco = cleanEco98(st.eco || newEcoState(dayKey()), dayKey());
 const save94 = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
-save94();
+// v98 grant前守衛:清洗+rollDay+20h(撥鐘切日唔重置)+舊射擊場got同日合併封頂120防重複
+function preGrant98(){ let changed=false;
+  const r=rollEco98(st.eco, dayKey(), Date.now(), st.ecoResetAt98||0);
+  if(r.rolled){ st.eco=r.eco; st.ecoResetAt98=r.lastResetAt; changed=true; } else st.eco=r.eco;
+  if(st.pendingArena98){ const m=mergeArena98(st.eco, st.pendingArena98.day, st.pendingArena98.got, st.arenaMerged98);
+    if(m.merged||m.mergedDay!==st.arenaMerged98){ st.eco=m.eco; st.arenaMerged98=m.mergedDay; changed=true; }
+    if(!m.pending) st.pendingArena98=null; }
+  if(changed) save94(); return st.eco; }
+{ // 舊檔遷移:讀主存檔射擊場舊got,同日併入共用池(唔追討唔重複)
+  try{ const core=JSON.parse(localStorage.getItem("aeno_v3_core34")||"null"), a=core&&core.arena63;
+    if(a&&a.day&&+a.got>0&&st.arenaMerged98!==a.day&&!st.pendingArena98){
+      const m=mergeArena98(st.eco, a.day, +a.got, st.arenaMerged98);
+      st.eco=m.eco; if(m.mergedDay) st.arenaMerged98=m.mergedDay; st.pendingArena98=m.pending; }
+  }catch{} }
+preGrant98(); save94();
+// v98橋俾core34射擊場用:同一eco池,四來源合計120;橋未載入嗰邊fail-closed
+window.__aenoMat98={ earnedToday:()=>preGrant98().earnedToday, dayKey:()=>st.eco.dayKey,
+  grantArena:(amt)=>{ preGrant98(); st.arenaTx98=(Math.floor(+st.arenaTx98)||0)+1;
+    const g=grantMaterials(st.eco, `arena98-${st.eco.dayKey}-${st.arenaTx98}`, Math.max(0,Math.floor(+amt)||0), "arena");
+    st.eco=g.state; save94(); return g.granted; } };
 
 const DIRS = ["北", "東", "南", "西"];
 const TERRAIN = { mountain: "⛰️山", river: "🌊河", snowforest: "🌲雪林" };
@@ -43,12 +63,16 @@ function drawBeasts96(t){ document.querySelectorAll(".beast96").forEach(cv=>{ co
 function startBeastAnim96(){ cancelAnimationFrame(raf96); if(matchMedia("(prefers-reduced-motion: reduce)").matches){ drawBeasts96(0); cancelAnimationFrame(raf96); return; } raf96=requestAnimationFrame(drawBeasts96); }
 
 const css = document.createElement("style");
-css.textContent = `#btnDefense94{position:fixed;left:10px;bottom:110px;z-index:60;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
-#panel94{position:fixed;inset:auto 6px 6px 6px;max-height:62dvh;overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:12px;font-size:14px;display:none}
-#panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:7px 10px;margin:3px}
+css.textContent = `#btnDefense94{position:fixed;left:10px;bottom:calc(198px + env(safe-area-inset-bottom,0px));z-index:62;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
+#panel94{position:fixed;inset:auto 6px 6px 6px;height:25dvh;max-height:25dvh;overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
+#panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:10px 12px;margin:4px;min-height:48px;font-size:15px}
+#panel94 .tabs94{position:sticky;top:-10px;background:rgba(10,16,36,.98);padding:6px 0;z-index:2}
+#panel94 .tabs94 button.on94{background:#ffd166;color:#10240f;font-weight:800}
+#panel94 input,#panel94 select{font-size:16px;padding:10px;border-radius:10px;margin:4px;max-width:92%}
 #panel94 .beast96{width:100%;height:46px;display:block;background:#0d1738;border-radius:8px}
-#panel94 .dir{display:inline-block;width:23%;vertical-align:top;background:#16224a;border-radius:10px;padding:6px;margin:2px;box-sizing:border-box}
-#panel94 h3{margin:10px 0 4px;color:#ffd166}`;
+#panel94 .dir{display:inline-block;width:47%;vertical-align:top;background:#16224a;border-radius:10px;padding:6px;margin:2px;box-sizing:border-box}
+#panel94 h3{margin:10px 0 4px;color:#ffd166}body.sheet-open #btnDefense94,body.placing59 #btnDefense94,body.arena-open82 #btnDefense94{visibility:hidden;pointer-events:none}
+@media (max-height:500px){#btnDefense94{bottom:calc(152px + env(safe-area-inset-bottom,0px))}}`;
 document.head.appendChild(css);
 const btn = document.createElement("button");
 btn.id = "btnDefense94"; btn.textContent = "🛡️城防·遠征";
@@ -56,40 +80,101 @@ const panel = document.createElement("div"); panel.id = "panel94";
 document.body.append(btn, panel);
 btn.style.display = "none";
 setInterval(() => { const hud = document.getElementById("hud");
-  btn.style.display = hud && !hud.classList.contains("hidden") ? "" : "none"; }, 800);
+  btn.style.display = hud && !hud.classList.contains("hidden") ? "" : "none";
+  if (panel.style.display === "block") { preGrant98(); const el = panel.querySelector("#matLine94");
+    if (el) el.textContent = matLine98(); } }, 800); // v98面板材料即時同步共用池
+addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return;
+  try { const inc = JSON.parse(e.newValue); if (inc && typeof inc === "object") { st = inc; st.eco = cleanEco98(st.eco, dayKey());
+    if (panel.style.display === "block") render(); } } catch {} });
 btn.onclick = () => { panel.style.display = panel.style.display === "block" ? "none" : "block"; render(); };
 
+let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏
+const BYOK_KEY98 = "aeno_byok98"; // 玩家自己金鑰只存本機獨立key,唔入st/匯出/同步/log
+const BYOK_PRESETS98 = {
+  google:{label:"Google Gemini",endpoint:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-2.0-flash"},
+  openai:{label:"OpenAI",endpoint:"https://api.openai.com/v1/chat/completions",model:"gpt-4o-mini"},
+  deepseek:{label:"DeepSeek",endpoint:"https://api.deepseek.com/chat/completions",model:"deepseek-chat"},
+  custom:{label:"自訂(OpenAI相容)",endpoint:"",model:""}};
+const loadByok98 = () => { try { return JSON.parse(localStorage.getItem(BYOK_KEY98)) || null; } catch { return null; } };
+const matLine98 = () => `材料 ${st.materials}（今日四來源共用池已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap}${st.eco.earnedToday>=ECO.dailyMaterialCap?" ⚠️今日已撞頂，明日再賺":""}）· 城防勝 ${st.wins} · 下一波 ${st.wave}`;
 function oreInfo() {
   if (!st.ore) return "未有精石，去遠征採礦";
   const d = decodeGenome("ore", st.ore);
   return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
 }
 function render(msg = "") {
-  const w = curWave;
-  panel.innerHTML = `<b>🛡️ 城防 · ⛰️遠征 · 🧬DNA精石</b> <button id="x94">關閉</button>
-  <div>材料 ${st.materials}（今日已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap} 共用上限${st.eco.earnedToday>=ECO.dailyMaterialCap?" ⚠️今日已撞頂，明日再賺":""}）· 城防勝 ${st.wins} · 下一波 ${st.wave}</div>
-  <div>${oreInfo()}</div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
-  <h3>城防（4方位，CP ${cpUsed()}/${CP_MAX}，剩${CP_MAX-cpUsed()}）</h3>
-  ${w ? w.dirs.map(d => `<span class="dir">${DIRS[d.dir]}<div style="font-size:20px;line-height:1.3">${beastRow(d)}</div>威脅${d.threat} 陸${d.ground} 攻城${d.siege} 飛行${d.flyer} 治療${d.healer}<br>
+  preGrant98(); const w = curWave;
+  const byok = loadByok98();
+  panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["exp","遠征"],["gather","採集"],["dna","DNA"],["ai","🤖AI指揮官"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
+  <div id="matLine94">${matLine98()}</div></div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
+  ${tab94==="defense" ? `<h3>城防（4方位，CP ${cpUsed()}/${CP_MAX}，剩${CP_MAX-cpUsed()}）</h3>` : ""}
+  ${tab94!=="defense" ? "" : w ? w.dirs.map(d => `<span class="dir">${DIRS[d.dir]}<div style="font-size:20px;line-height:1.3">${beastRow(d)}</div>威脅${d.threat} 陸${d.ground} 攻城${d.siege} 飛行${d.flyer} 治療${d.healer}<br>
     <button data-ord="deploy" data-dir="${d.dir}" ${cpUsed()+2>CP_MAX?"disabled":""}>派守軍(2CP)</button><button data-ord="focus" data-dir="${d.dir}" ${cpUsed()+1>CP_MAX?"disabled":""}>集火(1CP)</button></span>`).join("")
     + `<div>已下命令 ${orders.length} 條（CP ${cpUsed()}/${CP_MAX}） <button id="clear94">清除命令</button><button id="builtin94">內置指揮官建議</button><button id="fight94">⚔️開打結算</button></div>`
     : `<button id="wave94">備戰：睇預警</button>`}
-  <h3>遠征採礦（山/河/雪林，入場扣材料${ECO.expeditionEntryFood}，現有${st.materials}，逐節點順序行）</h3>
-  ${expMap ? expMap.map((n, i) => `<button data-node="${i}" ${i !== expNode+1 || expForced ? "disabled" : ""}>${TERRAIN[n.terrain]} 礦${n.ore} 獸${n.beast}${i <= expNode ? "✓" : i===expNode+1 ? "▶下一站" : "🔒"}</button>`).join("")
+  ${tab94==="exp" ? `<h3>遠征採礦（山/河/雪林，入場扣材料${ECO.expeditionEntryFood}，現有${st.materials}，逐節點順序行）</h3>
+  ${expMap ? expMap.map((n, i) => `<button data-node="${i}" ${i !== expNode+1 || expForced || (st.expFree98 && i>1) ? "disabled" : ""}>${TERRAIN[n.terrain]} 礦${n.ore} 獸${n.beast}${i <= expNode ? "✓" : i===expNode+1 ? "▶下一站" : "🔒"}</button>`).join("")
     + `<div><button id="retreat94">撤退結算（進度${expNode < 0 ? 0 : expMap[expNode].progressPct}%，${expNode>=0&&expMap[expNode].progressPct>=30?"達30%保留70%":"未達30%保留0"}）</button></div>`
-    : `<button id="exp94" ${st.materials<ECO.expeditionEntryFood?"disabled":""}>出發遠征（扣材料${ECO.expeditionEntryFood}）</button>${st.materials<ECO.expeditionEntryFood?`<span>材料唔夠，先打城防/採集</span>`:""}`}
-  <h3>採集小遊戲</h3>
+    : st.materials>=ECO.expeditionEntryFood ? `<button id="exp94">出發遠征（扣材料${ECO.expeditionEntryFood}）</button>`
+      : `<button id="exp94">🆓保底遠征（材料${st.materials}唔夠入場費，免費行最淺2節點，礦入共用120池）</button>`}
+  ` : ""}
+  ${tab94==="gather" ? `<h3>採集小遊戲</h3>
   ${gather ? `<div>撳有礦嘅格（剩${gatherLeft}撳，得分${gatherScore}）</div>` +
       gather.spots.map((s, i) => `<button data-spot="${i}" ${gatherPicked.has(i)?"disabled":""}>${gatherPicked.has(i)?"⛏️"+s:"⛏️?"}</button>`).join("")
     : `<button id="gather94">開始採集</button>`}
-  <h3>DNA 精石</h3>
+  ` : ""}
+  ${tab94==="dna" ? `<h3>DNA 精石</h3><div>${oreInfo()}</div>
   <button id="mutate94" ${st.ore && Date.now()-(st.lastMutateAt||0)>=MUTATE_CD_MS ? "" : "disabled"}>🧬異變一代（測試：現代2日一次${st.ore&&st.lastMutateAt?`，下次 ${new Date((st.lastMutateAt||0)+MUTATE_CD_MS).toLocaleDateString()}`:""}）</button>
   <button id="socket94" ${st.ore ? "" : "disabled"}>${st.socketed ? "拆下精石" : "鑲入武器"}</button>
   <div style="opacity:.7">材料唔兌換 AENO；真 AENO 仍 0（安全套最後）。城防存檔同主存檔一齊重置。</div>
-  <button id="export94">📋複製城防存檔(匯出備份)</button>`;
+  <button id="export94">📋複製城防存檔(匯出備份，唔含AI金鑰)</button>` : ""}
+  ${tab94==="ai" ? `<h3>🤖 用你自己嘅AI做指揮官（BYOK）</h3>
+  <div>金鑰只存呢部機瀏覽器，唔上傳我哋伺服器、唔入存檔匯出。建議要經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO。冇金鑰用內置指揮官照得。</div>
+  <label>供應商 <select id="byokProvider98">${Object.entries(BYOK_PRESETS98).map(([id,p])=>`<option value="${id}" ${byok?.provider===id?"selected":""}>${p.label}</option>`).join("")}</select></label><br>
+  <label>Endpoint <input id="byokEndpoint98" size="38" value="${byok?.endpoint||BYOK_PRESETS98.google.endpoint}"></label><br>
+  <label>Model <input id="byokModel98" size="24" value="${byok?.model||BYOK_PRESETS98.google.model}"></label><br>
+  <label>API金鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"已存 ••••"+byok.key.slice(-4)+"（留空唔改）":"貼上你嘅金鑰"}"></label><br>
+  <button id="byokSave98">💾儲存金鑰(只存本機)</button><button id="byokClear98">🗑️清除金鑰</button>
+  <button id="byokAsk98" ${byok?.key?"":"disabled"}>🤖用我嘅AI俾城防建議</button>
+  ${byok?.key?"":"<div>未存金鑰：去城防頁用「內置指揮官建議」照玩。</div>"}` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
+  panel.querySelectorAll("[data-tab94]").forEach(b => b.onclick = () => { tab94 = b.dataset.tab94; render(); });
+  { const prov = panel.querySelector("#byokProvider98");
+    if (prov) prov.onchange = () => { const pr = BYOK_PRESETS98[prov.value];
+      if (pr && prov.value !== "custom") { panel.querySelector("#byokEndpoint98").value = pr.endpoint;
+        panel.querySelector("#byokModel98").value = pr.model; } }; }
+  on("#byokSave98", () => { const old = loadByok98() || {};
+    const key = panel.querySelector("#byokKey98").value.trim() || old.key || "";
+    const endpoint = panel.querySelector("#byokEndpoint98").value.trim();
+    const model = panel.querySelector("#byokModel98").value.trim();
+    if (!key) return render("未入金鑰，冇儲存");
+    if (!/^https:\/\//.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(endpoint))
+      return render("Endpoint要https://（唔好將金鑰送去唔加密地址）");
+    try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider: panel.querySelector("#byokProvider98").value, endpoint, model, key })); }
+    catch { return render("儲存失敗：瀏覽器唔俾本機儲存"); }
+    render("金鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
+  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} render("金鑰已清除"); });
+  on("#byokAsk98", async () => { const cfg = loadByok98();
+    if (!cfg?.key) return render("未存金鑰，用內置指揮官照玩");
+    if (!curWave) { tab94 = "defense"; return render("先喺城防頁撳「備戰：睇預警」，再用AI建議"); }
+    render("問緊你嘅AI…（只送城防公開狀態：方位威脅/CP）");
+    const prompt = `城防公開狀態:${JSON.stringify({ dirs: curWave.dirs.map(d => ({ dir: d.dir, threat: d.threat, ground: d.ground, siege: d.siege, flyer: d.flyer, healer: d.healer })), cpMax: CP_MAX, costs: ORDER_COST })}。只回JSON:{"orders":[{"type":"deploy或focus","dir":0到3,"target":"any或siege或flyer或healer"}]}，總CP唔過${CP_MAX}。`;
+    try { const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
+      const resp = await fetch(cfg.endpoint, { method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: prompt }], temperature: 0 }) });
+      clearTimeout(to);
+      if (!resp.ok) return render(`你嘅AI供應商回HTTP ${resp.status}（金鑰/模型/額度問題），內置指揮官照用`);
+      const data = await resp.json();
+      const parsed = parseAiOrders98(data?.choices?.[0]?.message?.content || "");
+      if (!parsed) return render("AI回覆唔係合法JSON命令，冇執行；內置指揮官照用");
+      const v = validateOrders({ cpLeft: CP_MAX, squads: [], txIds: [] }, parsed);
+      if (!v.ok) return render(`AI建議俾驗證器擋住（${v.reason}），冇執行；內置指揮官照用`);
+      orders = parsed; tab94 = "defense";
+      render(`🤖你嘅AI建議已驗證：${orders.map(o=>DIRS[o.dir]+(o.type==="deploy"?"派守軍":"集火"+(o.target||""))).join("、")}（CP ${cpUsed()}/${CP_MAX}，可清除重排）`);
+    } catch { render("連唔到你嘅AI endpoint（可能CORS唔通/網絡/供應商唔俾瀏覽器直連），冇假裝通；內置指揮官照用"); } });
   on("#wave94", () => { curWave = waveFor("aeno94", st.wave); orders = []; render("預警到：邊方位威脅高就派守軍/集火"); });
   panel.querySelectorAll("[data-ord]").forEach(b => b.onclick = () => {
     const cost = ORDER_COST[b.dataset.ord]||0;
@@ -111,17 +196,19 @@ function render(msg = "") {
       score += power - (d.threat + d.siege * 2 + d.flyer + d.healer);
     }
     const win = score >= 0, loot = win ? 10 + st.wave * 2 : 4;
-    const g = grantMaterials(st.eco, `defense-${dayKey()}-${st.wave}-${st.wins}`, loot, "defense");
+    preGrant98(); const g = grantMaterials(st.eco, `defense-${dayKey()}-${st.wave}-${st.wins}`, loot, "defense");
     st.eco = g.state; st.materials += g.granted; if (win) { st.wins++; st.wave++; }
     curWave = null; orders = []; save94();
     render(win ? `🏆守住！材料+${g.granted}` : `獸潮攻破部分城牆，材料+${g.granted}，再備戰`);
   });
-  on("#exp94", () => { if (st.materials<ECO.expeditionEntryFood) return render(`材料唔夠入場糧${ECO.expeditionEntryFood}，現有${st.materials}`);
-    st.materials -= ECO.expeditionEntryFood; expSeedLive=st.expSeed; expMap = expeditionMap("exp" + (st.expSeed++), 5); expNode = -1; expCarry=0;
+  on("#exp94", () => { const free98 = st.materials < ECO.expeditionEntryFood; // v98保底:材料唔夠免費行最淺2節點,唔死循環;礦入共用120池防刷
+    if (!free98) st.materials -= ECO.expeditionEntryFood;
+    st.expFree98 = free98; expSeedLive=st.expSeed; expMap = expeditionMap("exp" + (st.expSeed++), 5); expNode = -1; expCarry=0;
     expForced=false; st.expMap=expMap; st.expNode=-1; st.expCarry=0; st.expForced=false; st.expSeedLive=expSeedLive; save94();
-    render(`已扣入場材料${ECO.expeditionEntryFood}，剩${st.materials}。逐站順序行，唔可以跳最深`); });
+    render(free98 ? "🆓保底遠征免費入場，只行最淺2節點之後撤退結算" : `已扣入場材料${ECO.expeditionEntryFood}，剩${st.materials}。逐站順序行，唔可以跳最深`); });
   panel.querySelectorAll("[data-node]").forEach(b => b.onclick = () => { const i=+b.dataset.node;
     if (i!==expNode+1) return render("要逐站順序行，唔可以跳節點");
+    if (st.expFree98 && i>1) return render("保底遠征只行最淺2節點，撳撤退結算");
     expNode = i; const n=expMap[i]; expCarry += n.ore;
     // v96每站風險骰(seed預擲入expSeedLive+站號,reload唔重擲):遇獸/塌方/糧耗,越深越險
     let h=(expSeedLive*2654435761 + i*40503)>>>0; h=(h^(h>>13))*1274126177>>>0; const roll=(h%1000)/10;
@@ -140,10 +227,10 @@ function render(msg = "") {
     const s0 = settleExpedition(expMap, expNode, expNode >= 4);
     const retain = Math.max(0,(s0.progressPct<30?0:s0.progressPct>=100?1:s0.progressPct>=80?0.9:s0.progressPct>=60?0.8:0.7)-(expForced?0.1:0));
     const s = { ...s0, raw: expCarry, loot: Math.floor(expCarry*retain) };
-    const g = grantMaterials(st.eco, `exp-${dayKey()}-${st.expSeed}`, s.loot, "expedition");
+    preGrant98(); const g = grantMaterials(st.eco, `exp-${dayKey()}-${st.expSeed}`, s.loot, "expedition");
     st.eco = g.state; st.materials += g.granted;
     if (s.loot > 0 && !st.ore) { st.ore = createGenome("ore" + st.expSeed, "ore1", 256); st.gen = 0; }
-    expMap = null; expNode = -1; expCarry=0; expForced=false; st.expMap=null; st.expNode=-1; st.expCarry=0; st.expForced=false; save94();
+    expMap = null; expNode = -1; expCarry=0; expForced=false; st.expFree98=false; st.expMap=null; st.expNode=-1; st.expCarry=0; st.expForced=false; save94();
     render(`遠征結算：礦料+${g.granted}（攜帶${s.raw} 進度${s.progressPct}% 保留${Math.round(retain*100)}%${g.granted<s.loot?"，撞每日120上限":""}）${st.ore ? "，精石到手去DNA區異變/鑲嵌" : ""}`);
   });
   on("#gather94", () => { gather = gatherRound("g94", "r" + (++st.gatherN)); gatherScore = 0; gatherLeft = 3; gatherPicked = new Set(); save94(); render("撳3格採集"); });
@@ -151,7 +238,7 @@ function render(msg = "") {
     const i=+b.dataset.spot; if (gatherPicked.has(i)) return; gatherPicked.add(i);
     gatherScore += gather.spots[i];
     if (--gatherLeft <= 0) {
-      const g = settleGather(st.eco, "g94", gather.roundId, gatherScore);
+      preGrant98(); const g = settleGather(st.eco, "g94", gather.roundId, gatherScore);
       st.eco = g.state; st.materials += g.granted; gather = null; save94();
       render(`採集完：得分${gatherScore} 材料+${g.granted}`);
     } else render(`得分${gatherScore}，剩${gatherLeft}撳`);

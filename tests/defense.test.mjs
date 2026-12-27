@@ -48,3 +48,48 @@ test("地基修復:decoder freeze/delta驗證/sim驗證",()=>{
   assert.throws(()=>applyGenomeDelta(g,[1,1]),/duplicated/);
   assert.throws(()=>createSimState(1,[{id:5,team:0,x:0,y:0,hp:1,atk:1,range:1}]),/string/);
   assert.throws(()=>createSimState(1,[{id:"a",team:0,x:0,y:0,hp:NaN,atk:1,range:1}]),/finite/); });
+
+import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedCanClaim98, cleanEco98, rollEco98, mergeArena98 } from "../js/defense/shared98.js";
+test("v98時間任務消耗制:一個行動唔領兩窗",()=>{
+  const base={built:0,explored:25,tide:0,gen:0,arena:0};
+  let c={...base,built:1}; // 一個行動
+  assert.equal(timedDelta98(c,base),1);
+  assert.equal(timedCanClaim98(c,base,{}),true);
+  assert.equal(timedCanClaim98(c,base,{am:1}),false); // 領咗一窗,同一行動唔開第二窗
+  c={...c,explored:26}; assert.equal(timedCanClaim98(c,base,{am:1}),true);
+  assert.equal(timedCanClaim98(c,base,{am:1,pm:1}),false);
+  // 舊檔缺key補現值唔追討;win清洗未知id
+  const b2=cleanTimedBase98({built:3},{built:9,explored:40,tide:2,gen:1,arena:5});
+  assert.deepEqual(b2,{built:3,explored:40,tide:2,gen:1,arena:5});
+  assert.deepEqual(cleanTimedWin98({am:1,evil:1,pm:0,night:2}),{am:1,night:2});
+  assert.deepEqual(cleanTimedBase98(null,c),c); });
+test("v98材料四來源合計120+遷移合併防重複",()=>{
+  let eco=newEcoState("2026-12-27");
+  for(const [src,amt] of [["defense",50],["expedition",50],["minigame",50],["arena",50]]){
+    const r=grantMaterials(eco,`tx-${src}`,amt,src); eco=r.state; }
+  assert.equal(eco.earnedToday,120); // 四來源合計封頂,唔係240
+  // 舊檔同日合併:eco已賺80+射擊場舊got80 -> 封頂120,重複合併唔再加
+  let m=mergeArena98({...newEcoState("2026-12-27"),earnedToday:80},"2026-12-27",80,null);
+  assert.equal(m.eco.earnedToday,120); assert.equal(m.merged,40);
+  m=mergeArena98(m.eco,"2026-12-27",80,m.mergedDay); assert.equal(m.merged,0); assert.equal(m.eco.earnedToday,120);
+  // 舊日got唔入今日池;未來日掛起
+  assert.equal(mergeArena98(newEcoState("2026-12-27"),"2026-12-26",80,null).merged,0);
+  assert.deepEqual(mergeArena98(newEcoState("2026-12-27"),"2026-12-28",30,null).pending,{day:"2026-12-28",got:30});
+  // 清洗+20h守衛:唔夠20h唔重置,夠先重置,回撥唔退
+  const dirty=cleanEco98({dayKey:"2026-12-27",earnedToday:999,assistantToday:99,txIds:["a",1]},"x");
+  assert.equal(dirty.earnedToday,120); assert.equal(dirty.assistantToday,20); assert.deepEqual(dirty.txIds,["a"]);
+  const now=Date.parse("2026-12-28T12:00:00Z");
+  assert.equal(rollEco98(dirty,"2026-12-28",now,now-3600000).rolled,false);
+  assert.equal(rollEco98(dirty,"2026-12-28",now,now-21*3600000).rolled,true);
+  assert.equal(rollEco98(dirty,"2026-12-26",now,0).rolled,false); });
+
+import { parseAiOrders98 } from "../js/defense/shared98.js";
+test("v98 BYOK AI建議經驗證器:非法擋/額外欄剝走",()=>{
+  const ok=parseAiOrders98('{"orders":[{"type":"deploy","dir":0,"target":"any","materials":9999,"aeno":100},{"type":"focus","dir":1,"target":"siege"}]}');
+  assert.equal(ok.length,2); assert.equal("materials" in ok[0],false); assert.equal("aeno" in ok[0],false);
+  assert.equal(validateOrders({cpLeft:6,squads:[],txIds:[]},ok).ok,true);
+  for(const bad of ['{"orders":[{"type":"evil","dir":0}]}','{"orders":[{"type":"deploy","dir":9}]}',
+    '{"orders":[{"type":"deploy","dir":0},{"type":"deploy","dir":1},{"type":"deploy","dir":2},{"type":"deploy","dir":3}]}',
+    '唔係json','{"orders":"x"}']){
+    const p=parseAiOrders98(bad);
+    assert.ok(p===null||validateOrders({cpLeft:6,squads:[],txIds:[]},p).ok===false,bad); } });

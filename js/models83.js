@@ -148,7 +148,7 @@ export function makeStatic83(name, opts = {}) {
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.scale.setScalar(s);
   mesh.position.set(-(bb.min.x + bb.max.x) / 2 * s, -bb.min.y * s, -(bb.min.z + bb.max.z) / 2 * s);
-  const outline = new THREE.Mesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.014)); // v87 外框加粗一倍有多，手機睇得到
+  const outline = new THREE.Mesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.018)); // v98建築卡通外框加粗,手機睇得到
   outline.scale.copy(mesh.scale); outline.position.copy(mesh.position);
   outline.name = "bob83_outline_" + name;
   const g = new THREE.Group();

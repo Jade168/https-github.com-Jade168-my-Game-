@@ -5,8 +5,9 @@
 // 獨立存檔 aeno_v3_core34，唔郁舊存檔；AENO 真幣／登入／母鑰成套排最後，呢度只派測試分。
 import * as THREE from "three";
 import { JOBS, defaultAlloc, sanitizeAlloc, adjustAlloc, autoAlloc, allocIdle, GATHER, buildSpeedMul } from "./workers.js";
-import { state as mainState, addTestPts, loadState, issueSimAeno, aenoLedgerSummary, testPtsDailySummary, TEST_MODE } from "./state.js";
+import { state as mainState, addTestPts, loadState, issueSimAeno, previewSimAeno, aenoLedgerSummary, testPtsDailySummary, TEST_MODE } from "./state.js";
 import { toast as uiToast } from "./ui.js";
+import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedClaimed98, timedCanClaim98 } from "./defense/shared98.js"; // v98
 import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js"; // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
@@ -1210,6 +1211,16 @@ function updateClaimPreview3D(){ const br=bridge(); if(!br) return;
   line.renderOrder=5;
   claimMark=new THREE.Group(); claimMark.add(fill,line); claimMark.position.set(cx,0,cz);
   claimMarkKey=sel.k; claimMarkWorld=world; br.scene.add(claimMark); }
+let avatarTile98="";
+function claimAvatarTile98(){ const br=bridge(); const av=br&&br.getAvatar&&br.getAvatar(); if(!av||!S) return null;
+  const t=tileAt74(av.position.x,av.position.z), k=tileKey74(t.gx,t.gz);
+  if(k===avatarTile98) return k; avatarTile98=k; // v98主角企邊格佔邊格,即時更新唔彈未佔領警告
+  if(Math.hypot(t.gx*TILE74,t.gz*TILE74)>S.territory.r+TILE74) return k; // 超出佔領範圍唔佔,亦唔警告
+  let changed=false;
+  if(!S.territory.explored.includes(k)){ S.territory.explored.push(k); changed=true; }
+  if(!S.territory.owned.includes(k)){ S.territory.owned.push(k); changed=true; }
+  if(changed){ save(); updateShadow3D(); drawMap(); updateClaimPreview3D(); edgeHintKey=""; updateEdgeHint47(); }
+  return k; }
 function claimTile(silent){ const cand=claimCandidates();
   if(!silent&&tileSel74&&!cand.some(c=>c.k===tileSel74.key)){ const st=tileState74(tileSel74.gx,tileSel74.gz);
     toast34(`🚩 你揀咗格 ${tileSel74.key}（${st.label}），佔領掣唔會偷偷佔第二格；撳一格已探索未佔領格再佔領`); return null; }
@@ -1227,7 +1238,7 @@ function tileState74(gx,gz){ const k=tileKey74(gx,gz);
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
   if(owned.has(k)) return {type:"owned",key:k,label:"已佔領"};
   if(seen.has(k)) return Math.hypot(gx*TILE74,gz*TILE74)<=S.territory.r+TILE74
-    ?{type:"claim",key:k,label:"已探索未佔領，撳佔領攞獎就係呢格"}
+    ?{type:"claim",key:k,label:"已探索格，企過去即自動佔領"}
     :{type:"far",key:k,label:"已探索但超出佔領範圍，先擴土"};
   const adj=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>seen.has(tileKey74(gx+dx,gz+dz)));
   if(adj&&Math.hypot(gx*TILE74,gz*TILE74)<=S.territory.r+TILE74)
@@ -1688,8 +1699,7 @@ function updateWallRing47(){ const br=bridge(); if(!br) return; syncWallSegs47()
 let edgeHintEl=null, edgeHintKey="";
 function nearestEdge47(){ const br=bridge(); const av=br&&br.getAvatar&&br.getAvatar(); if(!av) return null;
   if(tileSel74){ const st=tileState74(tileSel74.gx,tileSel74.gz);
-    if(st.type==="explore") return {type:"explore",key:tileSel74.key,d:0,selected:true};
-    if(st.type==="claim") return {type:"claim",key:tileSel74.key,d:0,selected:true}; } // v74 揀咗邊格，提示掣就做邊格
+    if(st.type==="explore") return {type:"explore",key:tileSel74.key,d:0,selected:true}; } // v98佔領跟主角自動,唔再彈未佔領提示
   const seen=new Set(S.territory.explored||[]), owned=new Set(S.territory.owned||[]);
   let best=null;
   for(const k of seen){ const [gx,gz]=k.split(",").map(Number);
@@ -1698,9 +1708,6 @@ function nearestEdge47(){ const br=bridge(); const av=br&&br.getAvatar&&br.getAv
       if(Math.hypot((gx+dx)*4,(gz+dz)*4)>S.territory.r+4) continue; // 同探索規則：領土+1環
       const d=Math.hypot(av.position.x-(gx+dx)*4,av.position.z-(gz+dz)*4);
       if(d<7&&(!best||d<best.d)) best={type:"explore",key:nk,d}; } }
-  for(const k of seen){ if(owned.has(k)) continue; const [gx,gz]=k.split(",").map(Number);
-    const d=Math.hypot(av.position.x-gx*4,av.position.z-gz*4);
-    if(d<6&&(!best||d<best.d)) best={type:"claim",key:k,d}; }
   return best; }
 function updateEdgeHint47(){ if(!edgeHintEl) return;
   const ready=questReady47();
@@ -1713,7 +1720,7 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
   if(!hint&&!ready){ edgeHintEl.style.display="none"; return; }
   edgeHintEl.style.display="flex";
   if(hint&&hint.type==="explore") edgeHintEl.innerHTML=`<span>🧭 ${hint.selected?"揀咗黑影格":"黑影格"} ${hint.key}${hint.selected?"":" 喺前面"}</span><button id="edgeAct">探索呢格 🌾30</button>`;
-  else if(hint) edgeHintEl.innerHTML=`<span>🚩 ${hint.selected?"揀咗未佔領格":"未佔領格"} ${hint.key}（唔影響建造）</span><button id="edgeAct">佔領呢格攞獎</button>`;
+  else if(hint) edgeHintEl.innerHTML=`<span>🚩 格 ${hint.key}</span><button id="edgeAct">佔領呢格</button>`;
   else edgeHintEl.innerHTML=`<span>🎯 任務完成：${currentQuest47().label}</span><button id="edgeAct">領獎勵</button>`;
   const b=edgeHintEl.querySelector("#edgeAct");
   if(b) b.onclick=()=>{ if(hint&&hint.type==="explore") exploreTile(false,hint.key);
@@ -1834,10 +1841,11 @@ function buildUI(){
       ap.querySelector(".assistant-head").appendChild(b);
       b.onclick=()=>{ const c=ap.classList.toggle("collapsed"); b.textContent=c?"助手▴":"收起▾"; }; } }
   // 開面板時收起底部擴土/動作列，面板25dvh真展開唔遮掣
-  { const sync=()=>document.body.classList.toggle("sheet-open",
-      [panel,buildSheet,techSheet].some(el=>el&&el.classList.contains("open")));
+  { const sync=()=>document.body.classList.toggle("sheet-open", // v98清單/總控都算sheet,城防掣一齊隱藏
+      [panel,buildSheet,techSheet,listSheet72,master74].some(el=>el&&el.classList.contains("open")));
+    window.__aenoSheetSync98=sync;
     new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["class"]});
-    setTimeout(()=>{ [buildSheet,techSheet].forEach(el=>el&&new MutationObserver(sync).observe(el,{attributes:true,attributeFilter:["class"]})); sync(); },0); }
+    setTimeout(()=>{ [buildSheet,techSheet,listSheet72].forEach(el=>el&&new MutationObserver(sync).observe(el,{attributes:true,attributeFilter:["class"]})); sync(); },0); }
   // v35 建造表：撳「建造」即刻揀建咩（大圖示＋成本＋已起幾多座），唔再係扣幣出字
   buildSheet=document.createElement("section"); buildSheet.id="buildSheet";
   buildSheet.innerHTML=`<div class="core-head"><b>🏗️ 建造 — 按科技樹解鎖</b>
@@ -1892,19 +1900,19 @@ function buildUI(){
 function toggleTerritory68(){ buildExpandBar(); const bar=document.getElementById("expandBar50");
   if(bar){ bar.classList.toggle("show68"); renderExpandBar(); } }
 function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(!bar||!S) return;
-  const battle=hasTech("masonry");
-  if(bar.dataset.v68===(battle?"battle72":"newbie72")) return; bar.dataset.v68=battle?"battle72":"newbie72";
+  // v98戰鬥格常駐真入口:面板快掣/語音本來已可入射擊場,底部唔再用砌石門檻收起,領土格同時保留
+  if(bar.dataset.v68==="v98") return; bar.dataset.v68="v98";
   bar.innerHTML=`<button class="action" id="mbBuild68"><span>🏗️</span>建造</button>
     <button class="action" id="mbList72"><span>🏘️</span>清單升級</button>
     <button class="action" id="mbTech68"><span>🔬</span>科技</button>
-    ${battle?`<button class="action" id="mbBattle68"><span>⚔️</span>戰鬥</button>`
-            :`<button class="action" id="mbTerr68"><span>🗺️</span>領土</button>`}
+    <button class="action" id="mbTerr68"><span>🗺️</span>領土</button>
+    <button class="action" id="mbBattle68"><span>⚔️</span>戰鬥</button>
     <button class="action" id="mbMore68"><span>🗂️</span>總控</button>`;
   bar.querySelector("#mbBuild68").onclick=openBuildSheet;
   bar.querySelector("#mbList72").onclick=openList72;
   bar.querySelector("#mbTech68").onclick=()=>openTechSheet();
-  const bt=bar.querySelector("#mbBattle68"); if(bt) bt.onclick=()=>startArena63();
-  const tr=bar.querySelector("#mbTerr68"); if(tr) tr.onclick=toggleTerritory68;
+  bar.querySelector("#mbBattle68").onclick=()=>startArena63();
+  bar.querySelector("#mbTerr68").onclick=toggleTerritory68;
   bar.querySelector("#mbMore68").onclick=openMaster74; } // v74 總控收藏所有嘢，主畫面保持乾淨
 function nextTaskGo68(){ const t=nextStep50();
   if(/研究|科技/.test(t)) return openTechSheet();
@@ -2156,7 +2164,7 @@ function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); co
     else if(k==="voice")document.getElementById("voiceBtn74")?.click();
     else { closeAllSheets50(); panel.classList.add("open"); render();
       const m=panel.querySelector("#coreMore68"); if(m)m.hidden=false; } }); }
-function openMaster74(){ if(!master74)buildMaster74(); renderMaster74(); closeAllSheets50();
+function openMaster74(){ if(!master74){buildMaster74(); if(window.__aenoSheetSync98)new MutationObserver(window.__aenoSheetSync98).observe(master74,{attributes:true,attributeFilter:["class"]});} renderMaster74(); closeAllSheets50();
   master74.classList.add("open"); master74.scrollTop=0; }
 function buildMaster74(){ if(master74) return;
   master74=document.createElement("section"); master74.id="master74";
@@ -2575,6 +2583,7 @@ let arena=null;
 function arenaEnsure63(){ if(!S.arena63||typeof S.arena63!=="object") S.arena63={day:"",got:0,kills:0,best:0,plays:0};
   const d=dailyKey53(); if(S.arena63.day!==d){S.arena63.day=d;S.arena63.got=0;}
   for(const k of ["got","kills","best","plays"]) S.arena63[k]=Math.max(0,Math.floor(+S.arena63[k])||0);
+  const b98=window.__aenoMat98; if(b98) S.arena63.got=b98.earnedToday(); // v98 got只做共用池鏡像(城防/遠征/採集/射擊場合計120)
   return S.arena63; }
 // 工作單3瓶頸診斷：入嚟先睇邊度卡，改一張工作單就知下一步（育成決定上限）
 function bottlenecks63(){ const out=[], r=rates(), ov=Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
@@ -2591,7 +2600,7 @@ function bottlenecks63(){ const out=[], r=rates(), ov=Object.entries(S.overflow|
   if(hasTech("masonry")&&S.wallPct<100) add(72,"🧱 城牆未滿",`完整度 ${Math.floor(S.wallPct)}%——修復最弱段到100%先開正式獸潮（獸潮同射擊場分開）`);
   if(!hasTech("masonry")){ const nt=nextExpandTech(); if(nt) add(66,"🔬 科技鏈未通",`下一步研究${techOf(nt).name}${matLack60(nt)?"；"+matLack60(nt):""}——通到砌石工程先擴土起牆`); }
   if(builtCount("arsenal")<1&&hasTech("bronze")) add(60,"⚒️ 未有兵工廠","獸潮增傷同武器鍛造要兵工——起兵工廠派兵工工人");
-  const pv=claimPreview(); if(pv) add(58,"🚩 有格可佔領",`已探索格 ${pv.k} 未佔——佔領先建得，領土慢慢擴`);
+  const pv=claimPreview(); if(pv) add(58,"🚩 佔領跟主角",`企去格 ${pv.k} 即自動佔領，唔使撳掣`);
   if(!S.assistant.autoDispatch) add(64,"🐾 助手自動派工停咗","工人唔會自己去現場——開返自動派工，助手做事你解瓶頸");
   out.sort((a,b)=>b.score-a.score);
   const fill=[["🎯 下一步",nextStep50()],["📜 每日3契約","正常玩順手完成即自動領，唔使打卡"],
@@ -2901,7 +2910,7 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
     dropMul:1,lifesteal:0,comboBonus:0,petDps:0,markBonus:0,roarLv:0,skills:{},evolved:{},
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
     particles:[],combo:0,comboAt:0,hitStopUntil:0,dashCdUntil:0,dashUntil:0,invulnUntil:0,heroFlashUntil:0,
-    lastMoveAng:-Math.PI/2,paused:false,over:false,settled:false,t0:Date.now(),elapsed:0,shake:0,
+    lastMoveAng:-Math.PI/2,paused:false,over:false,settled:false,t0:Date.now(),elapsed:0,clockMs98:0,shake:0,
     budget:460,spawned:0,emptySince95:0,farSince95:0,eliteAt:[180,360],kingSpawned:false,kingDead:false,matGot0:st.got,aenoUnits79:0,
     camX:600,camY:820,walkPhase:0,moving:false};
   arena.queue=arena.budget;
@@ -3074,11 +3083,13 @@ function arenaChoice63(){ arena.paused=true; const box=arena.wrap.querySelector(
     box.classList.add("hidden"); arena.paused=false; arena.last=performance.now();
     fxText78(arena.hero.x,arena.hero.y-90,`${k.icon}${k.name}`,"#ffd76a",22); }); }
 function arenaLoop63(now){ if(!arena||arena.over) return;
-  let dt=Math.max(0,Math.min(0.05,(now-arena.last)/1000)); arena.last=now;
+  const rawDt98=Math.max(0,(now-arena.last)/1000); arena.last=now;
+  let dt=Math.min(0.05,rawDt98);
   if(now<arena.hitStopUntil) dt*=0.12;
   const h=arena.hero, view=arena.view;
   if(!arena.paused){
-    arena.elapsed+=dt; arena.round=Math.min(10,Math.floor(arena.elapsed/60)+1);
+    arena.clockMs98=(arena.clockMs98||0)+Math.min(rawDt98,1)*1000; // v98計時跟牆鐘唔跟clamp dt,低幀率唔慢;切後台>1秒唔跳
+    arena.elapsed=arena.clockMs98/1000; arena.round=Math.min(10,Math.floor(arena.elapsed/60)+1);
     if(arena.regen) h.hp=Math.min(h.maxhp,h.hp+arena.regen*dt);
     let mx=arena.joy.x,my=arena.joy.y;
     if(arena.keys["a"]||arena.keys["arrowleft"])mx-=1; if(arena.keys["d"]||arena.keys["arrowright"])mx+=1;
@@ -3199,8 +3210,10 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
       if(d<magnetR){ dr.x+=(h.x-dr.x)*dt*5.5; dr.y+=(h.y-dr.y)*dt*5.5; }
       if(d<42&&!dr.got){ dr.got=true;
         if(dr.kind==="xp"){ arena.xp+=dr.amt; }
-        else { const room=Math.max(0,120-st.got), amt=Math.min(Math.round(dr.amt),room);
-          if(amt>0){ st.got+=amt; const lim=dr.kind==="gold"?999999:cap();
+        else { const b98=window.__aenoMat98; // v98單一池橋接,橋未載入fail-closed amt0唔另開120
+          const amt=b98?b98.grantArena(Math.round(dr.amt)):0;
+          if(b98) st.got=b98.earnedToday();
+          if(amt>0){ const lim=dr.kind==="gold"?999999:cap();
             const raw=S.res[dr.kind]+amt; if(raw>lim)S.overflow[dr.kind]=(S.overflow[dr.kind]||0)+(raw-lim);
             S.res[dr.kind]=Math.min(lim,raw); save(); }
           fxText78(h.x,h.y-58,amt>0?`+${amt} ${dr.kind}`:"今日材料封頂","#46e6a0",16); } } }
@@ -3215,7 +3228,7 @@ function arenaLoop63(now){ if(!arena||arena.over) return;
   const st2=arenaEnsure63(), remain=Math.max(0,CHAPTER78-arena.elapsed);
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/120 ◈本局約${((arena.aenoUnits79||0)*0.0015).toFixed(4)}AENO(模擬)`;
+    `${view.pal.label} 第${arena.round}波 ⏱${mm}:${ss} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/120 ◈本局結算約${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}AENO(模擬,同帳本公式)`;
   { const el96=arena.wrap.querySelector("#arenaDir96"); let near96=null,nd96=1e18;
     for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y);if(d<nd96){nd96=d;near96=a;}}
     if(el96){ if(near96){ const ang=Math.atan2(near96.y-h.y,near96.x-h.x);
@@ -3318,7 +3331,7 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     el.style.top=((-_v78.y*0.5+0.5)*innerHeight)+"px";
     el.style.color=f.col; el.style.fontSize=f.size+"px";
     el.style.opacity=String(1-(now-f.t)/780); el.textContent=f.txt; }); }
-function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true; arena.settled=true; document.body.classList.remove("arena-open82");
+function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true; arena.settled=true; arena.wrap.querySelector("#arenaChoice63")?.classList.add("hidden"); // v98結算唔疊面板:arena-open82留到cleanup先除
   const kills=arena.kills, round=arena.round, st=arenaEnsure63();
   const mins=Math.floor(arena.elapsed/60), secs=String(Math.floor(arena.elapsed%60)).padStart(2,"0");
   const matGain=Math.max(0,st.got-arena.matGot0);
@@ -3342,14 +3355,14 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     <div class="arenaSettleBtns78"><button id="arenaAgain78">🔁 再嚟一局</button>
     <button id="arenaLeave78">🏠 返領地</button></div></div>`;
   box.classList.remove("hidden");
-  const cleanup=()=>{ removeEventListener("resize",arena.resize);
+  const cleanup=()=>{ document.body.classList.remove("arena-open82"); removeEventListener("resize",arena.resize);
     removeEventListener("keydown",arena.keyDown); removeEventListener("keyup",arena.keyUp);
     try{ arena.view.renderer.dispose(); }catch{}
     arena.wrap.remove(); arena=null; render(); };
   box.querySelector("#arenaLeave78").onclick=cleanup;
   box.querySelector("#arenaAgain78").onclick=()=>{ cleanup(); startArena63(); }; }
 
-load(); buildUI(); rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68(); { let n70=0; const iv70=setInterval(()=>{ if(rebuildDnaProto70()||++n70>40) clearInterval(iv70); },500); }
+load(); buildUI(); setInterval(()=>{ try{claimAvatarTile98()}catch(e){} },300); // v98佔領即時跟主角 rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68(); { let n70=0; const iv70=setInterval(()=>{ if(rebuildDnaProto70()||++n70>40) clearInterval(iv70); },500); }
 setInterval(()=>{ try{autoClaimContracts63();refreshClaimBtn73();}catch(e){} // v63 每日3契約順手完成即自動領
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
@@ -3365,7 +3378,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena)arena.elapsed=n;},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
@@ -3464,25 +3477,25 @@ function timed97LocalDay(d=new Date()){ return d.getFullYear()+"-"+String(d.getM
 function timed97Counters(){ return {built:S.built||0,explored:(S.territory?.explored||[]).length,tide:S.tideWins||0,gen:S.dna?.gen||0,arena:S.arena63?.plays||0}; }
 function timed96Ensure(){ if(!S.timed96||typeof S.timed96!=="object") S.timed96={};
   const t=S.timed96; let day=timed97LocalDay();
-  if(!t.win||typeof t.win!=="object") t.win={};
+  t.win=cleanTimedWin98(t.win); // v98清洗未知窗id
   // v97c防撥鐘:本地日單調守衛,撥返轉唔退/唔夠20小時唔重置,唔可以來回切日刷獎
-  if(t.day&&day<=t.day) day=t.day;
-  else if(t.day&&Date.now()-(t.lastResetAt||0)<20*3600000) day=t.day;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.day||"")){ t.day=day; t.lastResetAt=t.lastResetAt||Date.now(); } // v98舊檔冇day:保留已領win唔追討唔清
+  else if(day<=t.day) day=t.day;
+  else if(Date.now()-(t.lastResetAt||0)<20*3600000) day=t.day;
   if(t.day!==day){ t.day=day; t.win={}; t.base=timed97Counters(); t.lastResetAt=Date.now(); }
-  if(!t.base||typeof t.base!=="object") t.base=timed97Counters(); for(const k in t.base) t.base[k]=Math.max(0,Math.floor(+t.base[k])||0);
+  t.base=cleanTimedBase98(t.base,timed97Counters()); // v98缺key補現值唔追討
   const wk=day.slice(0,4)+"-W"+Math.floor((Date.parse(day)-Date.parse(day.slice(0,4)+"-01-01"))/604800000);
   if(t.week&&wk<t.week){} else if(t.week!==wk){ t.week=wk; t.weekClaimed=false; t.weekBase=timed97Counters(); }
-  if(!t.weekBase||typeof t.weekBase!=="object") t.weekBase=timed97Counters(); for(const k in t.weekBase) t.weekBase[k]=Math.max(0,Math.floor(+t.weekBase[k])||0);
+  t.weekBase=cleanTimedBase98(t.weekBase,timed97Counters());
   t.breakClaimed=Math.max(0,Math.floor(+t.breakClaimed)||0);
   return t; }
-function timed97Acted(t){ const c=timed97Counters(),b=t.base||c;
-  return c.built>b.built||c.explored>b.explored||c.tide>b.tide||c.gen>b.gen||c.arena>b.arena; }
+function timed97Acted(t){ return timedCanClaim98(timed97Counters(),t.base,t.win); } // v98消耗制:行動增量>已領窗數先開下一窗
 function timed97WeekProg(t){ const c=timed97Counters(),b=t.weekBase||c;
   return Math.min(3,Math.max(0,c.tide-b.tide))+Math.min(2,Math.max(0,c.explored-b.explored))+Math.min(1,Math.max(0,c.gen-b.gen))+Math.min(2,Math.max(0,c.built-b.built)); }
-function timed96Html(){ const t=timed96Ensure(),hr=new Date().getHours(),acted=timed97Acted(t);
+function timed96Html(){ const t=timed96Ensure(),hr=new Date().getHours(),acted=timed97Acted(t),delta98=timedDelta98(timed97Counters(),t.base),claimed98=timedClaimed98(t.win);
   const wknd=[0,6].includes(new Date().getDay()), evId=t.week+"-wknd";
   const brk=Math.floor((S.dna.gen||0)/3), wp=timed97WeekProg(t);
-  return `<div class="core-b"><span>⏰ 時間任務（真時段，缺席唔懲罰）<small>窗口內全獎 · 窗口後同日補領基本獎 · 要先做行動（建造/探索/守城/DNA/射擊）${acted?"✅已行動":"⏳未行動"} · 週任務行動進度${wp}/5 · ${wknd?"🎉週末限時活動開":"限時活動週末開"} · 境界DNA每3代一階逐階領（現${brk}階）· 獎勵唔派AENO</small></span>`+
+  return `<div class="core-b"><span>⏰ 時間任務（真時段，缺席唔懲罰）<small>窗口內全獎 · 窗口後同日補領基本獎 · 每窗要一次新行動（建造/探索/守城/DNA/射擊）行動${delta98}/已領${claimed98}窗${acted?"✅可領下一窗":"⏳再做一次行動開下一窗"} · 週任務行動進度${wp}/5 · ${wknd?"🎉週末限時活動開":"限時活動週末開"} · 境界DNA每3代一階逐階領（現${brk}階）· 獎勵唔派AENO</small></span>`+
    TIMED97_WINS.map(([id,label,a,b])=>{ const st=t.win[id]?"done":hr<a?"lock":hr<b?"full":"basic";
      return `<button data-timed96="${id}" ${st==="done"||st==="lock"||!acted?"disabled":""}>${st==="done"?"✅":st==="lock"?"🔒":st==="full"?"🎁":"🎁補領"}${label}</button>`; }).join("")+
    `<button data-timed96="week" ${t.weekClaimed||wp<5?"disabled":""}>${t.weekClaimed?"✅週任務已領":"🎁週任務(行動"+wp+"/5)"}</button>`+

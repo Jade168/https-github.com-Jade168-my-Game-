@@ -173,6 +173,17 @@ export function issueSimAeno(route,units){ if(!_loaded) loadState(); const L=ens
  // 配額派完先減半入下一期；未派完就留喺呢期，剩額排隊尾嗰期延長
  if(aenoEraQuotaRemaining(L)<=0&&L.totalIssued<AENO_ISSUANCE.totalCap) L.era+=1;
  saveState(); return entry; }
+// v98預覽同issueSimAeno同一公式(率/每路上限/碎片共享/日上限/配額/總上限20,000,000),唔入帳;HUD顯示同結算一致
+export function previewSimAeno(route,units){ if(!_loaded) loadState(); const L=ensureLedger();
+ const rate=aenoPersonalRate(route,L.era); const u=Math.max(0,+units||0); if(!rate||u<=0) return 0;
+ const dayIssuedBefore=Object.values(L.issuedToday).reduce((a,b)=>a+b,0);
+ const dayCap=AENO_ISSUANCE.dailyTotalCap/eraFactor(L.era);
+ const wantMicro=Math.round(Math.min(u,rate.maxUnits)*rate.perUnit*AENO_MICRO);
+ const fragRate=aenoPersonalRate("fragment",L.era);
+ const sharedRoom=(route==="arena"||route==="fragment")?fragRate.dailyCap-(L.issuedToday.fragment||0)-(L.issuedToday.arena||0):Infinity;
+ const roomMicro=Math.round(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
+   aenoEraQuotaRemaining(L),AENO_ISSUANCE.totalCap-L.totalIssued)*AENO_MICRO);
+ return Math.max(0,Math.min(wantMicro,roomMicro))/AENO_MICRO; }
 export function aenoLedgerSummary(){ const L=ensureLedger();
  const dayIssued=Object.values(L.issuedToday).reduce((a,b)=>a+b,0);
  const dayCap=AENO_ISSUANCE.dailyTotalCap/eraFactor(L.era);

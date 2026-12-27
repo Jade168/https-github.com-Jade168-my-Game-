@@ -421,6 +421,8 @@ function onResize() {
   fx.resize();
 }
 window.addEventListener("resize", onResize);
+window.addEventListener("orientationchange", () => { onResize(); setTimeout(onResize, 250); setTimeout(onResize, 600); }); // v98真機旋轉時innerWidth遲更新,延遲再同步唔好橫屏全黑
+if (window.visualViewport) window.visualViewport.addEventListener("resize", onResize);
 onResize(); // v97啟動即同步camera/renderer/composer尺寸,橫屏唔好黑屏偏移
 
 // 啟動

@@ -84,7 +84,7 @@ async function createVrmPlayer() {
         if (/hair|cloth|skin|body|tops|bottoms|shoes/i.test(nm87) && !/face|eye/i.test(nm87)
             && "outlineWidthFactor" in m) {
           m.outlineWidthMode = "worldCoordinates";
-          m.outlineWidthFactor = 0.007; // 頭髮原值0.5係screen模式殘值，轉world要定死，唔可以max
+          m.outlineWidthFactor = 0.009; // v98再加粗少少,手機睇到雪凛外框 // 頭髮原值0.5係screen模式殘值，轉world要定死，唔可以max
           if (m.outlineColorFactor && m.outlineColorFactor.setRGB) m.outlineColorFactor.setRGB(0.16, 0.10, 0.16);
         }
         if ("shadingToonyFactor" in m) m.shadingToonyFactor = Math.max(m.shadingToonyFactor || 0, 0.9);
