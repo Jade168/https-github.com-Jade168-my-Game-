@@ -86,3 +86,21 @@ export function wildStats104(planetSeed, dateKey, slots){ // W1驗收：模擬�
   return { total, byTerrain, byTier,
     highOreRateByTier: oreNByTier.map((c, t) => c ? +(oreHighByTier[t] / c).toFixed(3) : 0) };
 }
+
+// v108 狩獵場模式(Peter:撳野外系統直接帶主角去某地點探險狩獵,好似狩獵場)
+// 一撳隨機揀一個負擔得起嘅已揭開節點直入,唔使開地圖清單逐個揀;地圖保留做自選。
+export function huntPick108(nodes, revealed, supply, roll){
+  const pool=(nodes||[]).slice(0,Math.max(0,revealed||0)).filter(n=>n.supplyCost<=supply);
+  if(!pool.length) return null;
+  const r=Math.max(0,Math.min(0.999,roll||0));
+  return pool[Math.floor(r*pool.length)];
+}
+// 入場即有遊走獸(唔係採集先隨機彈出嚟):數量隨距離升,種類跟地形(海有海獸/飛禽)
+export function huntSpawn108(node, seq){
+  const rnd=rng104(hash104(`${node.seed}|hunt|${Math.max(0,Math.floor(seq)||0)}`));
+  const count=Math.min(6,3+node.tier);
+  const beasts=[];
+  for(let i=0;i<count;i++){ const kinds=node.beastKinds||["land"];
+    beasts.push({kind:kinds[Math.floor(rnd()*kinds.length)],ang:rnd()*Math.PI*2,r:18+rnd()*24,phase:rnd()*6.28}); }
+  return { beasts, mystery: rnd()<0.55, mysteryAng:rnd()*Math.PI*2, mysteryR:16+rnd()*20 };
+}
