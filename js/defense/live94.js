@@ -87,7 +87,7 @@ btn.style.display = "none"; btnByok99.style.display = "none";
 setInterval(() => { const hud = document.getElementById("hud");
   btn.style.display = hud && !hud.classList.contains("hidden") ? "" : "none";
   btnByok99.style.display = btn.style.display;
-  try { const has99 = !!JSON.parse(localStorage.getItem("aeno_byok98") || "null")?.key;
+  try { const has99 = Object.values(JSON.parse(localStorage.getItem("aeno_byok98") || "null")?.keys || {}).some(Boolean);
     btnByok99.textContent = has99 ? "🔑AI API密鑰✓" : "🔑AI API密鑰"; } catch {} // 只顯示有冇存，唔顯示密鑰內容
   if (panel.style.display === "block") { preGrant98(); const el = panel.querySelector("#matLine94");
     if (el) el.textContent = matLine98(); } }, 800); // v98面板材料即時同步共用池
@@ -102,12 +102,37 @@ btnByok99.onclick = openByok99;
 
 let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏
 const BYOK_KEY98 = "aeno_byok98"; // 玩家自己金鑰只存本機獨立key,唔入st/匯出/同步/log
-const BYOK_PRESETS98 = {
-  google:{label:"Google Gemini",endpoint:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",model:"gemini-2.0-flash"},
-  openai:{label:"OpenAI",endpoint:"https://api.openai.com/v1/chat/completions",model:"gpt-4o-mini"},
-  deepseek:{label:"DeepSeek",endpoint:"https://api.deepseek.com/chat/completions",model:"deepseek-chat"},
-  custom:{label:"自訂(OpenAI相容)",endpoint:"",model:""}};
-const loadByok98 = () => { try { return JSON.parse(localStorage.getItem(BYOK_KEY98)) || null; } catch { return null; } };
+const BYOK_PRESETS98 = { // v100 Peter:供應商加齊大廠+中國,模型自動對應可揀;endpoint鎖官方hostname
+  google:{label:"Google Gemini",endpoint:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",models:["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-pro"]},
+  openai:{label:"OpenAI",endpoint:"https://api.openai.com/v1/chat/completions",models:["gpt-4o-mini","gpt-4o","gpt-4.1-mini","gpt-4.1"]},
+  anthropic:{label:"Anthropic Claude",endpoint:"https://api.anthropic.com/v1/messages",models:["claude-haiku-4-5","claude-sonnet-4-5","claude-opus-4-5"],native:"anthropic"},
+  xai:{label:"xAI Grok",endpoint:"https://api.x.ai/v1/chat/completions",models:["grok-4.3","grok-4","grok-3-mini"]},
+  deepseek:{label:"DeepSeek 深度求索",endpoint:"https://api.deepseek.com/chat/completions",models:["deepseek-chat","deepseek-reasoner"]},
+  "qwen-cn":{label:"阿里通義千問 Qwen（中國北京）",endpoint:"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",models:["qwen-plus","qwen-max","qwen-turbo","qwen3-plus"]},
+  "qwen-intl":{label:"阿里 Qwen（國際新加坡）",endpoint:"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",models:["qwen-plus","qwen-max","qwen-turbo","qwen3-plus"]},
+  "kimi-cn":{label:"月之暗面 Kimi（中國）",endpoint:"https://api.moonshot.cn/v1/chat/completions",models:["kimi-k2.6","kimi-k2.7-code","moonshot-v1-8k"]},
+  "kimi-intl":{label:"Moonshot Kimi（國際）",endpoint:"https://api.moonshot.ai/v1/chat/completions",models:["kimi-k2.6","kimi-k2.7-code","moonshot-v1-8k"]},
+  glm:{label:"智譜 GLM",endpoint:"https://open.bigmodel.cn/api/paas/v4/chat/completions",models:["glm-4.7-flash","glm-4.7","glm-4.5-air"],extra:{thinking:{type:"disabled"}}},
+  "minimax-cn":{label:"MiniMax（中國）",endpoint:"https://api.minimaxi.com/v1/chat/completions",models:["MiniMax-M3","MiniMax-M4","MiniMax-M3.1-Flash"]},
+  "minimax-intl":{label:"MiniMax（國際）",endpoint:"https://api.minimax.io/v1/chat/completions",models:["MiniMax-M3","MiniMax-M4","MiniMax-M3.1-Flash"]},
+  custom:{label:"自訂(OpenAI相容)",endpoint:"",models:[]}};
+const esc100 = v => String(v??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function byokUrlOk100(provider, endpoint){ let u; try{ u=new URL(endpoint); }catch{ return false; }
+  if(u.username||u.password) return false;
+  const pr=BYOK_PRESETS98[provider];
+  if(provider!=="custom"&&pr) return u.protocol==="https:"&&u.hostname===new URL(pr.endpoint).hostname;
+  return u.protocol==="https:"||(u.protocol==="http:"&&(u.hostname==="localhost"||u.hostname==="127.0.0.1")); }
+const loadByok98 = () => { try { const raw=JSON.parse(localStorage.getItem(BYOK_KEY98))||null; if(!raw||typeof raw!=="object") return null;
+  if(raw.key&&!raw.keys){ // 舊單一key遷移:只准provider+hostname吻合先入嗰槽,其餘唔複製
+    const pr=BYOK_PRESETS98[raw.provider];
+    raw.keys=(pr&&raw.provider!=="custom"&&byokUrlOk100(raw.provider,raw.endpoint||""))?{[raw.provider]:raw.key}:{};
+    delete raw.key; try{localStorage.setItem(BYOK_KEY98,JSON.stringify(raw));}catch{} }
+  if(!raw.keys||typeof raw.keys!=="object") raw.keys={};
+  return raw; } catch { return null; } };
+const byokCur100 = () => { const b=loadByok98(); if(!b) return null;
+  const provider=BYOK_PRESETS98[b.provider]?b.provider:"google", pr=BYOK_PRESETS98[provider];
+  return { provider, endpoint:provider==="custom"?(b.endpoint||""):pr.endpoint,
+    model:b.model||(pr.models&&pr.models[0])||"", key:b.keys[provider]||"", keys:b.keys }; };
 const matLine98 = () => `材料 ${st.materials}（今日四來源共用池已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap}${st.eco.earnedToday>=ECO.dailyMaterialCap?" ⚠️今日已撞頂，明日再賺":""}）· 城防勝 ${st.wins} · 下一波 ${st.wave}`;
 function oreInfo() {
   if (!st.ore) return "未有精石，去遠征採礦";
@@ -117,7 +142,7 @@ function oreInfo() {
 function render(msg = "") {
   panel.style.height = panel.style.maxHeight = tab94 === "ai" ? "62dvh" : "25dvh"; // v99 密鑰頁拉高，輸入框即刻見到唔使碌住搵
   preGrant98(); const w = curWave;
-  const byok = loadByok98();
+  const byok = byokCur100();
   panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["exp","遠征"],["gather","採集"],["dna","DNA"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
   <div id="matLine94">${matLine98()}</div></div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
   ${tab94==="defense" ? `<h3>城防（4方位，CP ${cpUsed()}/${CP_MAX}，剩${CP_MAX-cpUsed()}）</h3>` : ""}
@@ -142,46 +167,73 @@ function render(msg = "") {
   <div style="opacity:.7">材料唔兌換 AENO；真 AENO 仍 0（安全套最後）。城防存檔同主存檔一齊重置。</div>
   <button id="export94">📋複製城防存檔(匯出備份，唔含AI金鑰)</button>` : ""}
   ${tab94==="ai" ? `<h3>🔑 AI API密鑰（用你自己嘅AI做指揮官）</h3>
-  <div>揀供應商→貼密鑰→撳儲存。遮掩顯示、只存本機，唔上傳/唔入存檔匯出。</div>
-  <label>供應商 <select id="byokProvider98">${Object.entries(BYOK_PRESETS98).map(([id,p])=>`<option value="${id}" ${byok?.provider===id?"selected":""}>${p.label}</option>`).join("")}</select></label><br>
-  <label>AI API密鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"已存 ••••"+byok.key.slice(-4)+"（遮掩，留空唔改）":"貼上你嘅AI API密鑰"}"></label><br>
-  <button id="byokSave98">💾儲存AI API密鑰（遮掩·只存本機）</button><button id="byokClear98">🗑️清除密鑰</button><br>
-  <label>Endpoint <input id="byokEndpoint98" size="38" value="${byok?.endpoint||BYOK_PRESETS98.google.endpoint}"></label><br>
-  <label>Model <input id="byokModel98" size="24" value="${byok?.model||BYOK_PRESETS98.google.model}"></label><br>
+  <div>揀供應商→模型自動對應→貼該供應商密鑰→撳儲存。每家密鑰分開存、遮掩顯示、只存本機（本機儲存唔係加密，建議用有額度上限嘅受限密鑰），唔上傳/唔入存檔匯出。地區供應商密鑰唔互通，揀啱地區。</div>
+  <label>供應商 <select id="byokProvider98">${Object.entries(BYOK_PRESETS98).map(([id,p])=>`<option value="${id}" ${byok?.provider===id?"selected":""}>${p.label}${loadByok98()?.keys?.[id]?" ✓":""}</option>`).join("")}</select></label><br>
+  <label>模型 <select id="byokModelSel100">${(BYOK_PRESETS98[byok?.provider||"google"].models||[]).map(m=>`<option value="${esc100(m)}" ${byok?.model===m?"selected":""}>${esc100(m)}</option>`).join("")}<option value="__custom" ${byok&&!(BYOK_PRESETS98[byok.provider].models||[]).includes(byok.model)?"selected":""}>自訂模型名…</option></select></label>
+  <input id="byokModel98" size="24" placeholder="自訂模型名" value="${esc100(byok?.model||"")}" style="display:${byok&&!(BYOK_PRESETS98[byok.provider].models||[]).includes(byok.model)?"inline-block":"none"}"><br>
+  <label>AI API密鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"呢家已存 ••••"+esc100(byok.key.slice(-4))+"（遮掩，留空唔改）":"貼上呢家供應商嘅AI API密鑰"}"></label><br>
+  <button id="byokSave98">💾儲存AI API密鑰（遮掩·只存本機）</button><button id="byokClear98">🗑️清除全部密鑰</button><br>
+  <label>Endpoint <input id="byokEndpoint98" size="38" value="${esc100(byok?.endpoint||BYOK_PRESETS98.google.endpoint)}" ${byok?.provider!=="custom"?"readonly":""}></label>${byok?.provider!=="custom"?"（官方地址鎖定）":"（自訂要https）"}<br>
   <button id="byokAsk98" ${byok?.key?"":"disabled"}>🤖用我嘅AI俾城防建議</button>
-  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。</div>` : ""}`;
+  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。部分供應商可能唔俾瀏覽器直連（CORS），連唔到會照直講。</div>` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
   panel.querySelectorAll("[data-tab94]").forEach(b => b.onclick = () => { tab94 = b.dataset.tab94; render(); });
   { const prov = panel.querySelector("#byokProvider98");
-    if (prov) prov.onchange = () => { const pr = BYOK_PRESETS98[prov.value];
-      if (pr && prov.value !== "custom") { panel.querySelector("#byokEndpoint98").value = pr.endpoint;
-        panel.querySelector("#byokModel98").value = pr.model; } }; }
-  on("#byokSave98", () => { const old = loadByok98() || {};
-    const key = panel.querySelector("#byokKey98").value.trim() || old.key || "";
+    if (prov) prov.onchange = () => { const pr = BYOK_PRESETS98[prov.value], saved = loadByok98() || {keys:{}};
+      panel.querySelector("#byokKey98").value = ""; // 切換即清輸入框,防舊key入錯槽送去另一家
+      const slotKey = saved.keys?.[prov.value] || "";
+      panel.querySelector("#byokKey98").placeholder = slotKey ? "呢家已存 ••••"+slotKey.slice(-4)+"（遮掩，留空唔改）" : "貼上呢家供應商嘅AI API密鑰";
+      const ep = panel.querySelector("#byokEndpoint98");
+      ep.value = prov.value==="custom" ? (saved.provider==="custom"?saved.endpoint||"":"") : pr.endpoint;
+      ep.readOnly = prov.value!=="custom";
+      const sel = panel.querySelector("#byokModelSel100"), inp = panel.querySelector("#byokModel98");
+      sel.innerHTML = (pr.models||[]).map(m=>`<option value="${esc100(m)}">${esc100(m)}</option>`).join("")+`<option value="__custom">自訂模型名…</option>`;
+      sel.value = (pr.models||[])[0] || "__custom"; inp.value = sel.value==="__custom"?"":sel.value;
+      inp.style.display = sel.value==="__custom"?"inline-block":"none";
+      panel.querySelector("#byokAsk98").disabled = true; }; // v100切換供應商即停用Ask,儲存後先啟用,防畫面一家實際送另一家計費
+    const msel = panel.querySelector("#byokModelSel100");
+    if (msel) msel.onchange = () => { const inp = panel.querySelector("#byokModel98");
+      if (msel.value==="__custom") { inp.style.display="inline-block"; inp.value=""; inp.focus(); }
+      else { inp.style.display="none"; inp.value=msel.value; } }; }
+  on("#byokSave98", () => { const old = loadByok98() || {keys:{}};
+    const provider = panel.querySelector("#byokProvider98").value;
+    const entered = panel.querySelector("#byokKey98").value.trim();
+    const key = entered || old.keys?.[provider] || ""; // 留空只保留同一供應商槽,唔跨家重用
     const endpoint = panel.querySelector("#byokEndpoint98").value.trim();
-    const model = panel.querySelector("#byokModel98").value.trim();
-    if (!key) return render("未入金鑰，冇儲存");
-    if (!/^https:\/\//.test(endpoint) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(endpoint))
-      return render("Endpoint要https://（唔好將金鑰送去唔加密地址）");
-    try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider: panel.querySelector("#byokProvider98").value, endpoint, model, key })); }
+    const msel = panel.querySelector("#byokModelSel100");
+    const model = (msel && msel.value!=="__custom" ? msel.value : panel.querySelector("#byokModel98").value.trim());
+    if (!key) return render("未入呢家供應商密鑰，冇儲存");
+    if (!model) return render("未揀/未填模型名，冇儲存");
+    if (!byokUrlOk100(provider, endpoint))
+      return render(provider==="custom"?"Endpoint要https://正式網址（唔好將金鑰送去唔加密/偽裝地址）":"Endpoint唔係呢家官方網域，冇儲存（防密鑰送錯去）");
+    if (key.startsWith("sk-ant-") && provider!=="anthropic") return render("呢條似Anthropic密鑰，唔好存入其他供應商槽，冇儲存");
+    const keys = {...(old.keys||{}), [provider]:key};
+    try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider, endpoint, model, keys })); }
     catch { return render("儲存失敗：瀏覽器唔俾本機儲存"); }
-    btnByok99.textContent = "🔑AI API密鑰✓"; render("AI API密鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
-  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} btnByok99.textContent = "🔑AI API密鑰"; render("AI API密鑰已清除"); });
-  on("#byokAsk98", async () => { const cfg = loadByok98();
-    if (!cfg?.key) return render("未存金鑰，用內置指揮官照玩");
+    btnByok99.textContent = "🔑AI API密鑰✓"; render(BYOK_PRESETS98[provider].label+" 密鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
+  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} btnByok99.textContent = "🔑AI API密鑰"; render("全部供應商密鑰已清除"); });
+  on("#byokAsk98", async () => { const cfg = byokCur100();
+    if (!cfg?.key) return render("未存呢家金鑰，用內置指揮官照玩");
+    if (!byokUrlOk100(cfg.provider, cfg.endpoint)) return render("Endpoint唔係官方網域，唔送密鑰；內置指揮官照用");
     if (!curWave) { tab94 = "defense"; return render("先喺城防頁撳「備戰：睇預警」，再用AI建議"); }
     render("問緊你嘅AI…（只送城防公開狀態：方位威脅/CP）");
     const prompt = `城防公開狀態:${JSON.stringify({ dirs: curWave.dirs.map(d => ({ dir: d.dir, threat: d.threat, ground: d.ground, siege: d.siege, flyer: d.flyer, healer: d.healer })), cpMax: CP_MAX, costs: ORDER_COST })}。只回JSON:{"orders":[{"type":"deploy或focus","dir":0到3,"target":"any或siege或flyer或healer"}]}，總CP唔過${CP_MAX}。`;
-    try { const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 20000);
-      const resp = await fetch(cfg.endpoint, { method: "POST", signal: ctl.signal,
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
-        body: JSON.stringify({ model: cfg.model, messages: [{ role: "user", content: prompt }], temperature: 0 }) });
+    try { const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 30000);
+      const pr = BYOK_PRESETS98[cfg.provider];
+      const isAnt = pr.native==="anthropic";
+      const resp = await fetch(cfg.endpoint, { method: "POST", signal: ctl.signal, redirect:"error", credentials:"omit", referrerPolicy:"no-referrer",
+        headers: isAnt ? { "Content-Type":"application/json", "x-api-key":cfg.key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" }
+                       : { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+        body: JSON.stringify(isAnt ? { model: cfg.model, max_tokens: 1024, messages: [{ role: "user", content: prompt }] }
+                                   : { model: cfg.model, messages: [{ role: "user", content: prompt }], ...(pr.extra||{}) }) });
       clearTimeout(to);
       if (!resp.ok) return render(`你嘅AI供應商回HTTP ${resp.status}（金鑰/模型/額度問題），內置指揮官照用`);
       const data = await resp.json();
-      const parsed = parseAiOrders98(data?.choices?.[0]?.message?.content || "");
+      const text = isAnt ? (data?.content||[]).map(c=>c.text||"").join("")
+        : (data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning_content || "");
+      const parsed = parseAiOrders98(text);
       if (!parsed) return render("AI回覆唔係合法JSON命令，冇執行；內置指揮官照用");
       const v = validateOrders({ cpLeft: CP_MAX, squads: [], txIds: [] }, parsed);
       if (!v.ok) return render(`AI建議俾驗證器擋住（${v.reason}），冇執行；內置指揮官照用`);
