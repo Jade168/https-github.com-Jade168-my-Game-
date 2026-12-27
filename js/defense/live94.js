@@ -100,7 +100,7 @@ addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return;
     if (panel.style.display === "block") render(); } } catch {} });
 btn.onclick = () => { panel.style.display = panel.style.display === "block" ? "none" : "block"; render(); };
 // v99 密鑰入口統一開AI頁：主畫面掣/總控/助手設定都行呢度，唔使入城防逐頁搵
-function openByok99() { tab94 = "ai"; panel.style.display = "block"; panel.scrollTop = 0; render(); } // 62dvh由頂顯示：供應商/Endpoint/Model/密鑰一次見晒
+function openByok99() { tab94 = "ai"; panel.style.display = "block"; panel.scrollTop = 0; render(); } // v103面板1/4屏捲動,供應商/模型/密鑰排最前
 window.__aenoOpenByok99 = openByok99;
 btnByok99.onclick = openByok99;
 
@@ -146,7 +146,7 @@ function advHudRender(){
     <button id="advShoot101">🔫開槍射擊</button><button class="alt101" id="advFeed101">🍖餵食（材料-3）</button><button class="alt101" id="advFlee101">🏃逃走（跌一半負重）</button>`;
   advHud.innerHTML = html;
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
-  on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
+  on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
   on("#advFast101", ()=>advGather("fast")); on("#advSlow101", ()=>advGather("slow"));
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
@@ -210,6 +210,9 @@ function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛�
 function advClearBeast(){ if(adv.mesh){ adv.mesh.parent?.remove(adv.mesh); adv.mesh=null; } }
 function advRecoverCheck(){ // 受傷要100%復原先再出城，時間後台按傷勢判斷
   if (st.recoverUntil101 && Date.now()>=st.recoverUntil101) { st.recoverUntil101=0; adv.hp=100; st.advHp101=100; save94(); }
+  if (adv.hp<100 && !st.recoverUntil101) { // v103受傷中途重載:hp<100但冇計時唔再鎖死,補起復原計時
+    const healers=st.helpers101.filter(h=>h.kind==="healer").length;
+    st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
   return st.recoverUntil101 ? Math.ceil((st.recoverUntil101-Date.now())/1000) : 0; }
 function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) return;
   const waitS=advRecoverCheck();
@@ -217,7 +220,7 @@ function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) retur
     adv.msg=`🩹受傷未100%復原（血${Math.round(adv.hp)}/100），仲要休息約${waitS}秒先可以再出城冒險`;
     advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},5000); return; }
   if (st.advCarry101>=CARRY_CAP101) { adv.msg="🎒負重滿，先返城交貨"; adv.phase="idle"; advHudRender(); return; }
-  adv.dest=d; adv.phase="going"; adv.msg=""; spawnHelpers101();
+  adv.dest=d; adv.phase="going"; adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
   panel.style.display="none"; advMarkers();
   window.__aenoNav74?.goTo(d.x,d.z,{label:"adv101-"+d.id,speedMul:1.55}); // v102冒險跑快啲唔好行到悶
@@ -282,7 +285,8 @@ function advFeed(){ if(adv.phase!=="fight") return;
   adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 function advFlee(){ if(adv.phase!=="fight") return;
   if(adv.beast?.kind==="mystery"){ adv.msg="放咗神秘人物走，下次再遇"; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); return; }
-  const drop=fleeDrop102(st.advCarry101); // v102逃走真跌一半負重,未交貨材料冇入帳所以真扣 st.advCarry101-=drop; save94();
+  const drop=fleeDrop102(st.advCarry101); // v103修:v102註解食咗扣負重句,實際冇扣
+  st.advCarry101-=drop; save94();
   adv.msg=`🏃逃走成功，跌咗負重${drop} · ${advXp(2,"逃生")}`;
   adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 
@@ -345,6 +349,7 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
         if(c.visible&&dd<5.0) c.visible=false; else if(!c.visible&&dd>8.0) c.visible=true; } }
   }catch{}
   const av=avatar101(); if(!av) return;
+  if(window.__aenoAdvOutside103 && adv.phase==="idle" && Math.hypot(av.position.x,av.position.z)<16) window.__aenoAdvOutside103=false; // v103返近城先恢復企邊格佔邊格
   if(adv.phase==="going"&&adv.dest){
     if(dist101(av.position,adv.dest)<3.6){ adv.phase="at"; window.__aenoNav74?.cancel();
       adv.msg=`到咗${adv.dest.label} · ${advXp(2,"到達城外")}`; advHudRender(); }
@@ -360,7 +365,7 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
     if(dist101(av.position,{x:0,z:7})<3.2){ const carry=st.advCarry101; const granted102=advGrant(carry,"adventure"); st.advCarry101=carry-granted102; save94(); // v102交貨先入120池,撞頂剩負重明日再交
       if(adv.hp<100 && !st.recoverUntil101){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
         st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
-      adv.phase="idle"; adv.msg=adv.hp<100
+      adv.phase="idle"; window.__aenoAdvOutside103=false; adv.msg=adv.hp<100
         ? `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""}，受傷休息復原中（血${Math.round(adv.hp)}/100，100%先再出城）`
         : `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""} · ${advXp(6,"返城交貨")}`; advHudRender();
       setTimeout(()=>{adv.msg="";advHudRender();},5000); }
@@ -390,6 +395,7 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
 window.__aenoAdv101=()=>({phase:adv.phase,dest:adv.dest?.id||null,lv:st.advLv101,xp:st.advXp101,carry:st.advCarry101,hp:adv.hp,beast:adv.beast?.kind||null,beastHp:adv.beastHp,helpers:st.helpers101.length,prey:st.prey101.length,recoverUntil:st.recoverUntil101});
 
 let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏
+let byokAskBusy103 = false; // v103 Ask進行中防重撳/切供應商重複計費
 const BYOK_KEY98 = "aeno_byok98"; // 玩家自己金鑰只存本機獨立key,唔入st/匯出/同步/log
 const BYOK_PRESETS98 = { // v100 Peter:供應商加齊大廠+中國,模型自動對應可揀;endpoint鎖官方hostname
   google:{label:"Google Gemini",endpoint:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",models:["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-pro"]},
@@ -417,11 +423,15 @@ const loadByok98 = () => { try { const raw=JSON.parse(localStorage.getItem(BYOK_
     raw.keys=(pr&&raw.provider!=="custom"&&byokUrlOk100(raw.provider,raw.endpoint||""))?{[raw.provider]:raw.key}:{};
     delete raw.key; try{localStorage.setItem(BYOK_KEY98,JSON.stringify(raw));}catch{} }
   if(!raw.keys||typeof raw.keys!=="object") raw.keys={};
+  if(!raw.models||typeof raw.models!=="object") raw.models={}; // v103 model逐供應商分開存
+  if(raw.model&&BYOK_PRESETS98[raw.provider]&&!raw.models[raw.provider]) raw.models[raw.provider]=raw.model; // 舊單一model只遷入當時供應商槽
+  if(!raw.endpoints||typeof raw.endpoints!=="object") raw.endpoints={};
+  if(raw.provider==="custom"&&raw.endpoint&&!raw.endpoints.custom) raw.endpoints.custom=raw.endpoint;
   return raw; } catch { return null; } };
 const byokCur100 = () => { const b=loadByok98(); if(!b) return null;
   const provider=BYOK_PRESETS98[b.provider]?b.provider:"google", pr=BYOK_PRESETS98[provider];
-  return { provider, endpoint:provider==="custom"?(b.endpoint||""):pr.endpoint,
-    model:b.model||(pr.models&&pr.models[0])||"", key:b.keys[provider]||"", keys:b.keys }; };
+  return { provider, endpoint:provider==="custom"?(b.endpoints?.custom||b.endpoint||""):pr.endpoint,
+    model:(b.models&&b.models[provider])||(pr.models&&pr.models[0])||"", key:b.keys[provider]||"", keys:b.keys, models:b.models||{} }; };
 const matLine98 = () => `材料 ${st.materials}（今日四來源共用池已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap}${st.eco.earnedToday>=ECO.dailyMaterialCap?" ⚠️今日已撞頂，明日再賺":""}）· 城防勝 ${st.wins} · 下一波 ${st.wave}`;
 function oreInfo() {
   if (!st.ore) return "未有精石，去城外山礦冒險採集";
@@ -429,7 +439,7 @@ function oreInfo() {
   return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
 }
 function render(msg = "") {
-  panel.style.height = panel.style.maxHeight = tab94 === "ai" ? "62dvh" : "25dvh"; // v99 密鑰頁拉高，輸入框即刻見到唔使碌住搵
+  panel.style.height = panel.style.maxHeight = "min(25dvh,25vh)"; // v103密鑰頁都≤1/4屏,入面捲動(overflow:auto),唔再拉高遮大半屏
   preGrant98(); const w = curWave;
   const byok = byokCur100();
   panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["adv","🧭冒險採集"],["dna","DNA·煉石室"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
@@ -453,38 +463,39 @@ function render(msg = "") {
   <button id="socket94" ${st.ore ? "" : "disabled"}>${st.socketed ? "拆下精石" : "鑲入武器"}</button>
   <div style="opacity:.7">材料唔兌換 AENO；真 AENO 仍 0（安全套最後）。城防存檔同主存檔一齊重置。</div>
   <button id="export94">📋複製城防存檔(匯出備份，唔含AI金鑰)</button>` : ""}
-  ${tab94==="ai" ? `<h3>🔑 AI API密鑰（用你自己嘅AI做指揮官）</h3>
-  <div>揀供應商→模型自動對應→貼該供應商密鑰→撳儲存。每家密鑰分開存、遮掩顯示、只存本機（本機儲存唔係加密，建議用有額度上限嘅受限密鑰），唔上傳/唔入存檔匯出。地區供應商密鑰唔互通，揀啱地區。</div>
+  ${tab94==="ai" ? `<h3>🔑 AI API密鑰（面板1/4屏，向下捲）</h3>
   <label>供應商 <select id="byokProvider98">${Object.entries(BYOK_PRESETS98).map(([id,p])=>`<option value="${id}" ${byok?.provider===id?"selected":""}>${p.label}${loadByok98()?.keys?.[id]?" ✓":""}</option>`).join("")}</select></label><br>
   <label>模型 <select id="byokModelSel100">${(BYOK_PRESETS98[byok?.provider||"google"].models||[]).map(m=>`<option value="${esc100(m)}" ${byok?.model===m?"selected":""}>${esc100(m)}</option>`).join("")}<option value="__custom" ${byok&&!(BYOK_PRESETS98[byok.provider].models||[]).includes(byok.model)?"selected":""}>自訂模型名…</option></select></label>
   <input id="byokModel98" size="24" placeholder="自訂模型名" value="${esc100(byok?.model||"")}" style="display:${byok&&!(BYOK_PRESETS98[byok.provider].models||[]).includes(byok.model)?"inline-block":"none"}"><br>
   <label>AI API密鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"呢家已存 ••••"+esc100(byok.key.slice(-4))+"（遮掩，留空唔改）":"貼上呢家供應商嘅AI API密鑰"}"></label><br>
   <button id="byokSave98">💾儲存AI API密鑰（遮掩·只存本機）</button><button id="byokClear98">🗑️清除全部密鑰</button><br>
   <label>Endpoint <input id="byokEndpoint98" size="38" value="${esc100(byok?.endpoint||BYOK_PRESETS98.google.endpoint)}" ${byok?.provider!=="custom"?"readonly":""}></label>${byok?.provider!=="custom"?"（官方地址鎖定）":"（自訂要https）"}<br>
-  <button id="byokAsk98" ${byok?.key?"":"disabled"}>🤖用我嘅AI俾城防建議</button>
-  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。供應商瀏覽器直連未逐家實測，部分可能唔俾直連（CORS），連唔到會照直講唔假裝通；自訂端點儲存前會顯示網域二次確認。</div>` : ""}`;
+  <button id="byokAsk98" ${byok?.key&&!byokAskBusy103?"":"disabled"}>${byokAskBusy103?"⏳問緊你嘅AI…唔好重撳":"🤖用我嘅AI俾城防建議"}</button>
+  <div style="opacity:.75">揀供應商→模型自動對應（逐家分開記住）→貼密鑰→儲存。每家密鑰分開存、遮掩、只存本機（唔係加密，建議受限密鑰），唔上傳/唔入匯出。地區密鑰唔互通。建議經驗證器先執行，AI改唔到存檔/AENO；直連未逐家實測，連唔到照直講；自訂端點儲存前二次確認網域。</div>` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
   panel.querySelectorAll("[data-tab94]").forEach(b => b.onclick = () => { tab94 = b.dataset.tab94; render(); });
   { const prov = panel.querySelector("#byokProvider98");
-    if (prov) prov.onchange = () => { const pr = BYOK_PRESETS98[prov.value], saved = loadByok98() || {keys:{}};
+    if (prov) prov.onchange = () => { if (byokAskBusy103) { prov.value = byokCur100()?.provider||"google"; return; } const pr = BYOK_PRESETS98[prov.value], saved = loadByok98() || {keys:{}};
       panel.querySelector("#byokKey98").value = ""; // 切換即清輸入框,防舊key入錯槽送去另一家
       const slotKey = saved.keys?.[prov.value] || "";
       panel.querySelector("#byokKey98").placeholder = slotKey ? "呢家已存 ••••"+slotKey.slice(-4)+"（遮掩，留空唔改）" : "貼上呢家供應商嘅AI API密鑰";
       const ep = panel.querySelector("#byokEndpoint98");
-      ep.value = prov.value==="custom" ? (saved.provider==="custom"?saved.endpoint||"":"") : pr.endpoint;
+      ep.value = prov.value==="custom" ? (saved.endpoints?.custom||(saved.provider==="custom"?saved.endpoint||"":"")) : pr.endpoint;
       ep.readOnly = prov.value!=="custom";
       const sel = panel.querySelector("#byokModelSel100"), inp = panel.querySelector("#byokModel98");
       sel.innerHTML = (pr.models||[]).map(m=>`<option value="${esc100(m)}">${esc100(m)}</option>`).join("")+`<option value="__custom">自訂模型名…</option>`;
-      sel.value = (pr.models||[])[0] || "__custom"; inp.value = sel.value==="__custom"?"":sel.value;
+      const savedModel = saved.models?.[prov.value] || ""; // v103切返嚟用返呢家之前揀嘅model,唔重置第一個
+      sel.value = (pr.models||[]).includes(savedModel) ? savedModel : savedModel ? "__custom" : (pr.models||[])[0] || "__custom";
+      inp.value = sel.value==="__custom" ? savedModel : sel.value;
       inp.style.display = sel.value==="__custom"?"inline-block":"none";
       panel.querySelector("#byokAsk98").disabled = true; }; // v100切換供應商即停用Ask,儲存後先啟用,防畫面一家實際送另一家計費
     const msel = panel.querySelector("#byokModelSel100");
     if (msel) msel.onchange = () => { const inp = panel.querySelector("#byokModel98");
       if (msel.value==="__custom") { inp.style.display="inline-block"; inp.value=""; inp.focus(); }
       else { inp.style.display="none"; inp.value=msel.value; } }; }
-  on("#byokSave98", () => { const old = loadByok98() || {keys:{}};
+  on("#byokSave98", () => { if (byokAskBusy103) return; const old = loadByok98() || {keys:{}};
     const provider = panel.querySelector("#byokProvider98").value;
     const entered = panel.querySelector("#byokKey98").value.trim();
     const key = entered || old.keys?.[provider] || ""; // 留空只保留同一供應商槽,唔跨家重用
@@ -499,15 +510,18 @@ function render(msg = "") {
       if(host!==oldHost && !confirm(`⚠️自訂端點：你嘅AI API密鑰將送去 ${host}，確認係你信任嘅服務先好儲存。唔好貼陌生人俾嘅網址。`)) return render("已取消儲存自訂端點，密鑰冇送出"); }
     if (key.startsWith("sk-ant-") && provider!=="anthropic") return render("呢條似Anthropic密鑰，唔好存入其他供應商槽，冇儲存");
     const keys = {...(old.keys||{}), [provider]:key};
-    try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider, endpoint, model, keys })); }
+    const models = {...(old.models||{}), [provider]:model}; // v103逐家分存,切換唔互相覆蓋
+    const endpoints = {...(old.endpoints||{}), ...(provider==="custom"?{custom:endpoint}:{})};
+    try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider, endpoint, model, models, endpoints, keys })); }
     catch { return render("儲存失敗：瀏覽器唔俾本機儲存"); }
     btnByok99.textContent = "🔑AI API密鑰✓"; render(BYOK_PRESETS98[provider].label+" 密鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
-  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} btnByok99.textContent = "🔑AI API密鑰"; render("全部供應商密鑰已清除"); });
-  on("#byokAsk98", async () => { const cfg = byokCur100();
+  on("#byokClear98", () => { if (byokAskBusy103) return; try { localStorage.removeItem(BYOK_KEY98); } catch {} btnByok99.textContent = "🔑AI API密鑰"; render("全部供應商密鑰已清除"); });
+  on("#byokAsk98", async () => { if (byokAskBusy103) return; // v103重撳直接擋,唔發第二個計費請求
+    const cfg = byokCur100();
     if (!cfg?.key) return render("未存呢家金鑰，用內置指揮官照玩");
     if (!byokUrlOk100(cfg.provider, cfg.endpoint)) return render("Endpoint唔係官方網域，唔送密鑰；內置指揮官照用");
     if (!curWave) { tab94 = "defense"; return render("先喺城防頁撳「備戰：睇預警」，再用AI建議"); }
-    render("問緊你嘅AI…（只送城防公開狀態：方位威脅/CP）");
+    byokAskBusy103 = true; render("問緊你嘅AI…（只送城防公開狀態：方位威脅/CP）唔好重撳/切供應商");
     const prompt = `城防公開狀態:${JSON.stringify({ dirs: curWave.dirs.map(d => ({ dir: d.dir, threat: d.threat, ground: d.ground, siege: d.siege, flyer: d.flyer, healer: d.healer })), cpMax: CP_MAX, costs: ORDER_COST })}。只回JSON:{"orders":[{"type":"deploy或focus","dir":0到3,"target":"any或siege或flyer或healer"}]}，總CP唔過${CP_MAX}。`;
     try { const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 30000);
       const pr = BYOK_PRESETS98[cfg.provider];
@@ -528,7 +542,8 @@ function render(msg = "") {
       if (!v.ok) return render(`AI建議俾驗證器擋住（${v.reason}），冇執行；內置指揮官照用`);
       orders = parsed; tab94 = "defense";
       render(`🤖你嘅AI建議已驗證：${orders.map(o=>DIRS[o.dir]+(o.type==="deploy"?"派守軍":"集火"+(o.target||""))).join("、")}（CP ${cpUsed()}/${CP_MAX}，可清除重排）`);
-    } catch { render("連唔到你嘅AI endpoint（可能CORS唔通/網絡/供應商唔俾瀏覽器直連），冇假裝通；內置指揮官照用"); } });
+    } catch { render("連唔到你嘅AI endpoint（可能CORS唔通/網絡/供應商唔俾瀏覽器直連），冇假裝通；內置指揮官照用"); }
+    finally { byokAskBusy103 = false; const ab=panel.querySelector("#byokAsk98"); if(ab&&byokCur100()?.key){ab.disabled=false;ab.textContent="🤖用我嘅AI俾城防建議";} } });
   on("#wave94", () => { curWave = waveFor("aeno94", st.wave); orders = []; render("預警到：邊方位威脅高就派守軍/集火"); });
   panel.querySelectorAll("[data-ord]").forEach(b => b.onclick = () => {
     const cost = ORDER_COST[b.dataset.ord]||0;

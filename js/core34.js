@@ -8,6 +8,7 @@ import { JOBS, defaultAlloc, sanitizeAlloc, adjustAlloc, autoAlloc, allocIdle, G
 import { state as mainState, addTestPts, loadState, issueSimAeno, previewSimAeno, aenoLedgerSummary, testPtsDailySummary, TEST_MODE } from "./state.js";
 import { toast as uiToast } from "./ui.js";
 import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedClaimed98, timedCanClaim98 } from "./defense/shared98.js"; // v98
+import { DESTS101, inWild103 } from "./defense/adventure101.js"; // v103野外保護圈
 import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js"; // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
@@ -185,6 +186,10 @@ function load(){ let parsed=null;
   if(!Array.isArray(S.territory.owned)) S.territory.owned=[...S.territory.explored]; // 舊檔已探索格視為已佔領，唔刪建築
   S.territory.owned=[...new Set(S.territory.owned.filter(k=>/^-?\d+,-?\d+$/.test(k)&&S.territory.explored.includes(k)))];
   if(!S.territory.owned.includes("0,0")) S.territory.owned.push("0,0");
+  { const wildTile103=k=>{ const [gx,gz]=k.split(",").map(Number); return inWild103(gx*4,gz*4)
+      && !S.placed.some(pl=>Math.hypot(pl.x-gx*4,pl.z-gz*4)<=8); }; // v103舊檔目的地格還原野外(有建築嗰格保留唔刪)
+    S.territory.explored=S.territory.explored.filter(k=>k==="0,0"||!wildTile103(k));
+    S.territory.owned=S.territory.owned.filter(k=>k==="0,0"||!wildTile103(k)); }
   S.fragments=Math.max(0,Math.floor(+S.fragments)||0);
   if(!S.market||typeof S.market!=="object") S.market={day:"",vol:0};
   if(!S.goods||typeof S.goods!=="object") S.goods={plank:0,brick:0,ration:0}; // v67 舊存檔補加工品，唔刪任何嘢
@@ -1026,6 +1031,7 @@ window.__aenoOpenList72=openList72;
 const footOf=id=>(BUILDINGS.find(b=>b.id===id)||{}).foot||1.8;
 const tileKey=(x,z)=>{const t=tileAt74(x,z);return tileKey74(t.gx,t.gz);}; // v74 同一套格座標
 function validSpot(x,z,type){ const foot=footOf(type);
+  if(inWild103(x,z)) return "🌲城外野外（河/海/山/森林冒險點），唔可以起樓壓住"; // v103
   if(Math.hypot(x,z)+foot>(S.territory?S.territory.r:12)+0.5) return `建築佔地超出領地（半徑${S.territory.r}），先擴土開拓`;
   // v65 Peter手機實測：半徑已擴到44、畫面大把空地，卻因逐格未探索/未佔領話冇合法空位。
   // 擴土擴咗嘅地就係自己地：半徑內空地直接起得，探索/佔領只攞資源碎片，唔再三層卡死建造。
@@ -1213,7 +1219,9 @@ function updateClaimPreview3D(){ const br=bridge(); if(!br) return;
   claimMark=new THREE.Group(); claimMark.add(fill,line); claimMark.position.set(cx,0,cz);
   claimMarkKey=sel.k; claimMarkWorld=world; br.scene.add(claimMark); }
 let avatarTile98="";
-function claimAvatarTile98(){ const br=bridge(); const av=br&&br.getAvatar&&br.getAvatar(); if(!av||!S) return null;
+function claimAvatarTile98(){ if(window.__aenoAdvOutside103) return null; // v103城外冒險唔佔領,目的地唔變領地;城內企邊格佔邊格不變
+  const br=bridge(); const av=br&&br.getAvatar&&br.getAvatar(); if(!av||!S) return null;
+  if(inWild103(av.position.x,av.position.z)) return null; // v103野外保護圈唔佔領,目的地保持城外
   const t=tileAt74(av.position.x,av.position.z), k=tileKey74(t.gx,t.gz);
   if(k===avatarTile98) return k; avatarTile98=k; // v98主角企邊格佔邊格,即時更新唔彈未佔領警告
   // v99 Peter原意：企邊格佔邊格跟主角，取消r+4靜默限制（例-3,6中心距26.8>r+4舊版企到都唔佔又唔講）。

@@ -1,5 +1,6 @@
 // v101 真城外冒險採集（Peter糾正：唔係撳格小遊戲，主角真去城外河/海/山/森林）
 // 純邏輯：目的地、野獸、海獸、飛禽、走獸、槍擊、經驗、快慢採、負重、資源枯竭輪換。
+// v103真城外靠野外保護圈(core34距目的地≤8唔佔領唔起樓)+冒險期間唔自動佔領;唔搬座標(領地上限44/島45只剩1單位,搬遠地貌出島)。
 // 材料仍入共用每日120池（economy.js），唔改AENO，經驗只係冒險等級。
 export const DESTS101 = Object.freeze([
   { id:"river",  label:"🌊河邊",   x:-30, z:-24, res:"河魚·蘆葦", base:8,  beastKinds:["land","bird"] },
@@ -108,3 +109,6 @@ export function woundDrops102(prevHp,newHp,maxHp,have){
   const crossed=Math.max(0,woundBands102(newHp,maxHp)-woundBands102(prevHp,maxHp));
   return Math.min(crossed,Math.max(0,Math.floor(have)||0)); }
 export function fleeDrop102(carry){ return Math.ceil(Math.max(0,Math.floor(carry)||0)/2); }
+
+export const WILD_R103 = 8; // 野外保護圈半徑:覆蓋地貌伸展,圈內唔佔領唔建造
+export function inWild103(x,z){ return DESTS101.some(d=>Math.hypot(x-d.x,z-d.z)<=WILD_R103); }
