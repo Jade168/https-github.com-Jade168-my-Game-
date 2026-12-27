@@ -132,11 +132,13 @@ function advHudRender(){
   const distTxt = av&&d ? ` 距離${Math.round(dist101(av.position,d))}` : "";
   let html = `<b>🧭城外冒險 Lv.${st.advLv101}</b> 經驗${st.advXp101}/${xpNeed101(st.advLv101)} ❤️${Math.max(0,Math.round(adv.hp))} 🎒負重${st.advCarry101}/${CARRY_CAP101}<br>`;
   if (adv.msg) html += `<span style="color:#ffd166">${adv.msg}</span><br>`;
-  if (adv.phase==="going") html += `主角行緊去${d.label}採${d.res}${distTxt}（搖桿可接管）<br><button class="alt101" id="advCancel101">取消冒險</button>`;
-  else if (adv.phase==="return") html += `返城交貨中${distTxt}<br><button class="alt101" id="advCancel101">停低</button>`;
-  else if (adv.phase==="gathering") html += `${d.label}採集中…${adv.gatherMode==="fast"?"⚡快採（嘈，易引獸）":"🐢慢採（安全）"}`;
-  else if (adv.phase==="at") html += `${d.label}到咗！採${d.res}（同點連採收益遞減，換地點更賺）<br>
-    <button id="advFast101">⚡快採</button><button class="alt101" id="advSlow101">🐢慢採</button><button class="alt101" id="advHome101">🏠返城交貨</button>`;
+  const arrow107=(()=>{ if(!av) return ""; const t=adv.phase==="return"?{x:0,z:7}:d; if(!t) return "";
+    const a=Math.atan2(t.x-av.position.x,t.z-av.position.z)-av.rotation.y;
+    return ["⬆️","↗️","➡️","↘️","⬇️","↙️","⬅️","↖️"][Math.round(((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2)/(Math.PI/4))%8]; })();
+  if (adv.phase==="going") html += `${arrow107} 用左下搖桿帶主角自己行去${d.label}採${d.res}${distTxt}，唔會自動行<br><button class="alt101" id="advCancel101">取消冒險</button>`;
+  else if (adv.phase==="return") html += `${arrow107} 用搖桿帶主角行返城交貨，距離${av?Math.round(dist101(av.position,{x:0,z:7})):""}<br><button class="alt101" id="advCancel101">停低唔交住</button>`;
+  else if (adv.phase==="at") html += `${d.label}到咗！搖桿帶主角行去發光採集點，行到自動採${d.res}<br>
+    <button class="alt101" id="advHome101">🏠行返城交貨</button>`;
   else if (adv.phase==="fight" && adv.beast) html += adv.beast.kind==="mystery"
     ? `🥷神秘人物出現！血${adv.beastHp}/${adv.beastMax}（射到殘血俘虜認主，唔打死）<br>
     <button id="advShoot101">🔫射傷制服</button><button class="alt101" id="advRecruit101">🍖請食招攬（材料-8）</button><button class="alt101" id="advFlee101">放佢走</button>`
@@ -148,7 +150,7 @@ function advHudRender(){
   advHud.innerHTML = html;
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
   on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
-  on("#advFast101", ()=>advGather("fast")); on("#advSlow101", ()=>advGather("slow"));
+
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
 function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見到河/海/山/森林方向
@@ -223,11 +225,22 @@ function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) retur
   if (st.advCarry101>=CARRY_CAP101) { adv.msg="🎒負重滿，先返城交貨"; adv.phase="idle"; advHudRender(); return; }
   adv.dest=d; adv.phase="going"; adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
-  panel.style.display="none"; advMarkers();
-  window.__aenoNav74?.goTo(d.x,d.z,{label:"adv101-"+d.id,speedMul:1.55}); // v102冒險跑快啲唔好行到悶
+  panel.style.display="none"; advMarkers(); window.__aenoNav74?.cancel();
+  adv.msg="🧭冒險開始：左下搖桿帶主角自己行，跟箭頭去目的地"; // v107 Peter:玩家帶主角到處去,唔自動導航唔數字面板
   advHudRender(); }
-function advReturn(){ adv.phase="return"; advClearBeast(); adv.beast=null;
-  window.__aenoNav74?.goTo(0,7,{label:"adv101-home",speedMul:1.55}); adv.msg="返城交貨"; advHudRender(); }
+function advReturn(){ adv.phase="return"; advClearBeast(); adv.beast=null; advClearPoints107();
+  window.__aenoNav74?.cancel(); adv.msg="🏠跟箭頭用搖桿帶主角行返城，行到自動交貨"; advHudRender(); }
+let advPoints107=[];
+function advClearPoints107(){ for(const pt of advPoints107){ pt.mesh.parent?.remove(pt.mesh); pt.beam.parent?.remove(pt.beam); } advPoints107=[]; }
+function advSpawnPoints107(){ advClearPoints107(); const sc=window.__aenoScene,d=adv.dest; if(!sc||!d) return;
+  const w=sc.getWorld?.();
+  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+Math.random(), r=3.5+Math.random()*4;
+    const x=d.x+Math.cos(a)*r, z=d.z+Math.sin(a)*r, y=w?.heightAt?w.heightAt(x,z):0;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.4,0.1,8,28),new THREE.MeshBasicMaterial({color:0xffd166}));
+    ring.rotation.x=Math.PI/2; ring.position.set(x,y+0.3,z);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.5,9,10,1,true),
+      new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false}));
+    beam.position.set(x,y+4.5,z); sc.scene.add(ring,beam); advPoints107.push({x,z,mesh:ring,beam,done:false}); } }
 function advGather(mode){ if(adv.phase!=="at") return;
   if (st.advCarry101>=CARRY_CAP101) { adv.msg="🎒負重滿，返城交貨先"; advHudRender(); return; }
   adv.phase="gathering"; adv.gatherMode=mode; adv.gatherUntil=Date.now()+2500; advHudRender(); }
@@ -352,16 +365,14 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
   const av=avatar101(); if(!av) return;
   if(window.__aenoAdvOutside103 && adv.phase==="idle" && Math.hypot(av.position.x,av.position.z)<16) window.__aenoAdvOutside103=false; // v103返近城先恢復企邊格佔邊格
   if(adv.phase==="going"&&adv.dest){
-    if(dist101(av.position,adv.dest)<3.6){ adv.phase="at"; window.__aenoNav74?.cancel();
-      adv.msg=`到咗${adv.dest.label} · ${advXp(2,"到達城外")}`; advHudRender(); }
-    else { const moved=Math.hypot(av.position.x-adv.lastX,av.position.z-adv.lastZ);
-      if(moved>0.6){ adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.stuckAt=Date.now(); }
-      else if(Date.now()-adv.stuckAt>2200){ // v102卡住快啲繞:左右交替側移3單位再直去
-        const dx=adv.dest.x-av.position.x, dz=adv.dest.z-av.position.z, L=Math.hypot(dx,dz)||1;
-        adv.stuckSide*=-1; av.position.x+=-dz/L*3*adv.stuckSide; av.position.z+=dx/L*3*adv.stuckSide;
-        window.__aenoNav74?.goTo(adv.dest.x,adv.dest.z,{label:"adv101-"+adv.dest.id,speedMul:1.55});
-        adv.stuckAt=Date.now()+1200; adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.msg="前面擋住，繞路去緊"; }
-      advHudRender(); } }
+    if(dist101(av.position,adv.dest)<4.2){ adv.phase="at"; advSpawnPoints107();
+      adv.msg=`到咗${adv.dest.label}！行去發光點自動採集 · ${advXp(2,"到達城外")}`; }
+    advHudRender(); }
+  else if(adv.phase==="at"&&adv.dest){
+    const pt=advPoints107.find(p=>!p.done&&Math.hypot(p.x-av.position.x,p.z-av.position.z)<2.1);
+    if(pt&&st.advCarry101<CARRY_CAP101){ pt.done=true; pt.mesh.visible=false; pt.beam.visible=false;
+      adv.gatherMode="slow"; advGatherDone(); if(adv.phase==="at"&&advPoints107.every(p=>p.done)) advSpawnPoints107(); }
+    else if(pt){ adv.msg="🎒負重滿，跟箭頭行返城交貨"; advHudRender(); } }
   else if(adv.phase==="return"){
     if(dist101(av.position,{x:0,z:7})<3.2){ const carry=st.advCarry101; const granted102=advGrant(carry,"adventure"); st.advCarry101=carry-granted102; save94(); // v102交貨先入120池,撞頂剩負重明日再交
       if(adv.hp<100 && !st.recoverUntil101){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
@@ -370,18 +381,17 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
         ? `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""}，受傷休息復原中（血${Math.round(adv.hp)}/100，100%先再出城）`
         : `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""} · ${advXp(6,"返城交貨")}`; advHudRender();
       setTimeout(()=>{adv.msg="";advHudRender();},5000); }
-    else { const moved=Math.hypot(av.position.x-adv.lastX,av.position.z-adv.lastZ);
-      if(moved>0.6){ adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.stuckAt=Date.now(); }
-      else if(Date.now()-adv.stuckAt>2200){ const dx=-av.position.x,dz=7-av.position.z,L=Math.hypot(dx,dz)||1;
-        adv.stuckSide*=-1; av.position.x+=-dz/L*3*adv.stuckSide; av.position.z+=dx/L*3*adv.stuckSide;
-        window.__aenoNav74?.goTo(0,7,{label:"adv101-home",speedMul:1.55});
-        adv.stuckAt=Date.now()+1200; adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.msg="返城擋住，繞路中"; }
-      advHudRender(); } }
+    else advHudRender(); }
   else if(adv.phase==="gathering"&&Date.now()>=adv.gatherUntil) advGatherDone();
   else if(adv.phase==="fight"&&adv.beast){
-    if(adv.mesh){ adv.mesh.position.y+=Math.sin(Date.now()/280)*0.012;
+    if(adv.mesh){ const dx=av.position.x-adv.mesh.position.x, dz=av.position.z-adv.mesh.position.z, dd=Math.hypot(dx,dz);
+      if(dd>14){ adv.msg="🏃你帶主角跑甩咗！跌一半負重"; const drop=fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
+        adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); return; }
+      if(dd>2.4){ const sp=adv.beast.kind==="bird"?3.4:2.6; adv.mesh.position.x+=dx/dd*sp*0.3; adv.mesh.position.z+=dz/dd*sp*0.3; }
+      adv.mesh.lookAt(av.position.x,adv.mesh.position.y,av.position.z);
+      adv.mesh.position.y+=Math.sin(Date.now()/280)*0.012;
       adv.mesh.children.forEach(c=>{ if(c.name==="wing101") c.rotation.x+=Math.sin(Date.now()/90)*0.02; }); }
-    if(Date.now()>=adv.lastBite){ adv.lastBite=Date.now()+2000;
+    if(Date.now()>=adv.lastBite && (!adv.mesh || Math.hypot(av.position.x-adv.mesh.position.x,av.position.z-adv.mesh.position.z)<3.2)){ adv.lastBite=Date.now()+2000;
       const heal=helperBonus101(st.helpers101).heal; const prevSelf102=adv.hp;
       adv.hp=Math.max(1,adv.hp-adv.beast.dmg+heal); st.advHp101=Math.round(adv.hp);
       let dropTxt102="";
@@ -445,10 +455,10 @@ function wildHud104(){
   el.innerHTML=`<b>${n.label} 距離${n.tier}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} Lv.${st.advLv101}<br>`+
     (wild104.msg?`<span style="color:#ffd166">${wild104.msg}</span><br>`:"")+
     (wild104.beast?`${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} <button id="wildShoot104">🔫開槍</button><button id="wildFlee104">🏃逃走(跌一半負重)</button>`
-      : near?`<button id="wildGather104">⛏️採集${n.res}</button><button id="wildHome104">🏠返程交貨</button>`
+      : near?`行到採集點自動採緊… <button id="wildHome104">🏠返程交貨</button>`
       : `搖桿/WASD行去發光採集點 <button id="wildHome104">🏠返程交貨</button>`);
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onclick=fn;};
-  on("#wildGather104",wildGather104); on("#wildShoot104",wildShoot104);
+  on("#wildShoot104",wildShoot104);
   on("#wildFlee104",()=>{ const d=fleeDrop102(st.advCarry101); st.advCarry101=d.carry; save94();
     wild104.msg=`逃走跌負重${d.dropped}`; wildClearBeast105(); wildHud104(); });
   on("#wildHome104",wildReturn104);
@@ -603,21 +613,27 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     if(wild104.keys.KeyW||wild104.keys.ArrowUp)fz-=1; if(wild104.keys.KeyS||wild104.keys.ArrowDown)fz+=1;
     if(wild104.keys.KeyA||wild104.keys.ArrowLeft)fx-=1; if(wild104.keys.KeyD||wild104.keys.ArrowRight)fx+=1;
     const L=Math.hypot(fx,fz);
-    if(L>0.08 && !wild104.beast){ const sp=6.5*dt/Math.max(1,L);
+    if(L>0.08){ const sp=6.5*dt/Math.max(1,L);
       hero.position.x=Math.max(-56,Math.min(56,hero.position.x+fx*sp));
       hero.position.z=Math.max(-56,Math.min(56,hero.position.z+fz*sp));
       hero.rotation.y=Math.atan2(fx,fz); hero.position.y=Math.abs(Math.sin(now/140))*0.07; }
     helpers.forEach((g,i)=>{ const tx=hero.position.x-2+i*1.4, tz=hero.position.z+2.4;
       g.position.x+=(tx-g.position.x)*0.06; g.position.z+=(tz-g.position.z)*0.06; g.rotation.y=hero.rotation.y; });
+    if(!wild104.beast){ const nearPt=wild104.points.find(p=>!p.done&&Math.hypot(p.x-hero.position.x,p.z-hero.position.z)<2.4);
+      if(nearPt && Date.now()-(wild104.lastGather107||0)>1200){ wild104.lastGather107=Date.now(); wildGather104(); } }
     if(wild104.beast && wild104.beastMesh){ const bm=wild104.beastMesh;
+      const bdx=hero.position.x-bm.position.x, bdz=hero.position.z-bm.position.z, bd=Math.hypot(bdx,bdz);
+      if(bd>16){ const d=fleeDrop102(st.advCarry101); st.advCarry101=d.carry; save94();
+        wild104.msg=`🏃跑甩咗，跌負重${d.dropped}`; wildClearBeast105(); wildHud104(); }
+      else { if(bd>2.4){ bm.position.x+=bdx/bd*2.8*dt; bm.position.z+=bdz/bd*2.8*dt; }
       bm.position.y=Math.abs(Math.sin(now/260))*0.15; bm.lookAt(hero.position.x,bm.position.y,hero.position.z);
-      if(Date.now()>=wild104.lastBite){ wild104.lastBite=Date.now()+2000;
+      if(Date.now()>=wild104.lastBite && bd<3.4){ wild104.lastBite=Date.now()+2000;
         const heal=helperBonus101(st.helpers101).heal;
         adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
           st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
-        wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } }
+        wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
     camera.position.set(hero.position.x,10.5,hero.position.z+13.5);
     camera.lookAt(hero.position.x,1,hero.position.z);
     renderer.render(scene,camera); };
@@ -683,7 +699,7 @@ function render(msg = "") {
     + `<div>已下命令 ${orders.length} 條（CP ${cpUsed()}/${CP_MAX}） <button id="clear94">清除命令</button><button id="builtin94">內置指揮官建議</button><button id="fight94">⚔️開打結算</button></div>`
     : `<button id="wave94">備戰：睇預警</button>`}
   ${tab94==="adv" ? `<h3>🧭城外冒險採集 Lv.${st.advLv101} 經驗${st.advXp101}/${xpNeed101(st.advLv101)} 🎒${st.advCarry101}/${CARRY_CAP101}</h3>
-  <div>唔係撳格：揀目的地，主角真行出城去河/海/山/森林採集，遇野獸海獸飛禽走獸帶槍射擊有經驗。快採多但易引獸，慢採安全；同點連採遞減，負重滿返城交貨。</div>
+  <div>🧭揀目的地做指南針，跟住用左下搖桿帶主角自己行出城到處去，行到發光點自動採集，獸會追住主角（可開槍或跑甩），負重滿自己行返城交貨。唔自動行、唔撳數字採集。</div>
   ${DESTS101.map(d=>`<button data-adv101="${d.id}">${d.label} 採${d.res}${d.ore?" 💎精石":""}</button>`).join("")}
   <div>🏠近郊（Tier0，行路去）：上面4個</div>${wildMapHtml104()}
   <div>🤝幫手（${st.helpers101.length}/${HELPER_CAP101}）：${st.helpers101.length?st.helpers101.map(h=>{const k=HELPER_KINDS101.find(x=>x.kind===h.kind);return `${k?k.label:""}${h.name}Lv.${h.lv}`;}).join("、"):"未有，城外遇神秘人物俘虜/招攬認主"}<br>🎒獵物獎勵：${st.prey101.length?st.prey101.join("、"):"未有"}${adv.hp<100?`<br>🩹受傷血${Math.round(adv.hp)}/100，要100%復原先再出城`:""}</div>
