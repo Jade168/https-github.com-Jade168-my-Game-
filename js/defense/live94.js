@@ -175,6 +175,8 @@ function advHudRender(){
 
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
+{ const boot111=autoDeliver110("boot111"); // v111舊存檔一入遊戲(喺城)即自動卸貨入倉庫,唔使撳狩獵先卸(Peter v110真機仍卡)
+  const m111=deliverMsg110(boot111); if(m111){ adv.msg=m111; advHudRender(); setTimeout(()=>{ if(adv.phase==="idle"){adv.msg="";advHudRender();} },6000); } }
 function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見到河/海/山/森林方向
   const sc=window.__aenoScene; if(!sc||adv.markers) return;
   const w=sc.getWorld?.(); adv.markers=new THREE.Group();
@@ -240,11 +242,11 @@ function advRecoverCheck(){ // 受傷要100%復原先再出城，時間後台按
     st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
   return st.recoverUntil101 ? Math.ceil((st.recoverUntil101-Date.now())/1000) : 0; }
 function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) return;
+  const delivered110=autoDeliver110("adv110"); // v111受傷未復原都先卸貨,唔卡負重
   const waitS=advRecoverCheck();
   if (waitS>0 || adv.hp<100) { adv.phase="idle";
     adv.msg=`🩹受傷未100%復原（血${Math.round(adv.hp)}/100），仲要休息約${waitS}秒先可以再出城冒險`;
     advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},5000); return; }
-  const delivered110=autoDeliver110("adv110"); // v110出發前自動交貨,負重滿唔再卡入口
   adv.dest=d; adv.phase="going"; adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
   panel.style.display="none"; advMarkers(); window.__aenoNav74?.cancel();
@@ -562,9 +564,9 @@ function wildReturn104(){ if(wild104.busy) return; wild104.busy=true; const n=wi
     wildDispose104(); panel.style.display="block"; tab94="adv";
     render(`🏠遠征返城自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · ${advXp(6,"遠征返城")}`); }); }
 function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open) return;
+  const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
   const waitS=advRecoverCheck();
   if(waitS>0||adv.hp<100){ render(`🩹受傷未100%復原，休息約${waitS}秒先再遠征`); return; }
-  const delivered110=autoDeliver110("wild110"); // v110出發前自動交貨,負重滿唔再卡入口
   const deliverNote110=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"");
   if(deliverNote110) wild104.deliverMsg110=deliverNote110; // 撳狩獵已交貨嗰次訊息唔俾第二次空交貨覆蓋
   const sup=wildSupplyNow104();
@@ -574,9 +576,9 @@ function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.o
   wildFade104(`🧭遠征出發去${n.label}（距離${n.tier}，路程消耗補給${n.supplyCost}）…`, n.travelSec, ()=>wildScene104(n)); }
 function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角入場,唔使開地圖清單
   if(wild104.open) return;
+  const huntDelivered110=autoDeliver110("hunt110"); // v111受傷都先卸貨入倉庫,唔卡負重
   const waitS109=advRecoverCheck(); // v109入唔到要即彈原因,唔好撳咗冇反應
-  if(waitS109>0||adv.hp<100){ tab94="adv"; panel.style.display="block"; render(`🩹受傷未100%復原，休息約${waitS109}秒先再去野外狩獵`); return; }
-  const huntDelivered110=autoDeliver110("hunt110"); // v110 Peter真機:負重滿撳狩獵即自動交貨(池滿卸倉庫),照入場唔跳出
+  if(waitS109>0||adv.hp<100){ tab94="adv"; panel.style.display="block"; render(deliverMsg110(huntDelivered110)+`🩹受傷未100%復原，休息約${waitS109}秒先再去野外狩獵`); return; }
   wild104.deliverMsg110=deliverMsg110(huntDelivered110);
   const nodes=wildNodesNow104(), slot=wildSlot104(Date.now());
   const revealed=st.wild104.scoutSlot===slot?nodes.length:WILD_VISIBLE104;
@@ -785,7 +787,7 @@ function oreInfo() {
 }
 function render(msg = "") {
   panel.style.height = panel.style.maxHeight = "min(25dvh,25vh)"; // v103密鑰頁都≤1/4屏,入面捲動(overflow:auto),唔再拉高遮大半屏
-  preGrant98(); flushPending110(); const w = curWave; // v110開面板自動將倉庫待交入池
+  preGrant98(); if(adv.phase==="idle"&&!wild104.open) autoDeliver110("panel111"); else flushPending110(); const w = curWave; // v111開面板即自動卸背包入倉庫/入池,唔使撳狩獵
   const byok = byokCur100();
   panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["adv","🧭冒險採集"],["dna","DNA·煉石室"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
   <div id="matLine94">${matLine98()}</div></div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}

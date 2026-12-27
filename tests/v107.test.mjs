@@ -9,6 +9,6 @@ test("v107 adventure is player-led, no auto-nav no numeric gather buttons",()=>{
   assert.match(s,/用左下搖桿帶主角自己行/);
   assert.match(s,/advSpawnPoints107/);
   assert.match(s,/行到採集點自動採/);
-  assert.match(read("index.html"),/>v110</);
-  assert.match(read("sw.js"),/aeno-v3-110-auto-deliver/);
+  assert.match(read("index.html"),/>v111</);
+  assert.match(read("sw.js"),/aeno-v3-111-auto-unload/);
 });
