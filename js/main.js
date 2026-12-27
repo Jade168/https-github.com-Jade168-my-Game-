@@ -292,7 +292,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // v74 語音導航：助手帶主角行去目的地（城牆/建築/中心）；搖桿/鍵盤一郁即接管取消，兩種控制並存
 let nav74 = null;
 window.__aenoNav74 = {
-  goTo(x, z, opts = {}) { nav74 = { x, z, yOff: opts.yOff || 0, faceOut: !!opts.faceOut,
+  goTo(x, z, opts = {}) { nav74 = { x, z, yOff: opts.yOff || 0, faceOut: !!opts.faceOut, speedMul: Math.max(1, Math.min(1.8, +opts.speedMul || 1)),
     label: opts.label || "", arrived: false }; return true; },
   cancel() { nav74 = null; },
   state: () => nav74 ? { ...nav74 } : null,
@@ -311,7 +311,7 @@ function updateMovement(dt) {
           avatar.position.y + 3.6, avatar.position.z - Math.cos(a) * 7.5); }
       window.dispatchEvent(new CustomEvent("aeno-nav-arrived", { detail: { label: nav74.label } }));
     } else {
-      const sp = dist > 6 ? RUN_SPEED : WALK_SPEED;
+      const sp = (dist > 6 ? RUN_SPEED : WALK_SPEED) * (nav74.speedMul || 1); // v102冒險導航加速
       avatar.position.x += dx / dist * Math.min(dist, sp * dt);
       avatar.position.z += dz / dist * Math.min(dist, sp * dt);
       avatar.rotation.y = angleLerp(avatar.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 10));

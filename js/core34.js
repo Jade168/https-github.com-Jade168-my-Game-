@@ -1343,7 +1343,8 @@ const AD_SLOTS_FALLBACK=[
 let adSlots56=null;
 async function loadAdSlots56(){ if(adSlots56) return adSlots56;
   try{ const r=await fetch("ads.json",{cache:"no-cache"}); const j=await r.json();
-    if(j&&Array.isArray(j.slots)&&j.slots.length) adSlots56=j.slots; }catch{}
+    if(j&&Array.isArray(j.slots)&&j.slots.length) adSlots56=j.slots.map(s=>({...s,audioUrl:/^https:\/\//.test(s.audioUrl||"")?s.audioUrl:"",link:/^https:\/\//.test(s.link||"")?s.link:""})); // v102廣告只收https音檔/連結;真廣告SDK入駐要用sandbox iframe(唔加allow-same-origin)唔同源載入,防讀BYOK密鑰
+  }catch{}
   if(!adSlots56) adSlots56=AD_SLOTS_FALLBACK; return adSlots56; }
 let audioCtx56=null;
 function playJingle56(slot,durSec){ // 回傳stop函數；真音檔優先，冇就合成旋律

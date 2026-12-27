@@ -100,3 +100,11 @@ export function refineOre101(ores, gradeId, roll, minerCount){
 export function bestOre101(ores){ for(let i=ORE_GRADES101.length-1;i>=0;i--)
   if((ores?.[ORE_GRADES101[i].id]||0)>0) return ORE_GRADES101[i].id; return null; }
 export const ORE_MUTATE_P101 = Object.freeze({ common:0.03, spirit:0.05, mystic:0.08, heaven:0.12 }); // 食礦異變翻位率，越高級越勁，power仍封頂
+
+// v102 Peter追殺機制:每受傷10%跌一份獎勵,跌晒冇得跌,血剩10%回城
+export function woundBands102(hp,maxHp){ const pct=Math.max(0,Math.min(100,hp/Math.max(1,maxHp)*100));
+  return Math.min(9,Math.floor((100-pct)/10)); } // 90%->1 ... 10%->9
+export function woundDrops102(prevHp,newHp,maxHp,have){
+  const crossed=Math.max(0,woundBands102(newHp,maxHp)-woundBands102(prevHp,maxHp));
+  return Math.min(crossed,Math.max(0,Math.floor(have)||0)); }
+export function fleeDrop102(carry){ return Math.ceil(Math.max(0,Math.floor(carry)||0)/2); }

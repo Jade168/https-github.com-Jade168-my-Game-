@@ -27,7 +27,7 @@ export function initUI(handlers) {
   $("btnMenu").addEventListener("click", () => $("menuPanel").classList.toggle("hidden"));
   $("btnClose").addEventListener("click", () => $("menuPanel").classList.add("hidden"));
   $("btnSave").addEventListener("click", () => { saveState(); toast("進度已儲存", "ok"); });
-  $("btnReset").addEventListener("click", () => { if (confirm("確定重置所有進度？")) resetState(); });
+  $("btnReset").addEventListener("click", () => { if (confirm("確定重置所有進度？連AI API密鑰都會一齊清除。")) resetState(); });
 
   window.addEventListener("beforeunload", saveState);
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveState(); });

@@ -6,7 +6,7 @@ import { builtinCommander, validateOrders, CP_MAX, ORDER_COST } from "./commande
 import { newEcoState, grantMaterials, ECO } from "./economy.js";
 import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import * as THREE from "three";
-import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101 } from "./adventure101.js"; // v101真城外冒險
+import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
 
@@ -117,7 +117,7 @@ if (!Array.isArray(st.prey101)) st.prey101 = [];
 if (!st.ores101 || typeof st.ores101!=="object") st.ores101={common:0,spirit:0,mystic:0,heaven:0};
 const advHud = document.createElement("div"); advHud.id="advHud101"; document.body.appendChild(advHud);
 let adv = { phase:"idle", dest:null, beast:null, beastHp:0, beastMax:0, hp:st.advHp101, helperMeshes:[], lastShot:0, lastBite:0,
-  gatherUntil:0, gatherMode:"slow", stuckAt:0, lastX:0, lastZ:0, mesh:null, markers:null, msg:"" };
+  gatherUntil:0, gatherMode:"slow", stuckAt:0, lastX:0, lastZ:0, mesh:null, markers:null, msg:"", rivalPrey:0, stuckSide:1 };
 const avatar101 = () => window.__aenoScene?.getAvatar?.() || null;
 const dist101 = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 function advXp(amount, why){ const r=gainXp101(st, amount); st.advLv101=r.advLv101; st.advXp101=r.advXp101; save94();
@@ -160,6 +160,26 @@ function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見�
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.7,14,10,1,true),
       new THREE.MeshBasicMaterial({color:colors[d.id],transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false}));
     beam.position.set(d.x,y+7,d.z); adv.markers.add(ring,beam); }
+  // v102 真地貌:河水帶蘆葦/海灘水面貝殼/山礦石錐晶體/森林樹群,唔再淨光柱雪地
+  const M=(c,o={})=>new THREE.MeshToonMaterial({color:c,...o});
+  for(const d of DESTS101){ const y=w?.heightAt?w.heightAt(d.x,d.z):0, g=new THREE.Group(); g.position.set(d.x,y,d.z);
+    if(d.id==="river"){ const water=new THREE.Mesh(new THREE.BoxGeometry(16,0.18,4.5),M(0x2e9be6,{transparent:true,opacity:0.85}));
+      water.position.y=0.12; water.rotation.y=0.6; g.add(water);
+      for(let i=0;i<10;i++){ const reed=new THREE.Mesh(new THREE.ConeGeometry(0.16,1.6,5),M(0x4da653));
+        reed.position.set(-6+i*1.3,0.8,(i%2?2.6:-2.6)); g.add(reed); } }
+    else if(d.id==="sea"){ const sand=new THREE.Mesh(new THREE.CylinderGeometry(7,7.6,0.35,24),M(0xf2d492)); sand.position.y=0.1; g.add(sand);
+      const sea=new THREE.Mesh(new THREE.CylinderGeometry(6,6,0.22,24),M(0x1fb6c9,{transparent:true,opacity:0.88}));
+      sea.position.set(3.5,0.22,0); g.add(sea);
+      for(let i=0;i<8;i++){ const shell=new THREE.Mesh(new THREE.SphereGeometry(0.32,8,6),M(0xfff2d9));
+        shell.scale.y=0.45; shell.position.set(-4+i*1.1,0.4,(i%3-1)*2.2); g.add(shell); } }
+    else if(d.id==="mountain"){ for(let i=0;i<5;i++){ const rock=new THREE.Mesh(new THREE.ConeGeometry(2.2-i*0.25,4.5-i*0.5,7),M(0x7d8590));
+        rock.position.set(-4+i*2,1.8,(i%2?2:-2)); g.add(rock); }
+      for(let i=0;i<7;i++){ const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.45),M(i%2?0xb07fe8:0x53c8e8));
+        cry.position.set(-3+i,0.7,(i%3-1)*2.4); g.add(cry); } }
+    else { for(let i=0;i<9;i++){ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,1.4,6),M(0x7a4a2b));
+        const tx=-5+(i%3)*5, tz=-4+Math.floor(i/3)*4; trunk.position.set(tx,0.7,tz); g.add(trunk);
+        const crown=new THREE.Mesh(new THREE.ConeGeometry(1.5,3.4,8),M(0x2e7d46)); crown.position.set(tx,3,tz); g.add(crown); } }
+    g.traverse(o=>{o.castShadow=true;o.receiveShadow=true;}); adv.markers.add(g); }
   sc.scene.add(adv.markers);
 }
 function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛禽唔同形色
@@ -200,10 +220,10 @@ function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) retur
   adv.dest=d; adv.phase="going"; adv.msg=""; spawnHelpers101();
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
   panel.style.display="none"; advMarkers();
-  window.__aenoNav74?.goTo(d.x,d.z,{label:"adv101-"+d.id});
+  window.__aenoNav74?.goTo(d.x,d.z,{label:"adv101-"+d.id,speedMul:1.55}); // v102冒險跑快啲唔好行到悶
   advHudRender(); }
 function advReturn(){ adv.phase="return"; advClearBeast(); adv.beast=null;
-  window.__aenoNav74?.goTo(0,7,{label:"adv101-home"}); adv.msg="返城交貨"; advHudRender(); }
+  window.__aenoNav74?.goTo(0,7,{label:"adv101-home",speedMul:1.55}); adv.msg="返城交貨"; advHudRender(); }
 function advGather(mode){ if(adv.phase!=="at") return;
   if (st.advCarry101>=CARRY_CAP101) { adv.msg="🎒負重滿，返城交貨先"; advHudRender(); return; }
   adv.phase="gathering"; adv.gatherMode=mode; adv.gatherUntil=Date.now()+2500; advHudRender(); }
@@ -213,8 +233,8 @@ function advGatherDone(){ const d=adv.dest;
   const y=Math.round(gatherYield101(d,adv.gatherMode,st.advStreak101.n,st.advLv101)*helperBonus101(st.helpers101).gatherMul);
   st.advStreak101.n++;
   const room=CARRY_CAP101-st.advCarry101, take=Math.min(y,room);
-  const granted=advGrant(take,"adventure"); st.advCarry101+=take; save94();
-  let msg=`${d.label}採到${d.res} 材料+${granted}${granted<take?"（撞每日120池）":""} · ${advXp(4,"採集")}`;
+  st.advCarry101+=take; save94(); // v102採到入負重,返城交貨先入帳入120池,逃走跌負重真扣
+  let msg=`${d.label}採到${d.res} 🎒負重+${take}（返城交貨先入材料） · ${advXp(4,"採集")}`;
   if (d.ore) { const og=oreDrop101(Math.random(),st.advStreak101.n,st.helpers101.some(h=>h.kind==="miner"));
     st.ores101[og]=(st.ores101[og]||0)+1; save94();
     msg+=` ${ORE_GRADES101.find(x=>x.id===og).label}+1（主城煉石室提煉/DNA異變用）`;
@@ -226,9 +246,9 @@ function advGatherDone(){ const d=adv.dest;
     adv.beastHp=adv.beastMax=40; adv.phase="fight"; adv.lastBite=Date.now()+2200; advPersonMesh101(0x333344,true);
     adv.msg=`${msg} 🥷神秘人物出現！射到殘血俘虜認主，或者請食招攬，佢會做你幫手跟去冒險`;
   } else if (roll101<0.30) { // 其他玩家追殺：只射傷，10%自動回城，勝者得獵物
-    adv.beast={kind:"rival",label:"🎯其他玩家",hp:100,xp:20,dmg:7};
+    adv.beast={kind:"rival",label:"🎯其他玩家",hp:100,xp:20,dmg:7}; adv.rivalPrey=2+Math.floor(Math.random()*4); // 對手帶2-5份野外獎勵,每傷10%跌一份
     adv.beastHp=adv.beastMax=100; adv.phase="fight"; adv.lastBite=Date.now()+2000; advPersonMesh101(0xb33a3a,false);
-    adv.msg=`${msg} 🎯有其他玩家追殺你！只射傷唔打死，邊個跌到10%血自動回城，傷者掉一件野外獵物俾勝者`;
+    adv.msg=`${msg} 🎯有其他玩家追殺你！只射傷唔打死，邊個跌到10%血自動回城，每傷10%跌一份獎勵（對手帶${adv.rivalPrey}份），跌晒或血剩10%回城`;
   } else if (Math.random() < encounterChance101(adv.gatherMode,st.advStreak101.n)) {
     adv.beast=pickBeast101(d,Math.random()); adv.beastHp=adv.beastMax=adv.beast.hp+Math.floor((st.advLv101-1)*4);
     adv.phase="fight"; adv.lastBite=Date.now()+1800; advBeastMesh(adv.beast.kind);
@@ -237,20 +257,22 @@ function advGatherDone(){ const d=adv.dest;
   advHudRender(); }
 function advShoot(){ if(adv.phase!=="fight"||!adv.beast) return;
   const now=Date.now(); if(now-adv.lastShot<GUN101.cooldownMs) return; adv.lastShot=now;
-  const r0=shoot101(adv.beastHp,st.advLv101);
+  const prevHp102=adv.beastHp; const r0=shoot101(adv.beastHp,st.advLv101);
   const r={...r0, dmg:r0.dmg+helperBonus101(st.helpers101).shoot};
   adv.beastHp=Math.max(0,adv.beastHp-r.dmg); r.hp=adv.beastHp; r.dead=adv.beastHp<=0;
   if(adv.mesh){ adv.mesh.position.y+=0.18; setTimeout(()=>{ if(adv.mesh) adv.mesh.position.y-=0.18; },120); } // 中槍彈起
   if(adv.beast.kind==="mystery" && captureReady101(adv.beastHp,adv.beastMax)){ advCapture101("俘虜"); return; }
-  if(adv.beast.kind==="rival" && woundReturn101(adv.beastHp,adv.beastMax)){
-    const prey=PREY101.rival; st.prey101.push(prey);
-    const granted=advGrant(10,"adventure"); save94();
-    adv.msg=`🏆你贏！對手跌到10%血自動回城復原，掉低${prey}俾你，勝者獎勵材料+${granted} · ${advXp(20,"追殺勝出")}`;
-    adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); return; }
+  if(adv.beast.kind==="rival"){ const drops=woundDrops102(prevHp102,adv.beastHp,adv.beastMax,adv.rivalPrey);
+    for(let i=0;i<drops;i++){ st.prey101.push(PREY101.rival); adv.rivalPrey--; } save94();
+    if(drops) adv.msg=`🎯對手每傷10%跌一份獎勵，你執到${drops}份${PREY101.rival}（對手剩${adv.rivalPrey}份）`;
+    if(woundReturn101(adv.beastHp,adv.beastMax)){
+    const room=Math.max(0,CARRY_CAP101-st.advCarry101), loot=Math.min(10,room); st.advCarry101+=loot; save94();
+    adv.msg=`🏆你贏！對手跌到10%血自動回城復原，沿途跌嘅獎勵你執晒，勝者🎒負重+${loot}返城交貨 · ${advXp(20,"追殺勝出")}`;
+    adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); return; } }
   if(r.dead && adv.beast.kind!=="mystery" && adv.beast.kind!=="rival"){
-    const loot=3+Math.floor(Math.random()*4), granted=advGrant(loot,"adventure");
+    const loot=Math.min(3+Math.floor(Math.random()*4),Math.max(0,CARRY_CAP101-st.advCarry101)); st.advCarry101+=loot;
     const prey=PREY101[adv.beast.kind]||PREY101.land; st.prey101.push(prey); save94();
-    adv.msg=`🔫擊倒${adv.beast.label}！材料+${granted} 獵物${prey} · ${advXp(adv.beast.xp,"射擊擊倒")}`;
+    adv.msg=`🔫擊倒${adv.beast.label}！🎒負重+${loot}返城交貨 獵物${prey} · ${advXp(adv.beast.xp,"射擊擊倒")}`;
     adv.beast=null; advClearBeast(); adv.phase="at";
   } else adv.msg=`🔫命中！-${r.dmg}血${st.helpers101.length?"（幫手幫拖）":""}，對方剩${adv.beastHp}`;
   advHudRender(); }
@@ -260,7 +282,7 @@ function advFeed(){ if(adv.phase!=="fight") return;
   adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 function advFlee(){ if(adv.phase!=="fight") return;
   if(adv.beast?.kind==="mystery"){ adv.msg="放咗神秘人物走，下次再遇"; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); return; }
-  const drop=Math.floor(st.advCarry101/2); st.advCarry101-=drop; save94();
+  const drop=fleeDrop102(st.advCarry101); // v102逃走真跌一半負重,未交貨材料冇入帳所以真扣 st.advCarry101-=drop; save94();
   adv.msg=`🏃逃走成功，跌咗負重${drop} · ${advXp(2,"逃生")}`;
   adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 
@@ -307,12 +329,12 @@ function spawnHelpersTick101(){ const av=avatar101(); if(!av) return;
     g.position.x+=(tx-g.position.x)*0.08; g.position.z+=(tz-g.position.z)*0.08;
     g.position.y=(w?.heightAt?w.heightAt(g.position.x,g.position.z):av.position.y)+Math.abs(Math.sin(Date.now()/240+i))*0.06;
     g.rotation.y=av.rotation.y; }); }
-function advWoundedReturn101(foeLabel){ // 血跌到10%自動回城，掉一件獵物俾勝者，100%復原先再出
-  const dropped=st.prey101.length?st.prey101.pop():null;
+function advWoundedReturn101(foeLabel){ // v102血跌到10%自動回城;獎勵已按每10%逐份跌,唔再額外跌
+  const dropped=null;
   const healers=st.helpers101.filter(h=>h.kind==="healer").length;
   st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers);
   st.advHp101=Math.max(1,Math.round(adv.hp)); save94();
-  adv.msg=`🩹你跌到10%血自動回城${dropped?`，掉低${dropped}俾${foeLabel}`:""}。要100%復原先再出城，後台判斷休息約${Math.ceil(recoveryMs101(adv.hp,100,healers)/1000)}秒`;
+  adv.msg=`🩹你跌到10%血自動回城，沿途每傷10%跌嘅獎勵俾${foeLabel}執咗。要100%復原先再出城，後台判斷休息約${Math.ceil(recoveryMs101(adv.hp,100,healers)/1000)}秒`;
   adv.beast=null; advClearBeast(); advReturn(); }
 setInterval(()=>{ advMarkers(); spawnHelpersTick101();
   // 樹擋鏡頭：裝飾物太近鏡頭就隱藏，離遠先出返（遲滯防閃）
@@ -328,30 +350,42 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
       adv.msg=`到咗${adv.dest.label} · ${advXp(2,"到達城外")}`; advHudRender(); }
     else { const moved=Math.hypot(av.position.x-adv.lastX,av.position.z-adv.lastZ);
       if(moved>0.6){ adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.stuckAt=Date.now(); }
-      else if(Date.now()-adv.stuckAt>4000){ // 卡住：側移繞開碰撞體再直去目的地
+      else if(Date.now()-adv.stuckAt>2200){ // v102卡住快啲繞:左右交替側移3單位再直去
         const dx=adv.dest.x-av.position.x, dz=adv.dest.z-av.position.z, L=Math.hypot(dx,dz)||1;
-        av.position.x+=-dz/L*2.2; av.position.z+=dx/L*2.2;
-        window.__aenoNav74?.goTo(adv.dest.x,adv.dest.z,{label:"adv101-"+adv.dest.id});
-        adv.stuckAt=Date.now()+4000; adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.msg="前面擋住，繞路去緊"; }
+        adv.stuckSide*=-1; av.position.x+=-dz/L*3*adv.stuckSide; av.position.z+=dx/L*3*adv.stuckSide;
+        window.__aenoNav74?.goTo(adv.dest.x,adv.dest.z,{label:"adv101-"+adv.dest.id,speedMul:1.55});
+        adv.stuckAt=Date.now()+1200; adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.msg="前面擋住，繞路去緊"; }
       advHudRender(); } }
   else if(adv.phase==="return"){
-    if(dist101(av.position,{x:0,z:7})<3.2){ const carry=st.advCarry101; st.advCarry101=0; save94();
+    if(dist101(av.position,{x:0,z:7})<3.2){ const carry=st.advCarry101; const granted102=advGrant(carry,"adventure"); st.advCarry101=carry-granted102; save94(); // v102交貨先入120池,撞頂剩負重明日再交
       if(adv.hp<100 && !st.recoverUntil101){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
         st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
       adv.phase="idle"; adv.msg=adv.hp<100
-        ? `🏠返到城交貨${carry}，受傷休息復原中（血${Math.round(adv.hp)}/100，100%先再出城）`
-        : `🏠返到城交貨${carry} · ${advXp(6,"返城交貨")}`; advHudRender();
+        ? `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""}，受傷休息復原中（血${Math.round(adv.hp)}/100，100%先再出城）`
+        : `🏠返到城交貨材料+${granted102}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""} · ${advXp(6,"返城交貨")}`; advHudRender();
       setTimeout(()=>{adv.msg="";advHudRender();},5000); }
-    else advHudRender(); }
+    else { const moved=Math.hypot(av.position.x-adv.lastX,av.position.z-adv.lastZ);
+      if(moved>0.6){ adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.stuckAt=Date.now(); }
+      else if(Date.now()-adv.stuckAt>2200){ const dx=-av.position.x,dz=7-av.position.z,L=Math.hypot(dx,dz)||1;
+        adv.stuckSide*=-1; av.position.x+=-dz/L*3*adv.stuckSide; av.position.z+=dx/L*3*adv.stuckSide;
+        window.__aenoNav74?.goTo(0,7,{label:"adv101-home",speedMul:1.55});
+        adv.stuckAt=Date.now()+1200; adv.lastX=av.position.x; adv.lastZ=av.position.z; adv.msg="返城擋住，繞路中"; }
+      advHudRender(); } }
   else if(adv.phase==="gathering"&&Date.now()>=adv.gatherUntil) advGatherDone();
   else if(adv.phase==="fight"&&adv.beast){
     if(adv.mesh){ adv.mesh.position.y+=Math.sin(Date.now()/280)*0.012;
       adv.mesh.children.forEach(c=>{ if(c.name==="wing101") c.rotation.x+=Math.sin(Date.now()/90)*0.02; }); }
     if(Date.now()>=adv.lastBite){ adv.lastBite=Date.now()+2000;
-      const heal=helperBonus101(st.helpers101).heal;
-      adv.hp=Math.max(1,adv.hp-adv.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
+      const heal=helperBonus101(st.helpers101).heal; const prevSelf102=adv.hp;
+      adv.hp=Math.max(1,adv.hp-adv.beast.dmg+heal); st.advHp101=Math.round(adv.hp);
+      let dropTxt102="";
+      if(adv.beast.kind==="rival"){ let drops=woundDrops102(prevSelf102,adv.hp,100,st.prey101.length+Math.ceil(st.advCarry101/5));
+        const lost=[]; while(drops-->0){ if(st.prey101.length) lost.push(st.prey101.pop());
+          else if(st.advCarry101>0){ const c=Math.min(5,st.advCarry101); st.advCarry101-=c; lost.push("🎒負重"+c); } }
+        if(lost.length) dropTxt102=`，每傷10%跌一份：${lost.join("、")}俾對手執咗`; }
+      save94();
       if(woundReturn101(adv.hp,100)) advWoundedReturn101(adv.beast.label);
-      else { adv.msg=`${adv.beast.label}${adv.beast.kind==="rival"?"射傷你":"咬你"}-${adv.beast.dmg}血${heal?`，藥師幫手回血+${heal}`:""}，開槍還擊！`; advHudRender(); } } }
+      else { adv.msg=`${adv.beast.label}${adv.beast.kind==="rival"?"射傷你":"咬你"}-${adv.beast.dmg}血${heal?`，藥師幫手回血+${heal}`:""}${dropTxt102}，開槍還擊！`; advHudRender(); } } }
 },300);
 window.__aenoAdv101=()=>({phase:adv.phase,dest:adv.dest?.id||null,lv:st.advLv101,xp:st.advXp101,carry:st.advCarry101,hp:adv.hp,beast:adv.beast?.kind||null,beastHp:adv.beastHp,helpers:st.helpers101.length,prey:st.prey101.length,recoverUntil:st.recoverUntil101});
 
@@ -428,7 +462,7 @@ function render(msg = "") {
   <button id="byokSave98">💾儲存AI API密鑰（遮掩·只存本機）</button><button id="byokClear98">🗑️清除全部密鑰</button><br>
   <label>Endpoint <input id="byokEndpoint98" size="38" value="${esc100(byok?.endpoint||BYOK_PRESETS98.google.endpoint)}" ${byok?.provider!=="custom"?"readonly":""}></label>${byok?.provider!=="custom"?"（官方地址鎖定）":"（自訂要https）"}<br>
   <button id="byokAsk98" ${byok?.key?"":"disabled"}>🤖用我嘅AI俾城防建議</button>
-  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。部分供應商可能唔俾瀏覽器直連（CORS），連唔到會照直講。</div>` : ""}`;
+  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。供應商瀏覽器直連未逐家實測，部分可能唔俾直連（CORS），連唔到會照直講唔假裝通；自訂端點儲存前會顯示網域二次確認。</div>` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
@@ -461,6 +495,8 @@ function render(msg = "") {
     if (!model) return render("未揀/未填模型名，冇儲存");
     if (!byokUrlOk100(provider, endpoint))
       return render(provider==="custom"?"Endpoint要https://正式網址（唔好將金鑰送去唔加密/偽裝地址）":"Endpoint唔係呢家官方網域，冇儲存（防密鑰送錯去）");
+    if (provider==="custom"){ let host=""; try{host=new URL(endpoint).hostname;}catch{} const oldHost=(()=>{try{return new URL(old.endpoint||"").hostname;}catch{return "";}})();
+      if(host!==oldHost && !confirm(`⚠️自訂端點：你嘅AI API密鑰將送去 ${host}，確認係你信任嘅服務先好儲存。唔好貼陌生人俾嘅網址。`)) return render("已取消儲存自訂端點，密鑰冇送出"); }
     if (key.startsWith("sk-ant-") && provider!=="anthropic") return render("呢條似Anthropic密鑰，唔好存入其他供應商槽，冇儲存");
     const keys = {...(old.keys||{}), [provider]:key};
     try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider, endpoint, model, keys })); }
