@@ -608,3 +608,9 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
   });
 }
+
+// v106 防瀏覽器手勢縮放推走功能表（iOS gesturestart / 雙擊縮放）；遊戲鏡頭縮放由 OrbitControls 處理
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+}
+document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });

@@ -862,3 +862,10 @@ body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer
   #assistantPanel{top:calc(142px + env(safe-area-inset-top,0px))}
   #nextTask68{width:calc(100vw - 142px)}
 }
+
+/* v106 功能表常駐：雙指只縮放遊戲鏡頭，唔准瀏覽器放大成個網頁推走功能表 */
+html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+#hud{position:fixed!important;inset:0!important;width:100dvw;height:100dvh;z-index:40!important;visibility:visible}
+#topBar,#actionBar{visibility:visible}
+body:not(.arena-open82) #actionBar{display:flex!important}
+#sceneCanvas95{touch-action:none!important}
