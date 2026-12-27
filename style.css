@@ -846,3 +846,7 @@ body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer
 #corePanel,#buildSheet,#techSheet,#listSheet72,#master74{max-height:62dvh!important}
 #techSheet{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 @media (min-width:900px){#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{left:auto!important;right:6px!important;width:min(560px,55vw)!important}}
+
+/* v97直屏閃避唔遮離開/HUD */
+#arenaHud63{position:absolute;z-index:5}
+@media (max-width:520px){#arenaDash63{width:76px;height:76px}#arenaBtns78{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}

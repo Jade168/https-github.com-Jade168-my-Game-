@@ -20,8 +20,8 @@ const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerH
 camera.position.set(3.6, 3.4, 6.2); // 第 1 步：預設拉近（有效距離約 7.4，之前約 11.9，公仔大返約 1.6 倍）
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); // 第 1 步：手機直屏效能上限 1.5
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setSize(window.innerWidth, window.innerHeight); // 第 1 步：手機直屏效能上限 1.5
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -421,6 +421,7 @@ function onResize() {
   fx.resize();
 }
 window.addEventListener("resize", onResize);
+onResize(); // v97啟動即同步camera/renderer/composer尺寸,橫屏唔好黑屏偏移
 
 // 啟動
 const offlineGain = loadState();
