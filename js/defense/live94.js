@@ -412,8 +412,13 @@ function wildMapHtml104(){
     const used = st.wild104.used[n.id]||0;
     return `<button data-wild104="${n.index}">${n.label} 距離${n.tier} 採${n.res}${n.ore?" 💎":""} 補給-${n.supplyCost} 風險${Math.round(n.risk*100)}%${used?` 已採${used}次遞減`:""}</button>`;
   }).join("");
+  const dots=nodes.map((n,i)=>{ const x=50+n.mapX/7, y=50+n.mapZ/7;
+    return i<revealed?`<circle cx="${x}" cy="${y}" r="4.5" fill="#ffd166" stroke="#7a4a00"/><text x="${x}" y="${y+1.6}" font-size="5" text-anchor="middle" fill="#222">${n.tier}</text>`
+      :`<circle cx="${x}" cy="${y}" r="4.5" fill="#334" stroke="#889"/><text x="${x}" y="${y+1.6}" font-size="5" text-anchor="middle" fill="#cde">?</text>`; }).join("");
+  const mapSvg=`<svg viewBox="0 0 100 100" style="width:min(72vw,260px);height:auto;display:block;margin:6px auto;background:radial-gradient(circle,#1d3a2a 0 18%,#14243a 55%,#0a1024);border:2px solid #ffd166;border-radius:12px" role="img" aria-label="遠征地圖"><circle cx="50" cy="50" r="16" fill="none" stroke="#5f8" stroke-dasharray="2 2"/><circle cx="50" cy="50" r="32" fill="none" stroke="#468" stroke-dasharray="2 2"/><circle cx="50" cy="50" r="47" fill="none" stroke="#345" stroke-dasharray="2 2"/>${dots}<text x="50" y="52" font-size="7" text-anchor="middle">🏠</text><text x="50" y="8" font-size="6" text-anchor="middle" fill="#cde">北</text></svg>`;
   return `<h3>🗺️遠征地圖（隨機野外，每6小時刷新，唔係家附近）</h3>
-  <div>補給 ${sup.n}/${sup.max}（每日重置）· 節點種子確定性，重載唔可以重擲 · 越遠礦越靚、風險越高</div>
+  ${mapSvg}
+  <div>補給 ${sup.n}/${sup.max}（每日重置）· 圓圈數字=距離等級 · ? =未偵察 · 越遠礦越靚、風險越高</div>
   ${btns}${revealed<nodes.length?`<button id="wildScout104">🔭偵察揭開其餘節點（補給-2）</button>`:"<div>全部節點已揭開</div>"}`;
 }
 function wildFade104(text, sec, done){ // 路程/載入畫面淡入淡出
@@ -429,10 +434,11 @@ function wildDispose104(){ cancelAnimationFrame(wild104.raf);
     if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose()); });
   if(wild104.renderer){ wild104.renderer.dispose(); wild104.renderer.domElement.remove(); }
   document.getElementById("wildWrap104")?.remove();
-  wild104={...wild104,open:false,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,busy:false};
+  wild104={...wild104,open:false,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,busy:false};
   if(wild104.keyHandler){removeEventListener("keydown",wild104.keyHandler);removeEventListener("keyup",wild104.keyHandler);}
   if(wild104.resizeHandler)removeEventListener("resize",wild104.resizeHandler);
   window.__aenoAdvOutside103=false; }
+function wildClearBeast105(){ if(wild104.beastMesh){ wild104.beastMesh.traverse(o=>{o.geometry?.dispose(); const ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>m?.dispose());}); wild104.beastMesh.parent?.remove(wild104.beastMesh); wild104.beastMesh=null; } wild104.beast=null; }
 function wildHud104(){
   const el=document.getElementById("wildHud104"); if(!el||!wild104.node) return;
   const n=wild104.node, near=wild104.points.find(p=>!p.done && Math.hypot(p.x-wild104.hero.position.x,p.z-wild104.hero.position.z)<3.4);
@@ -444,7 +450,7 @@ function wildHud104(){
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onclick=fn;};
   on("#wildGather104",wildGather104); on("#wildShoot104",wildShoot104);
   on("#wildFlee104",()=>{ const d=fleeDrop102(st.advCarry101); st.advCarry101=d.carry; save94();
-    wild104.msg=`逃走跌負重${d.dropped}`; wild104.beast=null; wildHud104(); });
+    wild104.msg=`逃走跌負重${d.dropped}`; wildClearBeast105(); wildHud104(); });
   on("#wildHome104",wildReturn104);
 }
 function wildGather104(){ const n=wild104.node; if(!n||wild104.beast) return;
@@ -457,7 +463,7 @@ function wildGather104(){ const n=wild104.node; if(!n||wild104.beast) return;
   if(n.ore){ const og=oreGrade104(n,act.oreRoll); st.ores101[og]=(st.ores101[og]||0)+1;
     msg+=` ${ORE_GRADES101.find(x=>x.id===og).label}+1`; }
   const pt=wild104.points.find(p=>!p.done && Math.hypot(p.x-wild104.hero.position.x,p.z-wild104.hero.position.z)<3.4);
-  if(pt){ pt.done=true; pt.mesh.visible=false; }
+  if(pt){ pt.done=true; pt.mesh.visible=false; if(pt.beam)pt.beam.visible=false; }
   save94();
   if(act.encounterRoll<n.risk){ const b=pickBeast101(n,act.beastRoll);
     wild104.beast=b; wild104.beastHp=wild104.beastMax=b.hp+Math.floor((st.advLv101-1)*4)+n.tier*4;
@@ -483,7 +489,7 @@ function wildShoot104(){ if(!wild104.beast||Date.now()-wild104.lastShot<GUN101.c
   if(wild104.beastHp<=0){ const b=wild104.beast; const prey=PREY101[b.kind]||"獵物"; st.prey101.push(prey);
     const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take; save94();
     wild104.msg=`擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
-    wild104.beast=null; wild104.beastMesh?.parent?.remove(wild104.beastMesh); }
+    wildClearBeast105(); }
   else wild104.msg=`射中-${r.dmg+help}，獸血${wild104.beastHp}`;
   wildHud104(); }
 function wildReturn104(){ if(wild104.busy) return; wild104.busy=true; const n=wild104.node;
@@ -518,18 +524,44 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const ground=new THREE.Mesh(new THREE.CircleGeometry(60,40),new THREE.MeshToonMaterial({color:T.ground}));
   ground.rotation.x=-Math.PI/2; scene.add(ground);
   const rnd=rng104(n.seed^0x9e3779b9), dummy=new THREE.Object3D();
-  const propCol={forest:0x1e5c33,mountain:0x6b7280,river:0x4da653,sea:0x2ee6c8,desert:0xc98f3d,volcano:0x2b2b2b,snow:0xbfd9ee}[n.terrain];
-  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),new THREE.MeshToonMaterial({color:0x7a4a2b}),70);
-  const crown=new THREE.InstancedMesh(n.ore?new THREE.ConeGeometry(1.6,4.2,7):new THREE.ConeGeometry(1.5,3.6,8),new THREE.MeshToonMaterial({color:propCol}),70);
-  for(let i=0;i<70;i++){ const a=rnd()*Math.PI*2, r=9+rnd()*46, x=Math.cos(a)*r, z=Math.sin(a)*r, s=0.55+rnd()*0.6;
-    dummy.position.set(x,0.65*s,z); dummy.scale.setScalar(s); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
-    dummy.position.y=(1.3+1.8)*s; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix); }
-  scene.add(trunk,crown);
-  const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),new THREE.MeshToonMaterial({color:n.ore?0xb07fe8:0x9aa3ad}),40);
-  for(let i=0;i<40;i++){ const a=rnd()*Math.PI*2, r=7+rnd()*48;
-    dummy.position.set(Math.cos(a)*r,0.5,Math.sin(a)*r); dummy.scale.setScalar(0.6+rnd()); dummy.rotation.set(rnd(),rnd()*6.28,0);
+  // v105 地形真模型:每種地形道具唔同,數量按手機輕量(總instanced<=150)
+  const TREE_N={forest:80,river:36,sea:8,desert:6,volcano:0,mountain:14,snow:44}[n.terrain]??40;
+  const ROCK_N={forest:14,river:16,sea:10,desert:18,volcano:44,mountain:48,snow:20}[n.terrain]??20;
+  const propCol={forest:0x1e5c33,mountain:0x5b7a5e,river:0x4da653,sea:0x2e9e6b,desert:0x3f9e4d,volcano:0x2b2b2b,snow:0xdff2ff}[n.terrain];
+  if(TREE_N>0){
+    const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),new THREE.MeshToonMaterial({color:n.terrain==="desert"?0x8a6a3b:0x7a4a2b}),TREE_N);
+    const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.ConeGeometry(1.5,3.6,8);
+    const crown=new THREE.InstancedMesh(crownGeo,new THREE.MeshToonMaterial({color:propCol}),TREE_N);
+    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=9+rnd()*46, x=Math.cos(a)*r, z=Math.sin(a)*r, sc=0.55+rnd()*0.6;
+      dummy.position.set(x,0.65*sc,z); dummy.scale.setScalar(sc); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
+      dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix); }
+    scene.add(trunk,crown);
+  }
+  const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),new THREE.MeshToonMaterial({color:n.ore?0xb07fe8:0x9aa3ad}),ROCK_N);
+  for(let i=0;i<ROCK_N;i++){ const a=rnd()*Math.PI*2, r=7+rnd()*48;
+    dummy.position.set(Math.cos(a)*r,0.5,Math.sin(a)*r); dummy.scale.setScalar(0.6+rnd()*(n.terrain==="mountain"?2.2:1)); dummy.rotation.set(rnd(),rnd()*6.28,0);
     dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix); }
   scene.add(rocks);
+  const flat=(geo,col,x,z,y=0.06)=>{ const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.88})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); scene.add(m); return m; };
+  if(n.terrain==="river"){ const w=flat(new THREE.PlaneGeometry(120,9),0x2e9be6,0,-6); w.rotation.z=0.35;
+    for(let i=0;i<24;i++) flat(new THREE.CircleGeometry(0.5+rnd()*0.7,10),0x9be7ff,-50+rnd()*100,-10+rnd()*8,0.09); }
+  if(n.terrain==="sea"){ flat(new THREE.PlaneGeometry(120,52),0x1e9bd8,0,-34);
+    for(let i=0;i<20;i++) flat(new THREE.CircleGeometry(0.6+rnd(),10),0xffffff,-50+rnd()*100,-16-rnd()*34,0.09); }
+  if(n.terrain==="desert"){ for(let i=0;i<14;i++){ const d=new THREE.Mesh(new THREE.SphereGeometry(4+rnd()*6,12,8),new THREE.MeshToonMaterial({color:0xdcb36a}));
+      d.scale.y=0.22; const a=rnd()*6.28,r=16+rnd()*38; d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); scene.add(d); }
+    flat(new THREE.CircleGeometry(6,24),0x2ec8d8,18,-14); }
+  if(n.terrain==="volcano"){ for(let i=0;i<10;i++){ const a=rnd()*6.28,r=12+rnd()*40;
+      flat(new THREE.CircleGeometry(1.6+rnd()*2.6,16),i%2?0xff5a1f:0xffb020,Math.cos(a)*r,Math.sin(a)*r,0.08); }
+    const peak=new THREE.Mesh(new THREE.ConeGeometry(13,17,9),new THREE.MeshToonMaterial({color:0x4a3535})); peak.position.set(-34,8.5,-36); scene.add(peak);
+    flat(new THREE.CircleGeometry(4.5,18),0xff6a22,-34,-36,17.05); }
+  if(n.terrain==="mountain"){ for(let i=0;i<6;i++){ const a=i/6*6.28+rnd(), r=42+rnd()*10;
+      const peak=new THREE.Mesh(new THREE.ConeGeometry(8+rnd()*5,13+rnd()*8,7),new THREE.MeshToonMaterial({color:0x7d8590}));
+      peak.position.set(Math.cos(a)*r,6,Math.sin(a)*r); scene.add(peak); } }
+  if(n.terrain==="snow"){ for(let i=0;i<18;i++){ const a=rnd()*6.28,r=10+rnd()*44;
+      flat(new THREE.CircleGeometry(1+rnd()*2.4,14),0xbfe4ff,Math.cos(a)*r,Math.sin(a)*r,0.07); } }
+  if(n.terrain==="forest"){ for(let i=0;i<20;i++){ const a=rnd()*6.28,r=8+rnd()*46;
+      const bush=new THREE.Mesh(new THREE.SphereGeometry(0.7+rnd()*0.7,10,8),new THREE.MeshToonMaterial({color:0x2e8b57}));
+      bush.position.set(Math.cos(a)*r,0.6,Math.sin(a)*r); scene.add(bush); } }
   // 主角代理(雪凛配色:銀白長髮/酒紅長褸),幫手跟隨點
   const hero=new THREE.Group();
   const coat=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.5,10),new THREE.MeshToonMaterial({color:0x6e1423})); coat.position.y=0.85; hero.add(coat);
@@ -548,7 +580,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.6,11,10,1,true),
       new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.32,side:THREE.DoubleSide,depthWrite:false}));
     beam.position.set(x,5.5,z); scene.add(beam);
-    points.push({x,z,done:false,mesh:ring}); }
+    points.push({x,z,done:false,mesh:ring,beam}); }
   Object.assign(wild104,{open:true,node:n,renderer,scene,camera,hero,points,beast:null,msg:`到咗${n.label}，行去發光點採集，採完返程交貨`,busy:false});
   const joyEl=wrap.querySelector("#wildJoy104"), knob=wrap.querySelector("#wildKnob104");
   const setJoy=e=>{ const r=joyEl.getBoundingClientRect();
@@ -584,7 +616,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
           st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94();
-          wild104.msg="🩹跌到10%血自動回城，要100%復原"; wild104.beast=null; wildHud104(); wildReturn104(); return; }
+          wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
         wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } }
     camera.position.set(hero.position.x,10.5,hero.position.z+13.5);
     camera.lookAt(hero.position.x,1,hero.position.z);
