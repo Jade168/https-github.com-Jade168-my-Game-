@@ -1,0 +1,88 @@
+// v104 W1 真正隨機野外生成器（Peter貼另一AI指令，後台判斷後做W1+W2）
+// 純邏輯：唔碰DOM、唔用Math.random。節點種子=hash(planetSeed,日期,6小時時段,nodeIndex)，
+// 行動結果=hash(nodeSeed,行動序號)：重載/改存檔都改變唔到結果，防save-scum重擲。
+// 舊4近郊(Tier0)保留喺adventure101.js唔刪；呢度係遠征節點(Tier1-5)。
+// 野外獎勵只係材料/礦石/經驗/獵物，唔派AENO，材料仍入共用每日120池。
+export function hash104(str){ // FNV-1a 32bit，確定性
+  let h = 0x811c9dc5;
+  const s = String(str);
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+export function rng104(seed){ // mulberry32，確定性串流
+  let a = seed >>> 0;
+  return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export const WILD_TERRAINS104 = Object.freeze({
+  forest:   { label:"🌲原始森林", res:"木材·野果", base:11, beastKinds:["land","bird"], ground:0x2e6b3e, sky:0x9fd8b4, fog:0x6fae7e },
+  mountain: { label:"⛰️礦脈山地", res:"礦石",     base:13, beastKinds:["land","bird"], ground:0x7d8590, sky:0xbcd3e8, fog:0x93a7ba, ore:true },
+  river:    { label:"🌊野河灘",   res:"河魚·蘆葦", base:10, beastKinds:["land","bird"], ground:0x5f9e6e, sky:0xa8d8f0, fog:0x7fb8c9 },
+  sea:      { label:"🏖️遠海灘",   res:"海鹽·貝殼", base:11, beastKinds:["sea","bird"],  ground:0xf2d492, sky:0x8fd8e8, fog:0x6fc3d4 },
+  desert:   { label:"🏜️沙漠綠洲", res:"沙晶·椰棗", base:12, beastKinds:["land","bird"], ground:0xe8c47a, sky:0xf7d9a0, fog:0xe0b878 },
+  volcano:  { label:"🌋火山岩原", res:"熔岩石·硫磺", base:15, beastKinds:["land","bird"], ground:0x4a3a3a, sky:0xd88a6a, fog:0x8a5a4a, ore:true },
+  snow:     { label:"❄️雪原深處", res:"雪蓮·冰晶", base:12, beastKinds:["land","bird"], ground:0xeaf4ff, sky:0xcfe4ff, fog:0xaecdea },
+});
+const TERRAIN_KEYS104 = Object.keys(WILD_TERRAINS104);
+// 礦級分佈：距離等級越高，高階礦越多（權重 凡/靈/玄/天）
+export function oreWeights104(tier, terrain){
+  const t = Math.max(1, Math.min(5, Math.floor(tier) || 1));
+  const rich = terrain === "mountain" || terrain === "volcano" ? 1 : 0;
+  return [Math.max(5, 70 - t * 11 - rich * 8), 18 + t * 4, 6 + t * 4 + rich * 4, Math.max(0, t - 2) * 3 + rich * 2];
+}
+export function oreGrade104(node, roll){ // roll 0..1 確定性入參
+  const w = oreWeights104(node.tier, node.terrain), tot = w.reduce((a, b) => a + b, 0);
+  let r = Math.max(0, Math.min(0.999, roll)) * tot;
+  const ids = ["common", "spirit", "mystic", "heaven"];
+  for (let i = 0; i < 4; i++) { if (r < w[i]) return ids[i]; r -= w[i]; }
+  return "common";
+}
+export const WILD_NODE_COUNT104 = 8;      // 遠征地圖節點數
+export const WILD_VISIBLE104 = 4;         // 未偵察先見4個，偵察揭開其餘
+export const WILD_SLOT_MS104 = 6 * 3600e3; // 每6小時刷新一批節點
+export function wildSlot104(now){ return Math.floor(now / WILD_SLOT_MS104); }
+export function wildNodes104(planetSeed, dateKey, slot){
+  const nodes = [];
+  for (let i = 0; i < WILD_NODE_COUNT104; i++) {
+    const seed = hash104(`${planetSeed}|${dateKey}|${slot}|${i}`);
+    const rnd = rng104(seed);
+    const terrain = TERRAIN_KEYS104[Math.floor(rnd() * TERRAIN_KEYS104.length)];
+    const tier = 1 + Math.floor(Math.pow(rnd(), 1.35) * 5); // 1-5，近多遠少
+    const ang = rnd() * Math.PI * 2, dist = 60 + tier * 45 + Math.floor(rnd() * 30);
+    const T = WILD_TERRAINS104[terrain];
+    nodes.push(Object.freeze({
+      id: `wild-${dateKey}-${slot}-${i}`, index: i, seed, terrain, tier,
+      label: T.label, res: T.res, ore: !!T.ore, beastKinds: T.beastKinds,
+      base: T.base + tier * 2, // 越遠採得越多，但路程/補給/風險都升
+      mapX: Math.round(Math.cos(ang) * dist), mapZ: Math.round(Math.sin(ang) * dist), dist,
+      supplyCost: tier,                 // 路程補給（每日補給池扣）
+      travelSec: 2 + tier,              // 路程時間（秒，淡入淡出載入畫面）
+      risk: Math.min(0.85, 0.18 + tier * 0.11), // 遇獸/事件風險
+      eventKind: ["none","traveler","merchant","bandit","chest","ruin"][Math.floor(rnd() * 6)],
+    }));
+  }
+  return nodes;
+}
+// 行動結果確定性：同一節點第seq次行動永遠同一結果，重載唔可以重擲
+export function wildAction104(node, seq){
+  const rnd = rng104(hash104(`${node.seed}|act|${Math.max(0, Math.floor(seq) || 0)}`));
+  return { gatherRoll: rnd(), encounterRoll: rnd(), beastRoll: rnd(), oreRoll: rnd(), eventRoll: rnd() };
+}
+export function wildSupply104(saved, dateKey){ // 每日補給池20，跨日重置；舊檔冇欄位補現值唔追討
+  const MAX = 20;
+  if (!saved || saved.day !== dateKey) return { day: dateKey, n: MAX, max: MAX };
+  return { day: dateKey, n: Math.max(0, Math.min(MAX, Math.floor(saved.n) || 0)), max: MAX };
+}
+export function wildStats104(planetSeed, dateKey, slots){ // W1驗收：模擬多批節點分佈
+  const byTerrain = {}, byTier = [0,0,0,0,0,0]; let oreHighByTier = [0,0,0,0,0,0], oreNByTier = [0,0,0,0,0,0], total = 0;
+  for (let s = 0; s < slots; s++) for (const n of wildNodes104(planetSeed, dateKey, s)) {
+    total++; byTerrain[n.terrain] = (byTerrain[n.terrain] || 0) + 1; byTier[n.tier]++;
+    const rnd = rng104(hash104(n.seed + "|ore-stat"));
+    for (let k = 0; k < 20; k++) { const g = oreGrade104(n, rnd()); oreNByTier[n.tier]++;
+      if (g === "mystic" || g === "heaven") oreHighByTier[n.tier]++; }
+  }
+  return { total, byTerrain, byTier,
+    highOreRateByTier: oreNByTier.map((c, t) => c ? +(oreHighByTier[t] / c).toFixed(3) : 0) };
+}

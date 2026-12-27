@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
+import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104 } from "../world/wild.js"; // v104隨機野外
 
 const KEY = "aeno_defense94";
 const dayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
@@ -394,6 +395,206 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
 },300);
 window.__aenoAdv101=()=>({phase:adv.phase,dest:adv.dest?.id||null,lv:st.advLv101,xp:st.advXp101,carry:st.advCarry101,hp:adv.hp,beast:adv.beast?.kind||null,beastHp:adv.beastHp,helpers:st.helpers101.length,prey:st.prey101.length,recoverUntil:st.recoverUntil101});
 
+// ===== v104 W1+W2 真正隨機野外：遠征地圖隨機節點(確定性種子)+實例化野外場景 =====
+// 後台判斷：唔再喺家島搬位；舊4近郊保留。Firebase/即時多人唔做(靜態站零後端)。
+// 野外場景係獨立overlay實例(半徑60,InstancedMesh),退出dispose釋放;獎勵入負重返城交貨入120池,唔派AENO。
+st.wild104 = (st.wild104 && typeof st.wild104==="object") ? st.wild104 : { used:{}, scoutSlot:-1, supply:null };
+if (!st.wild104.used || typeof st.wild104.used!=="object") st.wild104.used={};
+let wild104 = { open:false, node:null, renderer:null, scene:null, camera:null, raf:0, hero:null,
+  points:[], beast:null, beastHp:0, beastMax:0, joy:{x:0,y:0}, keys:{}, lastShot:0, lastBite:0, msg:"", busy:false };
+const wildNodesNow104 = () => wildNodes104("aeno-planet-1", dayKey(), wildSlot104(Date.now()));
+const wildSupplyNow104 = () => { st.wild104.supply = wildSupply104(st.wild104.supply, dayKey()); return st.wild104.supply; };
+function wildMapHtml104(){
+  const nodes = wildNodesNow104(), slot = wildSlot104(Date.now());
+  const revealed = st.wild104.scoutSlot===slot ? nodes.length : WILD_VISIBLE104;
+  const sup = wildSupplyNow104();
+  const btns = nodes.slice(0,revealed).map(n=>{
+    const used = st.wild104.used[n.id]||0;
+    return `<button data-wild104="${n.index}">${n.label} 距離${n.tier} 採${n.res}${n.ore?" 💎":""} 補給-${n.supplyCost} 風險${Math.round(n.risk*100)}%${used?` 已採${used}次遞減`:""}</button>`;
+  }).join("");
+  return `<h3>🗺️遠征地圖（隨機野外，每6小時刷新，唔係家附近）</h3>
+  <div>補給 ${sup.n}/${sup.max}（每日重置）· 節點種子確定性，重載唔可以重擲 · 越遠礦越靚、風險越高</div>
+  ${btns}${revealed<nodes.length?`<button id="wildScout104">🔭偵察揭開其餘節點（補給-2）</button>`:"<div>全部節點已揭開</div>"}`;
+}
+function wildFade104(text, sec, done){ // 路程/載入畫面淡入淡出
+  let el=document.getElementById("wildFade104");
+  if(!el){ el=document.createElement("div"); el.id="wildFade104";
+    el.style.cssText="position:fixed;inset:0;z-index:80;background:#0a1024;color:#ffd166;display:flex;align-items:center;justify-content:center;font-size:22px;text-align:center;padding:24px;transition:opacity .4s";
+    document.body.appendChild(el); }
+  el.textContent=text; el.style.display="flex"; el.style.opacity="1";
+  setTimeout(()=>{ el.style.opacity="0"; setTimeout(()=>{ el.style.display="none"; done&&done(); },420); }, Math.max(600,sec*1000));
+}
+function wildDispose104(){ cancelAnimationFrame(wild104.raf);
+  if(wild104.scene) wild104.scene.traverse(o=>{ if(o.geometry)o.geometry.dispose();
+    if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose()); });
+  if(wild104.renderer){ wild104.renderer.dispose(); wild104.renderer.domElement.remove(); }
+  document.getElementById("wildWrap104")?.remove();
+  wild104={...wild104,open:false,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,busy:false};
+  if(wild104.keyHandler){removeEventListener("keydown",wild104.keyHandler);removeEventListener("keyup",wild104.keyHandler);}
+  if(wild104.resizeHandler)removeEventListener("resize",wild104.resizeHandler);
+  window.__aenoAdvOutside103=false; }
+function wildHud104(){
+  const el=document.getElementById("wildHud104"); if(!el||!wild104.node) return;
+  const n=wild104.node, near=wild104.points.find(p=>!p.done && Math.hypot(p.x-wild104.hero.position.x,p.z-wild104.hero.position.z)<3.4);
+  el.innerHTML=`<b>${n.label} 距離${n.tier}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} Lv.${st.advLv101}<br>`+
+    (wild104.msg?`<span style="color:#ffd166">${wild104.msg}</span><br>`:"")+
+    (wild104.beast?`${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} <button id="wildShoot104">🔫開槍</button><button id="wildFlee104">🏃逃走(跌一半負重)</button>`
+      : near?`<button id="wildGather104">⛏️採集${n.res}</button><button id="wildHome104">🏠返程交貨</button>`
+      : `搖桿/WASD行去發光採集點 <button id="wildHome104">🏠返程交貨</button>`);
+  const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onclick=fn;};
+  on("#wildGather104",wildGather104); on("#wildShoot104",wildShoot104);
+  on("#wildFlee104",()=>{ const d=fleeDrop102(st.advCarry101); st.advCarry101=d.carry; save94();
+    wild104.msg=`逃走跌負重${d.dropped}`; wild104.beast=null; wildHud104(); });
+  on("#wildHome104",wildReturn104);
+}
+function wildGather104(){ const n=wild104.node; if(!n||wild104.beast) return;
+  if(st.advCarry101>=CARRY_CAP101){ wild104.msg="🎒負重滿，返程交貨"; wildHud104(); return; }
+  const seq=st.wild104.used[n.id]||0; st.wild104.used[n.id]=seq+1; save94(); // 行動序號存檔,結果確定性防重擲
+  const act=wildAction104(n,seq);
+  const dest={...n}; const y=Math.round(gatherYield101(dest,"slow",seq,st.advLv101)*helperBonus101(st.helpers101).gatherMul*(0.8+act.gatherRoll*0.5));
+  const take=Math.min(y,CARRY_CAP101-st.advCarry101); st.advCarry101+=take;
+  let msg=`採到${n.res} 🎒+${take} · ${advXp(5,"遠征採集")}`;
+  if(n.ore){ const og=oreGrade104(n,act.oreRoll); st.ores101[og]=(st.ores101[og]||0)+1;
+    msg+=` ${ORE_GRADES101.find(x=>x.id===og).label}+1`; }
+  const pt=wild104.points.find(p=>!p.done && Math.hypot(p.x-wild104.hero.position.x,p.z-wild104.hero.position.z)<3.4);
+  if(pt){ pt.done=true; pt.mesh.visible=false; }
+  save94();
+  if(act.encounterRoll<n.risk){ const b=pickBeast101(n,act.beastRoll);
+    wild104.beast=b; wild104.beastHp=wild104.beastMax=b.hp+Math.floor((st.advLv101-1)*4)+n.tier*4;
+    wild104.lastBite=Date.now()+1800; wildBeastMesh104(b.kind);
+    msg+=` ⚠️${b.label}襲擊，帶槍射佢！`; }
+  else if(n.eventKind!=="none" && act.eventRoll<0.35){
+    const ev={traveler:"🩹遇受傷旅人，救援得經驗",merchant:"🧳流浪商人，換到獵物",bandit:"🥷強盜埋伏，你繞路避開",chest:"🎁發現寶箱",ruin:"🏛️遺跡碎片"}[n.eventKind];
+    if(n.eventKind==="chest"){ const c=Math.min(6,CARRY_CAP101-st.advCarry101); st.advCarry101+=c; msg+=` ${ev} 🎒+${c}`; }
+    else if(n.eventKind==="merchant"){ st.prey101.push("🧳商人貨"); msg+=` ${ev}`; }
+    else msg+=` ${ev} · ${advXp(4,"野外事件")}`; save94(); }
+  wild104.msg=msg; wildHud104(); }
+function wildBeastMesh104(kind){ const sc=wild104.scene, hero=wild104.hero; if(!sc||!hero) return;
+  const col={land:0x8a5a3b,sea:0x3a7bd5,bird:0x9b59d0}[kind]||0x888888;
+  const g=new THREE.Group(), mat=new THREE.MeshToonMaterial({color:col});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.9,14,10),mat); body.scale.set(1.25,0.85,0.8);
+  body.position.y=kind==="bird"?2.6:0.95; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,10),mat); head.position.set(1.05,body.position.y+0.35,0); g.add(head);
+  g.position.set(hero.position.x+4,0,hero.position.z+2); g.name="wildBeast104"; sc.add(g); wild104.beastMesh=g; }
+function wildShoot104(){ if(!wild104.beast||Date.now()-wild104.lastShot<GUN101.cooldownMs) return;
+  wild104.lastShot=Date.now();
+  const r=shoot101(wild104.beastHp,st.advLv101); wild104.beastHp=r.hp;
+  const help=helperBonus101(st.helpers101).shoot; if(help) wild104.beastHp=Math.max(0,wild104.beastHp-help);
+  if(wild104.beastHp<=0){ const b=wild104.beast; const prey=PREY101[b.kind]||"獵物"; st.prey101.push(prey);
+    const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take; save94();
+    wild104.msg=`擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
+    wild104.beast=null; wild104.beastMesh?.parent?.remove(wild104.beastMesh); }
+  else wild104.msg=`射中-${r.dmg+help}，獸血${wild104.beastHp}`;
+  wildHud104(); }
+function wildReturn104(){ if(wild104.busy) return; wild104.busy=true; const n=wild104.node;
+  wildFade104(`🏠返程中…（距離${n.tier}，唔可以瞬間返家）`, Math.min(4,n.travelSec*0.7), ()=>{
+    const carry=st.advCarry101, granted=advGrant(carry,"wild104"); st.advCarry101=carry-granted; save94();
+    wildDispose104(); panel.style.display="block"; tab94="adv";
+    render(`🏠遠征返城交貨材料+${granted}${st.advCarry101?`（撞120池剩負重${st.advCarry101}明日再交）`:""} · ${advXp(6,"遠征返城")}`); }); }
+function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open) return;
+  const waitS=advRecoverCheck();
+  if(waitS>0||adv.hp<100){ render(`🩹受傷未100%復原，休息約${waitS}秒先再遠征`); return; }
+  if(st.advCarry101>=CARRY_CAP101){ render("🎒負重滿，先交貨"); return; }
+  const sup=wildSupplyNow104();
+  if(sup.n<n.supplyCost){ render(`補給唔夠（要${n.supplyCost}，剩${sup.n}），明日重置或去近郊`); return; }
+  sup.n-=n.supplyCost; st.wild104.supply=sup; save94();
+  panel.style.display="none"; window.__aenoAdvOutside103=true;
+  wildFade104(`🧭遠征出發去${n.label}（距離${n.tier}，路程消耗補給${n.supplyCost}）…`, n.travelSec, ()=>wildScene104(n)); }
+function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
+  const T=WILD_TERRAINS104[n.terrain];
+  const wrap=document.createElement("div"); wrap.id="wildWrap104";
+  wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
+  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(54px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.92);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:8px 10px;font-size:15px;text-align:center;max-width:94vw"></div>
+  <div id="wildJoy104" style="position:fixed;left:18px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
+  <style>#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:16px;font-weight:800}</style>`;
+  document.body.appendChild(wrap);
+  const renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio||1)); renderer.setSize(innerWidth,innerHeight);
+  wrap.prepend(renderer.domElement);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(T.sky); scene.fog=new THREE.Fog(T.fog,35,110);
+  const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,300);
+  scene.add(new THREE.HemisphereLight(0xffffff,T.ground,1.05));
+  const sun=new THREE.DirectionalLight(0xfff2d9,1.6); sun.position.set(30,45,20); scene.add(sun);
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(60,40),new THREE.MeshToonMaterial({color:T.ground}));
+  ground.rotation.x=-Math.PI/2; scene.add(ground);
+  const rnd=rng104(n.seed^0x9e3779b9), dummy=new THREE.Object3D();
+  const propCol={forest:0x1e5c33,mountain:0x6b7280,river:0x4da653,sea:0x2ee6c8,desert:0xc98f3d,volcano:0x2b2b2b,snow:0xbfd9ee}[n.terrain];
+  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),new THREE.MeshToonMaterial({color:0x7a4a2b}),70);
+  const crown=new THREE.InstancedMesh(n.ore?new THREE.ConeGeometry(1.6,4.2,7):new THREE.ConeGeometry(1.5,3.6,8),new THREE.MeshToonMaterial({color:propCol}),70);
+  for(let i=0;i<70;i++){ const a=rnd()*Math.PI*2, r=9+rnd()*46, x=Math.cos(a)*r, z=Math.sin(a)*r, s=0.55+rnd()*0.6;
+    dummy.position.set(x,0.65*s,z); dummy.scale.setScalar(s); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
+    dummy.position.y=(1.3+1.8)*s; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix); }
+  scene.add(trunk,crown);
+  const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),new THREE.MeshToonMaterial({color:n.ore?0xb07fe8:0x9aa3ad}),40);
+  for(let i=0;i<40;i++){ const a=rnd()*Math.PI*2, r=7+rnd()*48;
+    dummy.position.set(Math.cos(a)*r,0.5,Math.sin(a)*r); dummy.scale.setScalar(0.6+rnd()); dummy.rotation.set(rnd(),rnd()*6.28,0);
+    dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix); }
+  scene.add(rocks);
+  // 主角代理(雪凛配色:銀白長髮/酒紅長褸),幫手跟隨點
+  const hero=new THREE.Group();
+  const coat=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.5,10),new THREE.MeshToonMaterial({color:0x6e1423})); coat.position.y=0.85; hero.add(coat);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.32,14,12),new THREE.MeshToonMaterial({color:0xf2c9a0})); head.position.y=1.85; hero.add(head);
+  const hair=new THREE.Mesh(new THREE.ConeGeometry(0.4,1.15,10),new THREE.MeshToonMaterial({color:0xf4f6ff})); hair.position.set(0,1.92,-0.08); hero.add(hair);
+  const gun=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.08,0.08),new THREE.MeshBasicMaterial({color:0x222222})); gun.position.set(0.45,1.3,0.25); hero.add(gun);
+  hero.position.set(0,0,14); scene.add(hero);
+  const helpers=st.helpers101.map((h,i)=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
+    const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.8,4,10),new THREE.MeshToonMaterial({color:k.color}));
+    b.position.y=0.9; g.add(b); const hd=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10),new THREE.MeshToonMaterial({color:0xf2c9a0}));
+    hd.position.y=1.75; g.add(hd); g.position.set(-2+i*1.4,0,16.5); scene.add(g); return g; });
+  const points=[];
+  for(let i=0;i<5;i++){ const a=rnd()*Math.PI*2, r=10+rnd()*34, x=Math.cos(a)*r, z=Math.sin(a)*r;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.8,0.12,8,28),new THREE.MeshBasicMaterial({color:0xffd166}));
+    ring.rotation.x=Math.PI/2; ring.position.set(x,0.3,z); scene.add(ring);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.6,11,10,1,true),
+      new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.32,side:THREE.DoubleSide,depthWrite:false}));
+    beam.position.set(x,5.5,z); scene.add(beam);
+    points.push({x,z,done:false,mesh:ring}); }
+  Object.assign(wild104,{open:true,node:n,renderer,scene,camera,hero,points,beast:null,msg:`到咗${n.label}，行去發光點採集，採完返程交貨`,busy:false});
+  const joyEl=wrap.querySelector("#wildJoy104"), knob=wrap.querySelector("#wildKnob104");
+  const setJoy=e=>{ const r=joyEl.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2); const m=r.width/2-8, L=Math.hypot(dx,dy);
+    if(L>m){dx*=m/L;dy*=m/L;} wild104.joy={x:dx/m,y:dy/m};
+    knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`; };
+  joyEl.addEventListener("pointerdown",e=>{joyEl.setPointerCapture(e.pointerId);setJoy(e);});
+  joyEl.addEventListener("pointermove",e=>{if(e.buttons)setJoy(e);});
+  const joyEnd=()=>{wild104.joy={x:0,y:0};knob.style.transform="translate(-50%,-50%)";};
+  joyEl.addEventListener("pointerup",joyEnd); joyEl.addEventListener("pointercancel",joyEnd);
+  wild104.keyHandler=e=>{ wild104.keys[e.code]=e.type==="keydown"; };
+  addEventListener("keydown",wild104.keyHandler); addEventListener("keyup",wild104.keyHandler);
+  wild104.resizeHandler=()=>{ if(!wild104.renderer)return; wild104.camera.aspect=innerWidth/innerHeight;
+    wild104.camera.updateProjectionMatrix(); wild104.renderer.setSize(innerWidth,innerHeight); };
+  addEventListener("resize",wild104.resizeHandler);
+  let last=performance.now();
+  const loop=now=>{ if(!wild104.open) return; wild104.raf=requestAnimationFrame(loop);
+    const dt=Math.min(0.05,(now-last)/1000); last=now;
+    let fx=wild104.joy.x, fz=wild104.joy.y;
+    if(wild104.keys.KeyW||wild104.keys.ArrowUp)fz-=1; if(wild104.keys.KeyS||wild104.keys.ArrowDown)fz+=1;
+    if(wild104.keys.KeyA||wild104.keys.ArrowLeft)fx-=1; if(wild104.keys.KeyD||wild104.keys.ArrowRight)fx+=1;
+    const L=Math.hypot(fx,fz);
+    if(L>0.08 && !wild104.beast){ const sp=6.5*dt/Math.max(1,L);
+      hero.position.x=Math.max(-56,Math.min(56,hero.position.x+fx*sp));
+      hero.position.z=Math.max(-56,Math.min(56,hero.position.z+fz*sp));
+      hero.rotation.y=Math.atan2(fx,fz); hero.position.y=Math.abs(Math.sin(now/140))*0.07; }
+    helpers.forEach((g,i)=>{ const tx=hero.position.x-2+i*1.4, tz=hero.position.z+2.4;
+      g.position.x+=(tx-g.position.x)*0.06; g.position.z+=(tz-g.position.z)*0.06; g.rotation.y=hero.rotation.y; });
+    if(wild104.beast && wild104.beastMesh){ const bm=wild104.beastMesh;
+      bm.position.y=Math.abs(Math.sin(now/260))*0.15; bm.lookAt(hero.position.x,bm.position.y,hero.position.z);
+      if(Date.now()>=wild104.lastBite){ wild104.lastBite=Date.now()+2000;
+        const heal=helperBonus101(st.helpers101).heal;
+        adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
+        if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
+          st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94();
+          wild104.msg="🩹跌到10%血自動回城，要100%復原"; wild104.beast=null; wildHud104(); wildReturn104(); return; }
+        wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } }
+    camera.position.set(hero.position.x,10.5,hero.position.z+13.5);
+    camera.lookAt(hero.position.x,1,hero.position.z);
+    renderer.render(scene,camera); };
+  wild104.raf=requestAnimationFrame(loop);
+  wildHud104();
+  window.__aenoWild104=()=>({open:wild104.open,node:wild104.node?.id||null,terrain:wild104.node?.terrain||null,
+    tier:wild104.node?.tier||0,carry:st.advCarry101,beast:wild104.beast?.kind||null,points:wild104.points.filter(p=>!p.done).length});
+}
+
 let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏
 let byokAskBusy103 = false; // v103 Ask進行中防重撳/切供應商重複計費
 const BYOK_KEY98 = "aeno_byok98"; // 玩家自己金鑰只存本機獨立key,唔入st/匯出/同步/log
@@ -452,6 +653,7 @@ function render(msg = "") {
   ${tab94==="adv" ? `<h3>🧭城外冒險採集 Lv.${st.advLv101} 經驗${st.advXp101}/${xpNeed101(st.advLv101)} 🎒${st.advCarry101}/${CARRY_CAP101}</h3>
   <div>唔係撳格：揀目的地，主角真行出城去河/海/山/森林採集，遇野獸海獸飛禽走獸帶槍射擊有經驗。快採多但易引獸，慢採安全；同點連採遞減，負重滿返城交貨。</div>
   ${DESTS101.map(d=>`<button data-adv101="${d.id}">${d.label} 採${d.res}${d.ore?" 💎精石":""}</button>`).join("")}
+  <div>🏠近郊（Tier0，行路去）：上面4個</div>${wildMapHtml104()}
   <div>🤝幫手（${st.helpers101.length}/${HELPER_CAP101}）：${st.helpers101.length?st.helpers101.map(h=>{const k=HELPER_KINDS101.find(x=>x.kind===h.kind);return `${k?k.label:""}${h.name}Lv.${h.lv}`;}).join("、"):"未有，城外遇神秘人物俘虜/招攬認主"}<br>🎒獵物獎勵：${st.prey101.length?st.prey101.join("、"):"未有"}${adv.hp<100?`<br>🩹受傷血${Math.round(adv.hp)}/100，要100%復原先再出城`:""}</div>
   <div style="opacity:.75">獸：${[...new Set(DESTS101.flatMap(d=>d.beastKinds))].map(k=>BEASTS101[k].label+"經驗"+BEASTS101[k].xp).join("、")}；材料入共用每日120池，唔兌換AENO。</div>
   ` : ""}
@@ -571,6 +773,10 @@ function render(msg = "") {
     render(win ? `🏆守住！材料+${g.granted}` : `獸潮攻破部分城牆，材料+${g.granted}，再備戰`);
   });
   panel.querySelectorAll("[data-adv101]").forEach(b => b.onclick = () => advStart(b.dataset.adv101));
+  panel.querySelectorAll("[data-wild104]").forEach(b => b.onclick = () => wildStart104(+b.dataset.wild104));
+  on("#wildScout104", () => { const sup=wildSupplyNow104();
+    if(sup.n<2) return render("補給唔夠偵察（要2）");
+    sup.n-=2; st.wild104.supply=sup; st.wild104.scoutSlot=wildSlot104(Date.now()); save94(); render("🔭偵察完成，全部遠征節點揭開"); });
   on("#mutate94", () => { const wait=MUTATE_CD_MS-(Date.now()-(st.lastMutateAt||0));
     if (wait>0) return render(`異變冷卻中：測試階段現代2日一次，仲要等約${Math.ceil(wait/3600000)}小時`);
     const m = mutateGenome(st.ore, "mut94", "ore1", ++st.gen, 0.02); st.ore = m.genome; st.lastMutateAt=Date.now(); save94();
