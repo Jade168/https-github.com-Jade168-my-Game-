@@ -316,7 +316,7 @@ function decorateIsland(group, rawPlanet) {
     const ridge = box(0.22, 0.18, 3.9, trimMat, true); // 屋脊
     ridge.position.y = 4.38; h.add(ridge);
     if (season.roofSnow) { // P1 冬天：雪屋頂＋屋簷雪邊＋冰柱，唔改屋結構／碰撞
-      const snowMat = toon(0xffffff);
+      const snowMat = toon(0xaebfd6); // v99 雪堆藍灰壓暗，唔同白髮/雪地撞成一片
       const snowRoof = gableRoof(4.32, 1.82, 3.92, snowMat);
       snowRoof.position.y = 2.72; snowRoof.scale.set(1, 0.72, 1); h.add(snowRoof);
       const snowRidge = box(0.42, 0.22, 4.0, snowMat, true);
@@ -647,6 +647,51 @@ function decorateIsland(group, rawPlanet) {
   for (const nm of ["cottage", "pine", "shrub"]) { // v83 Bob裝飾各一個InstancedMesh
     const inst = makeInstanced83(nm, bobT83[nm]);
     if (inst) decor.add(inst);
+  }
+  // v99 裝飾環 r24–42：舊裝飾只到r22，領土擴到44外圈係一片空雪。雪松/灌木/岩石
+  // 全部 InstancedMesh（Bob模型優先，未載完用錐體/岩石後備，重建時自動換Bob）。
+  // 用獨立種子，唔郁現有佈置同粒子RNG順序；純裝飾唔加碰撞。
+  {
+    let seed99 = 99099;
+    const rnd99 = () => { seed99 = Math.imul(seed99 ^ (seed99 >>> 15), 2246822507); seed99 ^= seed99 >>> 13; return ((seed99 ^= seed99 >>> 16) >>> 0) / 4294967296; };
+    const ring99 = (n, r0, r1) => Array.from({ length: n }, () => {
+      const a = rnd99() * Math.PI * 2, r = r0 + rnd99() * (r1 - r0);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      return { x, y: heightAt(x, z), z, rot: rnd99() * Math.PI * 2, r };
+    });
+    const pines99 = ring99(36, 24, 42).map(t => ({ ...t, s: 3.4 + rnd99() * 1.6 })); // 疏啲細啲：r24-42係可玩領土，唔好成屏樹冠擋主角
+    const shrubs99 = ring99(36, 24, 42).map(t => ({ ...t, s: 1.5 + rnd99() * 0.9 }));
+    const rocks99 = ring99(30, 24, 42);
+    decor.userData.ring99 = { pine: pines99.length, shrub: shrubs99.length, rock: rocks99.length, rMin: 24, rMax: 42 };
+    const pineInst99 = makeInstanced83("pine", pines99);
+    if (pineInst99) { pineInst99.name = "v99_ring_pine"; decor.add(pineInst99); }
+    else { // 後備：兩層錐+幹，各一個InstancedMesh
+      const dummy99 = new THREE.Object3D();
+      const cone99 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 3.4, 8), painted(season.leafDark, "leaf"), pines99.length);
+      const cone299 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85, 2.4, 8), painted(season.leaf[0], "leaf"), pines99.length);
+      const trunk99 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.22, 1.1, 7), trunkMat, pines99.length);
+      pines99.forEach((t, i) => { const k = t.s / 5.2;
+        dummy99.rotation.set(0, t.rot, 0); dummy99.scale.setScalar(k);
+        dummy99.position.set(t.x, t.y + 2.35 * k, t.z); dummy99.updateMatrix(); cone99.setMatrixAt(i, dummy99.matrix);
+        dummy99.position.set(t.x, t.y + 3.9 * k, t.z); dummy99.updateMatrix(); cone299.setMatrixAt(i, dummy99.matrix);
+        dummy99.position.set(t.x, t.y + 0.55 * k, t.z); dummy99.updateMatrix(); trunk99.setMatrixAt(i, dummy99.matrix); });
+      for (const m99 of [cone99, cone299, trunk99]) { m99.instanceMatrix.needsUpdate = true; m99.castShadow = true; m99.name = "v99_ring_pine_fallback"; decor.add(m99); }
+    }
+    const shrubInst99 = makeInstanced83("shrub", shrubs99);
+    if (shrubInst99) { shrubInst99.name = "v99_ring_shrub"; decor.add(shrubInst99); }
+    else {
+      const dummy99 = new THREE.Object3D();
+      const shrub99 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.75, 1), painted(season.leaf[0], "leaf"), shrubs99.length);
+      shrubs99.forEach((t, i) => { dummy99.rotation.set(0, t.rot, 0); dummy99.scale.set(t.s, t.s * 0.72, t.s);
+        dummy99.position.set(t.x, t.y + 0.45 * t.s, t.z); dummy99.updateMatrix(); shrub99.setMatrixAt(i, dummy99.matrix); });
+      shrub99.instanceMatrix.needsUpdate = true; shrub99.castShadow = true; shrub99.name = "v99_ring_shrub_fallback"; decor.add(shrub99);
+    }
+    { const dummy99 = new THREE.Object3D();
+      const rock99 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.7, 0), painted(0x71809a, "rock"), rocks99.length); // v99 藍灰岩同雪地拉開對比
+      rocks99.forEach((t, i) => { const k = 0.7 + rnd99() * 1.3;
+        dummy99.rotation.set(rnd99() * 0.6, t.rot, rnd99() * 0.6); dummy99.scale.set(k, k * 0.75, k);
+        dummy99.position.set(t.x, t.y + 0.28 * k, t.z); dummy99.updateMatrix(); rock99.setMatrixAt(i, dummy99.matrix); });
+      rock99.instanceMatrix.needsUpdate = true; rock99.castShadow = true; rock99.receiveShadow = true; rock99.name = "v99_ring_rock"; decor.add(rock99); }
   }
   // v87 水晶簇收細兼避開出生點/開場鏡頭：舊版前景一支巨大藍錐遮畫面，
   // 同全場風格唔夾。而家細簇三支、半埋地、遠離中心，做遠景點綴。

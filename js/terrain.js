@@ -118,7 +118,7 @@ function paintVertexColors(geo, planet, heightAt, seed) {
     : base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
   const rock = base.clone().lerp(new THREE.Color(0x8a7f70), 0.6).lerp(new THREE.Color(0x000000), 0.15);
   const dirt = new THREE.Color(planet.season === "winter" ? 0x9db9d9 : planet.season === "autumn" ? 0xa66a36 : 0xc9a06b); // v87 壓實雪路偏藍
-  const sand = new THREE.Color(planet.season === "winter" ? 0xe8f3fb : 0xd9c08a);
+  const sand = new THREE.Color(planet.season === "winter" ? 0xc7d7ea : 0xd9c08a); // v99 島緣雪唔再近白
   // v32 花田色板/強度逐季（seasons.js flowers/flowerStrength；冬只有淡色雪地花斑）
   const sd = planet.seasonDef || {};
   const flowerCols = (sd.flowers || [0xe89bb8, 0xf2d06b, 0xf5f0e6, 0xb9a7e6]).map(c => new THREE.Color(c));
@@ -170,7 +170,7 @@ function groundTexture87(planet) {
   const x = cv.getContext("2d");
   let seed = 87; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const winter = planet.season === "winter";
-  x.fillStyle = winter ? "#f4f8fd" : "#ffffff"; x.fillRect(0, 0, S, S);
+  x.fillStyle = winter ? "#d7e3f0" : "#ffffff"; // v99 雪面貼圖壓暗藍灰 x.fillRect(0, 0, S, S);
   const blobCols = winter
     ? ["rgba(122,150,205,.20)", "rgba(155,140,205,.16)", "rgba(190,214,240,.28)", "rgba(255,255,255,.35)"]
     : ["rgba(120,90,40,.10)", "rgba(255,255,230,.16)", "rgba(70,110,60,.10)", "rgba(255,240,200,.14)"];

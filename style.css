@@ -850,3 +850,15 @@ body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer
 /* v97直屏閃避唔遮離開/HUD */
 #arenaHud63{position:absolute;z-index:5}
 @media (max-width:520px){#arenaDash63{width:76px;height:76px}#arenaBtns78{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
+
+/* v99 UI：下一步/資源貼最頂（頂欄正下方成組，唔再112/162不上不下）；助手下移避開資源列 */
+#nextTask68{top:calc(54px + env(safe-area-inset-top,0px));left:8px;right:auto;transform:none;
+  width:calc(100vw - 142px);max-width:calc(100vw - 142px);text-align:center;box-sizing:border-box}
+#resBar68{top:calc(104px + env(safe-area-inset-top,0px));left:8px;right:auto;transform:none}
+#assistantPanel{top:calc(144px + env(safe-area-inset-top,0px))}
+#coreBtn{top:calc(54px + env(safe-area-inset-top,0px))}
+#camReset99{font-size:24px}
+@media (max-height:500px){
+  #assistantPanel{top:calc(142px + env(safe-area-inset-top,0px))}
+  #nextTask68{width:calc(100vw - 142px)}
+}

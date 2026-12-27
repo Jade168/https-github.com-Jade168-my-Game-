@@ -11,13 +11,13 @@ export const SEASON_ORDER = ["winter", "spring", "summer", "autumn"];
 export const SEASONS = {
   winter: {
     id: "winter", label: "冬天", emoji: "❄️",
-    sky: "#7fb0dc", horizon: "#d7e7f6", ground: "#dfeaf6", groundSide: "#c3d5ea", // v87 天空/雪地壓暗，白髮唔撞白天
-    accent: "#7fb6d9", fog: "#e6f0fa",
+    sky: "#6f9fc8", horizon: "#c3d6ea", ground: "#a9bed4", groundSide: "#869cba", // v99 雪地再壓暗藍灰，白髮/金框/黑影都有對比，唔再一片白
+    accent: "#5f96c4", fog: "#c9daec",
     treeline: [0x496b84, 0x7193b4, 0xa9c3dc],
     treeMix: { pine: 0.72, sakura: 0.04, leaf: 0.24 },
     leaf: [0x2f6b57, 0x3d7d64, 0x9fc9d8], leafDark: 0x274f49, leafLight: 0xdff2fb,
     flowerCount: 10, grassCount: 70, grassTint: 0xcfe2ee,
-    light: { sun: 0xfff1dd, sunI: 3.1, elev: 13, azim: -18, hemiSky: 0xcfe0ff, hemiGround: 0x8a7bb8, hemiI: 1.5, rim: 0xa9c6ff, rimI: 0.75, fogNear: 34, fogFar: 125, horizonWarm: 0xffd9b0, exposure: 0.70, skyTopMul: 0.62, cloudTint: 0xeaf2ff }, // v87 降曝光/天頂加深
+    light: { sun: 0xfff1dd, sunI: 2.9, elev: 25, azim: -18, hemiSky: 0xbdd2f2, hemiGround: 0x6f6396, hemiI: 1.35, rim: 0xa9c6ff, rimI: 0.75, fogNear: 34, fogFar: 125, horizonWarm: 0xffd9b0, exposure: 0.66, skyTopMul: 0.58, cloudTint: 0xdce9f7 }, // v99 冬天仰角13→25°，影長約2.1倍身高（≤2.5），唔再長影冚地
     flowers: [0xffffff, 0xdceeff, 0xffd6e8, 0xb9a7e6], flowerStrength: 0.25,
     particle: { kind: "snow", count: 900, color: 0xffffff, size: 0.14, fall: 1.15, sway: 0.55 },
     roofSnow: true, groundSnow: true

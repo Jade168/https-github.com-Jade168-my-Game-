@@ -17,7 +17,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xffe3bb, 60, 240); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1200);
-camera.position.set(3.6, 3.4, 6.2); // 第 1 步：預設拉近（有效距離約 7.4，之前約 11.9，公仔大返約 1.6 倍）
+camera.position.set(4.2, 5.2, 15.4); // v99 出生點(0,7)全身跟隨：距離約10、俯角約65°，唔再貼頭頂/只見頭
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
@@ -36,10 +36,48 @@ controls.dampingFactor = 0.08;
 controls.enableZoom = true;              // 雙指／滾輪縮放
 controls.zoomSpeed = 1.15;
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-controls.minDistance = 3;
+controls.minDistance = 5; // v99 跟隨最近5，唔再貼到只見頭頂
 controls.maxDistance = 95; // v49 城市總覽：拉遠睇晒大城（島直徑96）
-controls.maxPolarAngle = Math.PI * 0.49;
-controls.target.set(0, 1.4, 0);
+// v99 相機分模式：跟隨（距離≤14）俯角polar夾50–75°睇全身；總覽（≥20）放開8–88°；中間平滑過渡唔跳
+const CAM99 = { followMin: 50, followMax: 75, overMin: 8, overMax: 88, blendFrom: 14, blendTo: 20, targetOff: 1.0 };
+controls.minPolarAngle = THREE.MathUtils.degToRad(CAM99.followMin);
+controls.maxPolarAngle = THREE.MathUtils.degToRad(CAM99.followMax);
+controls.target.set(0, 1.0, 7); // v99 目標=主角+1.0（腰胸之間），全身入鏡唔切腳
+const camDist99 = () => (window.innerHeight > window.innerWidth ? 9.5 : 8.5); // v99 直屏9.5（9–10內）
+function resetCamera99() {
+  const a = avatar ? avatar.position : { x: 0, y: world && world.heightAt ? world.heightAt(0, 7) : 0, z: 7 };
+  controls.target.set(a.x, a.y + CAM99.targetOff, a.z);
+  let dx = camera.position.x - a.x, dz = camera.position.z - a.z;
+  const hl = Math.hypot(dx, dz);
+  if (hl < 0.5) { dx = 0.45; dz = 0.89; } else { dx /= hl; dz /= hl; }
+  const d = camDist99(), polar = THREE.MathUtils.degToRad(62);
+  camera.position.set(a.x + dx * Math.sin(polar) * d, a.y + CAM99.targetOff + Math.cos(polar) * d, a.z + dz * Math.sin(polar) * d);
+  controls.update();
+}
+window.__aenoResetCam99 = resetCamera99;
+function updateCameraMode99() {
+  if (FACE_CAM) return; // 驗收正面鏡唔受跟隨俯角夾
+  const d = camera.position.distanceTo(controls.target);
+  const t = THREE.MathUtils.clamp((d - CAM99.blendFrom) / (CAM99.blendTo - CAM99.blendFrom), 0, 1);
+  const lerp = (a, b) => a + (b - a) * t;
+  controls.minPolarAngle = THREE.MathUtils.degToRad(lerp(CAM99.followMin, CAM99.overMin));
+  controls.maxPolarAngle = THREE.MathUtils.degToRad(lerp(CAM99.followMax, CAM99.overMax));
+  // v99 自己再夾一次polar：OrbitControls damping/瞬移鏡頭嗰幀未必即刻夾返（實玩量到polar0.1），
+  // 跟隨模式唔可以俾玩家拖到正上方只見頭頂；總覽先放開。
+  { const off0 = camera.position.clone().sub(controls.target);
+    const sph = new THREE.Spherical().setFromVector3(off0);
+    const phi = THREE.MathUtils.clamp(sph.phi, controls.minPolarAngle, controls.maxPolarAngle);
+    if (Math.abs(phi - sph.phi) > 0.0001) { sph.phi = phi;
+      camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
+      camera.lookAt(controls.target); } }
+  const off = camera.position.clone().sub(controls.target);
+  window.__aenoCam99 = { mode: t < 0.5 ? "follow" : "overview", dist: +off.length().toFixed(2),
+    polarDeg: +(THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(off.y / Math.max(d, 0.001), -1, 1)))).toFixed(1),
+    minPolarDeg: +THREE.MathUtils.radToDeg(controls.minPolarAngle).toFixed(1),
+    maxPolarDeg: +THREE.MathUtils.radToDeg(controls.maxPolarAngle).toFixed(1),
+    minDistance: controls.minDistance,
+    targetOff: avatar ? +(controls.target.y - avatar.position.y).toFixed(2) : null };
+}
 renderer.domElement.style.touchAction = "none";
 
 // 鏡頭縮放掣（＋拉近／－拉遠）：直接改鏡頭同目標嘅距離，跟隨邏輯會保留呢個距離
@@ -53,6 +91,8 @@ const zoomInBtn = document.getElementById("zoomIn");
 const zoomOutBtn = document.getElementById("zoomOut");
 if (zoomInBtn) zoomInBtn.addEventListener("click", () => dollyBy(0.75));
 if (zoomOutBtn) zoomOutBtn.addEventListener("click", () => dollyBy(1.33));
+const camResetBtn99 = document.getElementById("camReset99");
+if (camResetBtn99) camResetBtn99.addEventListener("click", () => resetCamera99()); // v99 重置鏡頭掣（⌂）
 
 // 光源（第 1 步動漫色板：暖太陽＋粉藍天光／粉紅地光，陰影帶色）
 const hemi = new THREE.HemisphereLight(PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity);
@@ -61,13 +101,13 @@ const key = new THREE.DirectionalLight(PALETTE.sun, PALETTE.sunIntensity);
 key.position.set(SUN_DIR.x * 40, SUN_DIR.y * 40, SUN_DIR.z * 40); // 第 5 輪新第 1 步：暖斜陽 16° 側光（+X 方向），長影先令山丘／樹冠讀得出明暗面
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.left = -30;
-key.shadow.camera.right = 30;
-key.shadow.camera.top = 30;
-key.shadow.camera.bottom = -30;
+key.shadow.camera.left = -18; // v99 影盒±18跟主角（舊±30固定原點，行遠就冇影/影糊）
+key.shadow.camera.right = 18;
+key.shadow.camera.top = 18;
+key.shadow.camera.bottom = -18;
 key.shadow.camera.far = 90;
 key.shadow.bias = -0.0006;
-scene.add(key);
+scene.add(key); scene.add(key.target); // v99 影盒目標跟主角要入場景先更新
 const rim = new THREE.DirectionalLight(PALETTE.rim, PALETTE.rimIntensity);
 rim.position.set(-14, 8, -10);
 scene.add(rim);
@@ -355,7 +395,7 @@ function updatePetFollow(dt, t) {
 
 function updateCameraFollow(dt) {
   if (!avatar) return;
-  _desiredTarget.set(avatar.position.x, avatar.position.y + 1.35, avatar.position.z);
+  _desiredTarget.set(avatar.position.x, avatar.position.y + CAM99.targetOff, avatar.position.z); // v99 +1.0全身
   _prevTarget.copy(controls.target);
   controls.target.lerp(_desiredTarget, Math.min(1, dt * 6));
   _targetDelta.subVectors(controls.target, _prevTarget);
@@ -365,6 +405,13 @@ function updateCameraFollow(dt) {
   const td = Math.hypot(controls.target.x, controls.target.z);
   if (td > ISLAND_R + 3) { controls.target.x *= (ISLAND_R + 3) / td; controls.target.z *= (ISLAND_R + 3) / td; }
   controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, Math.max(6, avatar.position.y + 2)); // v74 城牆上鏡頭跟到
+  // v99 太陽影盒跟主角：中心吸附0.25格防影邊閃，太陽方向跟季節（冬天仰角25°影長≤2.5倍）
+  { const sx = Math.round(avatar.position.x * 4) / 4, sz = Math.round(avatar.position.z * 4) / 4;
+    const sd = (world && world.sunDir) || SUN_DIR;
+    key.target.position.set(sx, avatar.position.y, sz);
+    key.position.set(sx + sd.x * 40, avatar.position.y + sd.y * 40, sz + sd.z * 40);
+    key.target.updateMatrixWorld();
+    window.__aenoShadow99 = { cx: sx, cz: sz, half: 18, sunElevDeg: +THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(sd.y, -1, 1))).toFixed(1) }; }
   if (FACE_CAM) {
     // 驗收鉤子：鏡頭企喺主角正面 4.2 米外、1.9 米高，主角行過嚟都保持正面
     const fwd = new THREE.Vector3(Math.sin(avatar.rotation.y), 0, Math.cos(avatar.rotation.y));
@@ -390,8 +437,7 @@ function animate() {
       || !Number.isFinite(tp.x) || !Number.isFinite(tp.y) || !Number.isFinite(tp.z)) {
       console.warn("[aeno] 位置數值異常，已重置返出生點");
       avatar.position.set(0, world && world.heightAt ? world.heightAt(0, 7) : 0, 7);
-      controls.target.set(0, 1.4, 0);
-      camera.position.set(3.6, 3.4, 6.2);
+      resetCamera99(); // v99 異常重置返全身跟隨鏡頭
     }
   }
   if (world && world.stars) world.stars.rotation.y = t * 0.012;
@@ -399,7 +445,7 @@ function animate() {
   if (world && world.decor && world.decor.userData.update) world.decor.userData.update(dt, t);
   window.__aenoSeason = world && world.season ? world.season.id : ""; // 新第 3 步：積雲漂移＋billboard（舊成組旋轉已換走）
   director.beforeControls();
-  if (!director.active) controls.update();
+  if (!director.active) { updateCameraMode99(); controls.update(); updateCameraMode99(); } // v99 先按距離定模式限俯角，再controls，後再夾polar（瞬移/拉遠都即刻生效，總覽唔俾跟隨下限黏住）
   director.update(dt, t);
   // 第 8 輪 v27：鏡頭唔可以攝入地形／跌穿地面——企喺鏡頭腳下地形之上 0.4（山丘最高約 2.5，鏡頭最低 0.6）
   if (world && world.heightAt) {
@@ -452,6 +498,7 @@ createPlayer().then(ctl => {
   ctl.object.rotation.y = Math.PI; // 面向島中心
   scene.add(ctl.object);
   avatar = ctl.object;
+  resetCamera99(); // v99 主角載入即全身跟隨（直屏9.5、目標+1.0）
   placePet();
   // 驗收鉤子 ?emotetest=1：載入後自動打招呼（hold 9 秒，平台包絡）＋每 12 秒重播一次，
   // 畀靜態截圖捉到笑容／點頭一刻；畫面左下角 overlay 列出 VRM 表情名，定位 run#4 笑容失效原因。

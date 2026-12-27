@@ -63,7 +63,7 @@ function drawBeasts96(t){ document.querySelectorAll(".beast96").forEach(cv=>{ co
 function startBeastAnim96(){ cancelAnimationFrame(raf96); if(matchMedia("(prefers-reduced-motion: reduce)").matches){ drawBeasts96(0); cancelAnimationFrame(raf96); return; } raf96=requestAnimationFrame(drawBeasts96); }
 
 const css = document.createElement("style");
-css.textContent = `#btnDefense94{position:fixed;left:10px;bottom:calc(198px + env(safe-area-inset-bottom,0px));z-index:62;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
+css.textContent = `#btnDefense94{position:fixed;right:10px;top:calc(372px + env(safe-area-inset-top,0px));/*v99 右邊掣柱（領取/語音/密鑰之下），唔遮左邊搖桿、唔撞中間黑影提示*/z-index:62;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
 #panel94{position:fixed;inset:auto 6px 6px 6px;height:25dvh;max-height:25dvh;overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
 #panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:10px 12px;margin:4px;min-height:48px;font-size:15px}
 #panel94 .tabs94{position:sticky;top:-10px;background:rgba(10,16,36,.98);padding:6px 0;z-index:2}
@@ -72,21 +72,33 @@ css.textContent = `#btnDefense94{position:fixed;left:10px;bottom:calc(198px + en
 #panel94 .beast96{width:100%;height:46px;display:block;background:#0d1738;border-radius:8px}
 #panel94 .dir{display:inline-block;width:47%;vertical-align:top;background:#16224a;border-radius:10px;padding:6px;margin:2px;box-sizing:border-box}
 #panel94 h3{margin:10px 0 4px;color:#ffd166}body.sheet-open #btnDefense94,body.placing59 #btnDefense94,body.arena-open82 #btnDefense94{visibility:hidden;pointer-events:none}
-@media (max-height:500px){#btnDefense94{bottom:calc(152px + env(safe-area-inset-bottom,0px))}}`;
+#btnByok99{position:fixed;right:10px;top:calc(316px + env(safe-area-inset-top,0px));z-index:62;min-height:48px;background:#3b2a63;color:#fff;border:2px solid #b9a7e6;border-radius:999px;padding:10px 14px;font-size:15px;font-weight:800;box-shadow:0 4px 16px rgba(90,60,180,.45)}
+body.sheet-open #btnByok99,body.placing59 #btnByok99,body.arena-open82 #btnByok99{visibility:hidden;pointer-events:none}
+@media (max-height:500px){#btnDefense94{left:10px;right:auto;top:auto;bottom:calc(258px + env(safe-area-inset-bottom,0px))}#btnByok99{top:calc(150px + env(safe-area-inset-top,0px));right:132px}}/*v99 橫屏：城防掣258起唔遮搖桿；密鑰掣放領取掣左邊，唔撞右邊縮放掣*/`;
 document.head.appendChild(css);
 const btn = document.createElement("button");
 btn.id = "btnDefense94"; btn.textContent = "🛡️城防·遠征";
+const btnByok99 = document.createElement("button"); // v99 Peter搵唔到密鑰位：主畫面常駐明顯入口
+btnByok99.id = "btnByok99"; btnByok99.textContent = "🔑AI API密鑰";
+btnByok99.setAttribute("aria-label", "AI API密鑰設定（遮掩，只存本機）");
 const panel = document.createElement("div"); panel.id = "panel94";
-document.body.append(btn, panel);
-btn.style.display = "none";
+document.body.append(btn, btnByok99, panel);
+btn.style.display = "none"; btnByok99.style.display = "none";
 setInterval(() => { const hud = document.getElementById("hud");
   btn.style.display = hud && !hud.classList.contains("hidden") ? "" : "none";
+  btnByok99.style.display = btn.style.display;
+  try { const has99 = !!JSON.parse(localStorage.getItem("aeno_byok98") || "null")?.key;
+    btnByok99.textContent = has99 ? "🔑AI API密鑰✓" : "🔑AI API密鑰"; } catch {} // 只顯示有冇存，唔顯示密鑰內容
   if (panel.style.display === "block") { preGrant98(); const el = panel.querySelector("#matLine94");
     if (el) el.textContent = matLine98(); } }, 800); // v98面板材料即時同步共用池
 addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return;
   try { const inc = JSON.parse(e.newValue); if (inc && typeof inc === "object") { st = inc; st.eco = cleanEco98(st.eco, dayKey());
     if (panel.style.display === "block") render(); } } catch {} });
 btn.onclick = () => { panel.style.display = panel.style.display === "block" ? "none" : "block"; render(); };
+// v99 密鑰入口統一開AI頁：主畫面掣/總控/助手設定都行呢度，唔使入城防逐頁搵
+function openByok99() { tab94 = "ai"; panel.style.display = "block"; panel.scrollTop = 0; render(); } // 62dvh由頂顯示：供應商/Endpoint/Model/密鑰一次見晒
+window.__aenoOpenByok99 = openByok99;
+btnByok99.onclick = openByok99;
 
 let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏
 const BYOK_KEY98 = "aeno_byok98"; // 玩家自己金鑰只存本機獨立key,唔入st/匯出/同步/log
@@ -103,9 +115,10 @@ function oreInfo() {
   return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
 }
 function render(msg = "") {
+  panel.style.height = panel.style.maxHeight = tab94 === "ai" ? "62dvh" : "25dvh"; // v99 密鑰頁拉高，輸入框即刻見到唔使碌住搵
   preGrant98(); const w = curWave;
   const byok = loadByok98();
-  panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["exp","遠征"],["gather","採集"],["dna","DNA"],["ai","🤖AI指揮官"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
+  panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["exp","遠征"],["gather","採集"],["dna","DNA"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
   <div id="matLine94">${matLine98()}</div></div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
   ${tab94==="defense" ? `<h3>城防（4方位，CP ${cpUsed()}/${CP_MAX}，剩${CP_MAX-cpUsed()}）</h3>` : ""}
   ${tab94!=="defense" ? "" : w ? w.dirs.map(d => `<span class="dir">${DIRS[d.dir]}<div style="font-size:20px;line-height:1.3">${beastRow(d)}</div>威脅${d.threat} 陸${d.ground} 攻城${d.siege} 飛行${d.flyer} 治療${d.healer}<br>
@@ -128,15 +141,15 @@ function render(msg = "") {
   <button id="socket94" ${st.ore ? "" : "disabled"}>${st.socketed ? "拆下精石" : "鑲入武器"}</button>
   <div style="opacity:.7">材料唔兌換 AENO；真 AENO 仍 0（安全套最後）。城防存檔同主存檔一齊重置。</div>
   <button id="export94">📋複製城防存檔(匯出備份，唔含AI金鑰)</button>` : ""}
-  ${tab94==="ai" ? `<h3>🤖 用你自己嘅AI做指揮官（BYOK）</h3>
-  <div>金鑰只存呢部機瀏覽器，唔上傳我哋伺服器、唔入存檔匯出。建議要經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO。冇金鑰用內置指揮官照得。</div>
+  ${tab94==="ai" ? `<h3>🔑 AI API密鑰（用你自己嘅AI做指揮官）</h3>
+  <div>揀供應商→貼密鑰→撳儲存。遮掩顯示、只存本機，唔上傳/唔入存檔匯出。</div>
   <label>供應商 <select id="byokProvider98">${Object.entries(BYOK_PRESETS98).map(([id,p])=>`<option value="${id}" ${byok?.provider===id?"selected":""}>${p.label}</option>`).join("")}</select></label><br>
+  <label>AI API密鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"已存 ••••"+byok.key.slice(-4)+"（遮掩，留空唔改）":"貼上你嘅AI API密鑰"}"></label><br>
+  <button id="byokSave98">💾儲存AI API密鑰（遮掩·只存本機）</button><button id="byokClear98">🗑️清除密鑰</button><br>
   <label>Endpoint <input id="byokEndpoint98" size="38" value="${byok?.endpoint||BYOK_PRESETS98.google.endpoint}"></label><br>
   <label>Model <input id="byokModel98" size="24" value="${byok?.model||BYOK_PRESETS98.google.model}"></label><br>
-  <label>API金鑰 <input id="byokKey98" type="password" autocomplete="off" placeholder="${byok?.key?"已存 ••••"+byok.key.slice(-4)+"（留空唔改）":"貼上你嘅金鑰"}"></label><br>
-  <button id="byokSave98">💾儲存金鑰(只存本機)</button><button id="byokClear98">🗑️清除金鑰</button>
   <button id="byokAsk98" ${byok?.key?"":"disabled"}>🤖用我嘅AI俾城防建議</button>
-  ${byok?.key?"":"<div>未存金鑰：去城防頁用「內置指揮官建議」照玩。</div>"}` : ""}`;
+  <div style="opacity:.75">建議經命令驗證器（CP上限/合法命令）先執行，AI改唔到存檔/AENO；冇密鑰用內置指揮官照玩。</div>` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
@@ -154,8 +167,8 @@ function render(msg = "") {
       return render("Endpoint要https://（唔好將金鑰送去唔加密地址）");
     try { localStorage.setItem(BYOK_KEY98, JSON.stringify({ provider: panel.querySelector("#byokProvider98").value, endpoint, model, key })); }
     catch { return render("儲存失敗：瀏覽器唔俾本機儲存"); }
-    render("金鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
-  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} render("金鑰已清除"); });
+    btnByok99.textContent = "🔑AI API密鑰✓"; render("AI API密鑰已存本機（遮掩顯示，唔入存檔匯出）"); });
+  on("#byokClear98", () => { try { localStorage.removeItem(BYOK_KEY98); } catch {} btnByok99.textContent = "🔑AI API密鑰"; render("AI API密鑰已清除"); });
   on("#byokAsk98", async () => { const cfg = loadByok98();
     if (!cfg?.key) return render("未存金鑰，用內置指揮官照玩");
     if (!curWave) { tab94 = "defense"; return render("先喺城防頁撳「備戰：睇預警」，再用AI建議"); }
