@@ -4,6 +4,6 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/defense.test.mjs tests/foundation.test.mjs tests/v99.test.mjs tests/v101.test.mjs tests/v102.test.mjs tests/v103.test.mjs tests/v104.test.mjs tests/v105.test.mjs tests/v106.test.mjs tests/v107.test.mjs tests/v108.test.mjs tests/v109.test.mjs tests/v110.test.mjs tests/v111.test.mjs"
+    "test": "node --test tests/defense.test.mjs tests/foundation.test.mjs tests/v99.test.mjs tests/v101.test.mjs tests/v102.test.mjs tests/v103.test.mjs tests/v104.test.mjs tests/v105.test.mjs tests/v106.test.mjs tests/v107.test.mjs tests/v108.test.mjs tests/v109.test.mjs tests/v110.test.mjs tests/v111.test.mjs tests/v112.test.mjs"
   }
 }

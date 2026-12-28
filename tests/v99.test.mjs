@@ -14,7 +14,7 @@ test("v99 相機：跟隨polar50-75、總覽放開、直屏9.5、目標+1.0、mi
   assert.match(main, /controls\.minDistance = 5/);
   assert.match(main, /resetCamera99/);
   assert.match(index, /id="camReset99"/);
-  assert.match(index, />v111</);
+  assert.match(index, />v112</);
 });
 
 test("v99 冬天太陽仰角25°影長≤2.5倍、影盒±18跟主角", () => {
@@ -69,7 +69,7 @@ test("v99 AI API密鑰入口：主畫面常駐+總控+助手，遮掩只存本�
 });
 
 test("v99 audit: arena novice protection 60s + survival grade + simple settle", () => {
-  assert.match(core, /novice99=st\.plays<=3/);
+  assert.match(core, /novice99=\(st\.plays\|\|0\)<3/);
   assert.match(core, /arena\.novice99&&arena\.elapsed<60&&h\.hp-dmg<1/);
   assert.match(core, /Math\.floor\(survival99\/6\)/);
   assert.match(core, /存活 <b>/);

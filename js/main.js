@@ -13,7 +13,7 @@ import { handlers, startTicking } from "./game.js";
 import { createPostFX } from "./postfx.js";
 import { createDirector } from "./cinematic.js";
 
-const scene = new THREE.Scene();
+const scene = new THREE.Scene(); scene.background=new THREE.Color(0x9fc7e8); // v112 context/postfx異常都唔好黑底
 scene.fog = new THREE.Fog(0xffe3bb, 60, 240); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1200);
@@ -28,6 +28,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.62; // v95 降過曝 // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
 renderer.domElement.id="sceneCanvas95"; document.body.appendChild(renderer.domElement);
+renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();window.__aenoCtxLost112=true;console.warn("[aeno] WebGL context lost,等恢復");});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{window.__aenoCtxLost112=false;try{fx.setQuality("low",false);}catch{} onResize(); console.info("[aeno] WebGL context已恢復,重建後期");});
 const fx = createPostFX(renderer, scene, camera);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -421,7 +423,7 @@ function updateCameraFollow(dt) {
 
 function animate() {
   requestAnimationFrame(animate);
-  if (document.getElementById("arenaWrap63") || document.getElementById("tideWrap")) return; // v63 全屏射擊場/獸潮時停3D渲染，手機唔卡、唔燒電
+  if (document.getElementById("arenaWrap63") || document.getElementById("tideWrap") || document.getElementById("wildWrap104")) return; // v112野外overlay開住停主渲染,唔雙倍GPU // v63 全屏射擊場/獸潮時停3D渲染，手機唔卡、唔燒電
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.getElapsedTime();
   updateMovement(dt);

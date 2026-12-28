@@ -227,9 +227,13 @@ function load(){ let parsed=null;
   const _before47={res:{...S.res},built:S.assistant.built,up:S.assistant.upgraded,explored:(S.territory.explored||[]).length,owned:(S.territory.owned||[]).length};
   if(frozen){ S.frozenReturnAt=now; S.res.food=Math.min(cap(),S.res.food+200); S.res.gold+=300; S.assistant.report="離線超過14日領土已凍結保護，回歸獎勵糧+200金+300，資源重新開始"; }
   save();
-  if(mins>1){ produce(mins); assistantOffline(mins); }
-  if(mins>=10||frozen){ const gain={}; for(const k in S.res){ const d=Math.floor(S.res[k]-(_before47.res[k]||0)); if(d) gain[k]=d; }
-    S.offline47={settlementId:S.settlementId,mins:Math.round(mins),frozen,gain,built:S.assistant.built-_before47.built,
+  let _gross112={...S.res};
+  if(mins>1){ produce(mins); _gross112={...S.res}; assistantOffline(mins); }
+  if(mins>=10||frozen){ const gain={},gross112={},spent112={};
+    for(const k in S.res){ const d=Math.floor(S.res[k]-(_before47.res[k]||0)); if(d) gain[k]=d;
+      const g=Math.max(0,Math.floor(_gross112[k]-(_before47.res[k]||0))); if(g) gross112[k]=g;
+      const sp=Math.max(0,Math.floor(_gross112[k]-S.res[k])); if(sp) spent112[k]=sp; }
+    S.offline47={settlementId:S.settlementId,mins:Math.round(mins),frozen,gain,gross112,spent112,built:S.assistant.built-_before47.built,
       upgraded:S.assistant.upgraded-_before47.up,explored:(S.territory.explored||[]).length-_before47.explored,
       owned:(S.territory.owned||[]).length-_before47.owned,report:S.assistant.report||""}; }
   if(S.assistant.order&&Date.now()>=S.assistant.order.expiresAt) S.assistant.mode="stop"; // 到期保留已用紀錄，唔靠stop重置
@@ -1402,7 +1406,7 @@ async function listenSongSim(btn){ learnReset();
   const finish=()=>{ clearInterval(iv); clearTimeout(wd); stop(); songRunning55=false; learnReset(); S.learn.song=(S.learn.song||0)+1;
     const got=addMainTestPts(5,"song"); const led=issueSimAeno("song",DUR/60); save(); render(); // v64 聽歌15秒=0.25分鐘×0.05
     restoreBtn56("#coreSong","🎵聽廣告歌");
-    toast34(`🎵 廣告歌《${slot.title}》聽完（${slot.advertiser}），測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}；發行帳廣告歌路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); };
+    toast34(`🎵 廣告歌《${slot.title}》聽完（${slot.advertiser}），測試分+${Math.floor(got)}${got<5?"（今日300上限截咗）":""}；發行帳聽歌路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); };
   const endAt=Date.now()+DUR*1000;
   const iv=setInterval(()=>{ n=Math.ceil((endAt-Date.now())/1000); if(n>0){ document.querySelectorAll("#coreSong").forEach(b=>{if(document.body.contains(b))b.textContent=`🎵${slot.title} ${n}s…`;}); return; } finish(); },500);
   const wd=setTimeout(()=>{ if(songRunning55) finish(); },(DUR+10)*1000); }
@@ -1411,6 +1415,7 @@ function exchangeFragment(){ learnReset();
   if((S.learn.fragEx||0)>=20){ toast34("🧩 碎片兌換今日已20個上限（定案碎片路2.0/日）（20小時滾動窗）"); return; }
   if(S.fragments<1){ toast34("🧩 冇碎片：探索格/機器人/守城先有"); return; }
   if(testPtsDailySummary().remaining<5){ toast34("🧩 今日測試分已近300上限，唔扣碎片，聽日再兌"); return; }
+  if(previewSimAeno("fragment",1)<=0){ toast34("🧩 AENO碎片路/每日總上限已滿，唔扣碎片，聽日再兌"); return; } // v112防靜默食碎片
   S.fragments--; S.learn.fragEx=(S.learn.fragEx||0)+1;
   const got=addMainTestPts(5,"fragment"); const led=issueSimAeno("fragment",1); save(); render(); // v64 1碎片×0.1
   toast34(`🧩 碎片兌換完成：-1碎片（剩${S.fragments}），測試分+${Math.floor(got)}；發行帳碎片路入帳${led.amount}，今日已發${led.dayIssued}/${led.dayCap}，剩${led.dayRemaining}`); }
@@ -1743,10 +1748,10 @@ function updateEdgeHint47(){ if(!edgeHintEl) return;
     edgeHintKey=""; updateEdgeHint47(); }; }
 function showOffline47(){ if(!S.offline47) return; const o=S.offline47;
   const el=document.createElement("div"); el.id="offline47";
-  const gain=Object.entries(o.gain||{}).map(([k,v])=>`${(RES.find(r=>r[0]===k)||[])[2]||k}${v>0?"+":""}${v}`).join(" ")||"冇變化";
-  el.innerHTML=`<b>${o.frozen?"🧊 離線超過14日，領土凍結保護":"🌙 離線收益"}（現實${o.mins}分鐘＝${gameTimeText62(o.mins)}）</b>
-    <span>${gain}${o.built?" · 起咗"+o.built+"座":""}${o.upgraded?" · 升級"+o.upgraded+"次":""}${o.explored?" · 探索"+o.explored+"格":""}${o.owned?" · 佔領"+o.owned+"格":""}</span>
-    <span>${o.report||""}</span><button id="offlineOk">知道，一鍵收集</button>`;
+  const fmt112=obj=>Object.entries(obj||{}).map(([k,v])=>`${(RES.find(r=>r[0]===k)||[])[2]||k}${v>0?"+":""}${v}`).join(" ")||"冇";
+  el.innerHTML=`<b>${o.frozen?"🧊 離線超過14日，領土凍結保護":"🌙 離線收益已入帳"}（現實${o.mins}分鐘＝${gameTimeText62(o.mins)}）</b>
+    <span>產出 ${fmt112(o.gross112||o.gain)}${o.spent112&&Object.keys(o.spent112).length?" · 助手離線使咗 "+fmt112(o.spent112):""} · 淨入帳 ${fmt112(o.gain)}${o.built?" · 起咗"+o.built+"座":""}${o.upgraded?" · 升級"+o.upgraded+"次":""}${o.explored?" · 探索"+o.explored+"格":""}${o.owned?" · 佔領"+o.owned+"格":""}</span>
+    <span>${o.report||""}</span><button id="offlineOk">知道了（已入帳）</button>`;
   document.body.appendChild(el);
   el.querySelector("#offlineOk").onclick=()=>{ collectAll47(); el.remove(); }; }
 function showTutorial47(){ if(S.tutorialSeen) return;
@@ -1841,7 +1846,7 @@ function buildUI(){
   panel.querySelector("#qAd").onclick=e=>watchAdSim(e.currentTarget);
   panel.querySelector("#qTech").onclick=()=>openTechSheet();
   panel.querySelector("#qTidePractice").onclick=()=>startTidePractice();
-  panel.querySelector("#qArena63").onclick=()=>startArena63(); // v63 射擊場同獸潮分開，獸潮原玩法唔郁
+  panel.querySelector("#qArena63").onclick=()=>openBattlePrep112(); // v63 射擊場同獸潮分開，獸潮原玩法唔郁
   panel.querySelector("#qTerritory68").onclick=()=>toggleTerritory68();
   panel.querySelector("#qMore68").onclick=()=>{ const m=panel.querySelector("#coreMore68"); m.hidden=!m.hidden; };
   panel.querySelector("#qAdv68").onclick=()=>{ document.body.classList.toggle("show-adv68"); render(); };
@@ -1930,13 +1935,13 @@ function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(
   bar.querySelector("#mbBuild68").onclick=openBuildSheet;
   bar.querySelector("#mbList72").onclick=openList72;
   bar.querySelector("#mbTech68").onclick=()=>openTechSheet();
-  bar.querySelector("#mbBattle68").onclick=()=>startArena63();
+  bar.querySelector("#mbBattle68").onclick=()=>openBattlePrep112();
   bar.querySelector("#mbTerr68").onclick=toggleTerritory68;
   bar.querySelector("#mbMore68").onclick=openMaster74; } // v74 總控收藏所有嘢，主畫面保持乾淨
 function nextTaskGo68(){ const t=nextStep50();
   if(/研究|科技/.test(t)) return openTechSheet();
   if(/探索|擴土|佔領|領土/.test(t)) return toggleTerritory68();
-  if(/獸潮|守城|城牆/.test(t)) return hasTech("masonry")?startArena63():openBuildSheet();
+  if(/獸潮|守城|城牆/.test(t)) return hasTech("masonry")?openBattlePrep112():openBuildSheet();
   if(/招募|工人|人口/.test(t)){ closeAllSheets50(); panel.classList.add("open"); render();
     const el=panel.querySelector("#coreWorkers"); if(el) panel.scrollTop=Math.max(0,el.offsetTop-70); return; }
   if(/領|獎勵/.test(t)){ collectAll47(); return; }
@@ -1954,7 +1959,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   h.setAttribute("role","slider"); h.setAttribute("aria-label","拖拉面板高度");
   el.prepend(h);
   const key="aeno_sheet_h_"+el.id;
-  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.62,px)); // v95 面板封頂62%唔再大片黑屏遮3D
+  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.25,px)); // v112面板硬封頂1/4屏
     el.style.height=v+"px"; el.style.maxHeight=v+"px"; return v; };
   try{ const saved=+localStorage.getItem(key); if(saved>0) apply(saved); }catch{}
   let drag=null;
@@ -1966,7 +1971,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
     try{localStorage.setItem(key,Math.round(el.getBoundingClientRect().height));}catch{} };
   h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
   h.addEventListener("dblclick",()=>{ const cur=el.getBoundingClientRect().height;
-    const v=apply(cur<innerHeight*0.45?innerHeight*0.62:innerHeight*0.35);
+    const v=apply(cur<innerHeight*0.22?innerHeight*0.25:innerHeight*0.18);
     try{localStorage.setItem(key,Math.round(v));}catch{} }); }
 // ---------- v74 語音指揮助手（Peter例子：語音問「有咩建築幾多級」，對話即時彈出，唔使搵） ----------
 // 輕量方案評估：唔內置大模型（whisper/Vosk細模型都要幾十MB下載+耗電，手機網頁唔輕量）。
@@ -2162,8 +2167,9 @@ function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); co
      <button data-m74="list">🏘️ 清單·手動升級</button><button data-m74="build">🏗️ 起新建築</button></div>
    <div class="master-sec74"><b>📦 資源</b><span>🌾${Math.floor(S.res.food)} 🪵${Math.floor(S.res.wood)} 🪨${Math.floor(S.res.stone)} 🔩${Math.floor(S.res.iron)} 🪙${Math.floor(S.res.gold)} · 倉容${cap()}</span>
      <div>👥工人${S.workers}/${popCap47()} · 🏠房屋${houseCount()}幢${houseTierName61()} · 🧱城牆${Math.round(S.wallPct)}%</div></div>
-   <div class="master-sec74"><b>◈ AENO</b><span>真AENO 0（未真發行）· 模擬帳累計${f(L.totalIssued)} · 今日${f(L.dayIssued)}/${L.dayCap}</span>
-     <div class="dim74">${L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit}上限${r.cap}`).join(" · ")} · 第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()}</div></div>
+   <div class="master-sec74"><b>◈ AENO</b><span>真AENO 0（未真發行）· 模擬帳累計${f(L.totalIssued)}/20,000,000 · 今日${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)}</span>
+     <div class="dim74">${L.routes.map(r=>`${r.parentRoute?"↳":""}${r.name}${r.perUnit}/${r.unit}上限${r.cap}${r.parentRoute?"（入碎片路，碎片+射擊合計≤"+(L.routes.find(x=>x.route==="fragment")?.cap??2)+"）":""}`).join(" · ")}</div>
+     <div class="dim74">總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M…，派唔完剩額排隊尾）· 第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 射擊普通${(L.routes.find(x=>x.route==="arena")?.perUnit??0.0015)}/精英${((L.routes.find(x=>x.route==="arena")?.perUnit??0.0015)*10).toFixed(4)}/獸王${((L.routes.find(x=>x.route==="arena")?.perUnit??0.0015)*50).toFixed(4)}（自動走位減半，入碎片路）· 每日總上限${L.dayCap}，唔係11</div></div>
    <div class="master-sec74"><b>🔬 科技</b><span>已研究${techDone}/${TECHS.length}${S.research?" · 研究緊"+(TECHS.find(t=>t.id===S.research.id)?.name||""):""}</span>
      <button data-m74="tech">🔬 科技樹</button></div>
    <div class="master-sec74"><b>🎯 任務</b><span>下一步：${nextStep50()}</span>
@@ -2182,7 +2188,7 @@ function renderMaster74(){ if(!master74) return; const L=aenoLedgerSummary(); co
     master74.classList.remove("open");
     if(k==="list")openList72(); else if(k==="build")openBuildSheet();
     else if(k==="tech")openTechSheet(); else if(k==="claim")collectAll47();
-    else if(k==="terr")toggleTerritory68(); else if(k==="arena")startArena63();
+    else if(k==="terr")toggleTerritory68(); else if(k==="arena")openBattlePrep112();
     else if(k==="voice")document.getElementById("voiceBtn74")?.click();
     else if(k==="byok"){ if(window.__aenoOpenByok99)window.__aenoOpenByok99(); } // v99 總控直達密鑰頁
     else { closeAllSheets50(); panel.classList.add("open"); render();
@@ -2197,7 +2203,7 @@ function buildMaster74(){ if(master74) return;
   document.body.appendChild(master74);
   master74.querySelector("#masterClose74").onclick=()=>master74.classList.remove("open");
   makeSheetDrag74(master74); }
-function closeAllSheets50(){ if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); if(master74)master74.classList.remove("open"); document.body.classList.remove("sheet-open"); requestAnimationFrame(()=>dispatchEvent(new Event("resize"))); } // v95 閂面板觸發resize恢復3D全屏
+function closeAllSheets50(){ document.getElementById("battlePrep112")?.remove(); if(panel)panel.classList.remove("open"); if(buildSheet)buildSheet.classList.remove("open"); if(techSheet)techSheet.classList.remove("open"); if(listSheet72)listSheet72.classList.remove("open"); if(master74)master74.classList.remove("open"); document.body.classList.remove("sheet-open"); requestAnimationFrame(()=>dispatchEvent(new Event("resize"))); } // v95 閂面板觸發resize恢復3D全屏
 function openTechSheet(focusId){ renderTechSheet(focusId); closeAllSheets50();
   if(techSheet){ techSheet.classList.add("open");
     if(!focusId) techSheet.scrollTop=0;
@@ -2330,7 +2336,7 @@ function render(){ if(!panel) return;
   bodyEl.querySelectorAll("[data-ach58]").forEach(el=>el.onclick=()=>claimAch58(el.dataset.ach58));
   bodyEl.querySelectorAll("[data-daily57]").forEach(el=>el.onclick=()=>claimDaily57(el.dataset.daily57));
   const ck57=bodyEl.querySelector("#coreCheckin57"); if(ck57) ck57.onclick=claimCheckin57;
-  const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>startArena63();
+  const ar63=bodyEl.querySelector("#coreArena63"); if(ar63) ar63.onclick=()=>openBattlePrep112();
   const ch57=bodyEl.querySelector("#coreChest57"); if(ch57) ch57.onclick=claimChest57;
   bodyEl.querySelectorAll("[data-timed96]").forEach(b=>b.onclick=()=>claimTimed96(b.dataset.timed96));
   const rec47=bodyEl.querySelector("#coreRecruit"); if(rec47) rec47.onclick=recruitPop47;
@@ -2904,9 +2910,18 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   scene.add(snow);
   const heroObj=buildHero78(); scene.add(heroObj);
   return {renderer,scene,camera,heroObj,snow,season,pal}; }
+function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return;
+  const el=document.createElement("div"); el.id="battlePrep112";
+  el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;background:rgba(10,16,36,.97);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:14px;text-align:center";
+  el.innerHTML=`<b style="font-size:18px">⚔️戰鬥準備</b><div style="margin:8px 0;line-height:1.5">射擊場10分鐘：材料入每日120池，AENO模擬普通0.0015/精英0.015/獸王0.075（入碎片路）。撳開始先開局，唔會誤觸。</div>
+  <button id="battleStart112" style="min-height:52px;padding:10px 18px;border-radius:12px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);font:800 16px var(--font)">開始射擊場</button>
+  <button id="battleCancel112" style="min-height:52px;padding:10px 18px;border-radius:12px">取消</button>`;
+  document.body.appendChild(el);
+  el.querySelector("#battleCancel112").onclick=()=>el.remove();
+  el.querySelector("#battleStart112").onclick=()=>{el.remove();startArena63();}; }
 function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.body.classList.add("arena-open82");
   document.getElementById("tutorial47")?.remove(); document.getElementById("offline47")?.remove(); // v82 入射擊關建造面板同彈窗，唔同HUD重疊
-  const st=arenaEnsure63(); st.plays++; save(); const novice99=st.plays<=3; // v99新手保護:頭3局頭60秒唔死
+  const st=arenaEnsure63(); const novice99=(st.plays||0)<3; // v99新手保護:頭3局頭60秒唔死
   const wrap=document.createElement("div"); wrap.id="arenaWrap63";
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
     <div id="arenaHud63"><span id="arenaInfo63"></span>
@@ -2921,7 +2936,8 @@ function startArena63(){ if(arena||tide) return; closeAllSheets50(); document.bo
       <button id="arenaDash63">💨<small>閃避</small></button></div>
     <div id="arenaChoice63" class="hidden"></div><div id="arenaSettle78" class="hidden"></div>`;
   document.body.appendChild(wrap);
-  const view=buildArenaScene78(wrap);
+  let view; try{ view=buildArenaScene78(wrap); }catch(e){ wrap.remove(); document.body.classList.remove("arena-open82"); toast34("⚠️射擊場載入失敗，已返主場景"); return; }
+  st.plays=(st.plays||0)+1; save(); // v112建場成功先計局數
   const resize=()=>{ view.renderer.setSize(innerWidth,innerHeight);
     view.camera.aspect=innerWidth/innerHeight; view.camera.updateProjectionMatrix(); };
   resize(); addEventListener("resize",resize);
@@ -3379,7 +3395,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
   box.classList.remove("hidden");
   const cleanup=()=>{ document.body.classList.remove("arena-open82"); removeEventListener("resize",arena.resize);
     removeEventListener("keydown",arena.keyDown); removeEventListener("keyup",arena.keyUp);
-    try{ arena.view.renderer.dispose(); }catch{}
+    try{ arena.view.renderer.dispose(); arena.view.renderer.forceContextLoss?.(); }catch{} dispatchEvent(new Event("resize"));
     arena.wrap.remove(); arena=null; render(); };
   box.querySelector("#arenaLeave78").onclick=cleanup;
   box.querySelector("#arenaAgain78").onclick=()=>{ cleanup(); startArena63(); }; }

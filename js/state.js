@@ -158,7 +158,7 @@ export function issueSimAeno(route,units){ if(!_loaded) loadState(); const L=ens
  if(rate&&u>0){ const wantMicro=Math.round(Math.min(u,rate.maxUnits)*rate.perUnit*AENO_MICRO);
    const fragRate=aenoPersonalRate("fragment",L.era);
    const sharedRoom=(route==="arena"||route==="fragment")?fragRate.dailyCap-(L.issuedToday.fragment||0)-(L.issuedToday.arena||0):Infinity; // v79射擊場入碎片池，合計唔過碎片路上限
-   const roomMicro=Math.round(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
+   const roomMicro=Math.floor(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
      aenoEraQuotaRemaining(L),AENO_ISSUANCE.totalCap-L.totalIssued)*AENO_MICRO);
    granted=Math.max(0,Math.min(wantMicro,roomMicro))/AENO_MICRO; }
  L.issuedToday[route]=(L.issuedToday[route]||0)+granted; L.totalIssued+=granted;
@@ -181,7 +181,7 @@ export function previewSimAeno(route,units){ if(!_loaded) loadState(); const L=e
  const wantMicro=Math.round(Math.min(u,rate.maxUnits)*rate.perUnit*AENO_MICRO);
  const fragRate=aenoPersonalRate("fragment",L.era);
  const sharedRoom=(route==="arena"||route==="fragment")?fragRate.dailyCap-(L.issuedToday.fragment||0)-(L.issuedToday.arena||0):Infinity;
- const roomMicro=Math.round(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
+ const roomMicro=Math.floor(Math.min(rate.dailyCap-(L.issuedToday[route]||0),sharedRoom,dayCap-dayIssuedBefore,
    aenoEraQuotaRemaining(L),AENO_ISSUANCE.totalCap-L.totalIssued)*AENO_MICRO);
  return Math.max(0,Math.min(wantMicro,roomMicro))/AENO_MICRO; }
 export function aenoLedgerSummary(){ const L=ensureLedger();

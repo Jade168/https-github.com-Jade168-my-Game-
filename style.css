@@ -869,3 +869,27 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:10
 #topBar,#actionBar{visibility:visible}
 body:not(.arena-open82) #actionBar{display:flex!important}
 #sceneCanvas95{touch-action:none!important}
+
+/* v112 audit batch: panels <=1/4, top/bottom occlusion */
+#corePanel,#buildSheet,#techSheet,#listSheet72,#master74,#tutorial47,#offline47{height:25dvh!important;max-height:25dvh!important;overflow:auto!important}
+#buildSheet.open{height:25dvh!important;max-height:25dvh!important}
+#nextTask68{top:calc(66px + env(safe-area-inset-top,0px))}
+#resBar68{top:calc(116px + env(safe-area-inset-top,0px))}
+#assistantPanel{top:calc(156px + env(safe-area-inset-top,0px))}
+#coreBtn{top:calc(66px + env(safe-area-inset-top,0px))}
+#planetBar{top:calc(116px + env(safe-area-inset-top,0px))}
+.master-sec74,.master-sec74 div{overflow-wrap:anywhere;white-space:normal}
+@media (max-height:500px){
+  #claimAll73{top:calc(104px + env(safe-area-inset-top,0px))}
+  #voiceBtn74{top:calc(158px + env(safe-area-inset-top,0px))}
+  #voiceBox74{width:min(62vw,340px);bottom:calc(84px + env(safe-area-inset-bottom,0px));max-height:42dvh}
+  #tutorial47,#offline47{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+}
+
+/* v112 audit fix: tutorial/offline唔遮搖桿(移右),assistant/voice≤1/4屏 */
+#tutorial47,#offline47{left:auto!important;right:10px!important;width:min(62vw,340px)!important}
+#assistantPanel{max-height:25dvh!important;overflow:auto!important}
+#voiceBox74{max-height:25dvh!important}
+@media(min-width:701px){#planetBar{top:156px!important}}
+
+#resBar68{pointer-events:none!important}
