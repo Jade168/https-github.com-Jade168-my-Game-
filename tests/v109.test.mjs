@@ -14,14 +14,14 @@ test("v109 hunt safe: spawn far, grace+cooldown, no chain surround",()=>{
   const s=read("js/defense/live94.js");
   assert.match(s,/huntSafeUntil109:Date\.now\(\)\+HUNT109\.graceMs/); // 入場安全期
   assert.match(s,/huntSafeUntil109=Date\.now\(\)\+HUNT109\.cooldownMs/); // 戰後喘息
-  assert.match(s,/!wild104\.beast && !safe109 && rd<HUNT109\.noticeR/); // 打緊一隻其他獸唔圍埋嚟
-  assert.match(s,/!\(wild104\.roam108\|\|\[\]\)\.length/); // 採集唔再額外刷獸疊加
+  assert.match(s,/questStage123\(\)===3 && rd<HUNT109\.noticeR/); // 打緊一隻其他獸唔圍埋嚟
+  assert.match(s,/const willEncounter117=false/); // v123採集唔再額外刷獸疊加
   assert.doesNotMatch(s,/\/\/[^\n]*const b=pickBeast101/); // 註解唔准食code(v96/v102同類bug)
   assert.match(s,/受傷回血中，仲要約\$\{waitS109\}秒滿血先出城/); // 撳狩獵入唔到即彈原因
   for(let slot=0;slot<100;slot++){ const nodes=wildNodes104("aeno-planet-1","2026-12-27",slot);
     const pick=huntPick108(nodes,8,20,0.9,1); if(pick) assert.ok(pick.tier<=2||nodes.every(n=>n.tier>2)); } // Lv1唔入tier3+
   assert.ok(huntSpawn108(wildNodes104("aeno-planet-1","2026-12-27",0)[0],0).beasts.length<=5);
   assert.match(s,/wildHudTop109/); assert.match(s,/onpointerdown/); // 開槍掣常駐唔俾重繪食撳
-  assert.match(read("index.html"),/>v122</);
-  assert.match(read("sw.js"),/aeno-v3-122-boot-watchdog/);
+  assert.match(read("index.html"),/>v123</);
+  assert.match(read("sw.js"),/aeno-v3-123-hunt-story-supply/);
 });

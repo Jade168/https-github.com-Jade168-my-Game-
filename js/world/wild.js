@@ -127,3 +127,39 @@ export function huntSpawn108(node, seq){
     beasts.push({kind:kinds[Math.floor(rnd()*kinds.length)],ang:rnd()*Math.PI*2,r:HUNT109.spawnMinR+rnd()*HUNT109.spawnSpanR,phase:rnd()*6.28}); }
   return { beasts, mystery: rnd()<0.55, mysteryAng:rnd()*Math.PI*2, mysteryR:HUNT109.mysteryMinR+rnd()*16 };
 }
+
+// v123 完整狩獵劇情+補給改版(Peter:3-4次幾秒冇劇情、補給0等明日冇講清)
+// 補給拆走入場券/每日上限:100份乾糧+藥水+箭矢,城內即補滿,入場唔限次;防刷交材料120池+寶藏遞減。
+export const SUPPLY123 = Object.freeze({ max:100, stayMs:10000, gather:1, scout:5, camp:15 });
+export function wildSupply123(saved){ // 舊檔(任何max!=100/補給0/明日鎖)首次入新版即補滿100清鎖
+  if(!saved || saved.v!==123 || saved.max!==SUPPLY123.max) return { v:123, n:SUPPLY123.max, max:SUPPLY123.max };
+  return { v:123, n:Math.max(0,Math.min(SUPPLY123.max,Math.floor(saved.n)||0)), max:SUPPLY123.max };
+}
+export function supplySpend123(sup,cost){ const s=wildSupply123(sup); s.n=Math.max(0,s.n-Math.max(0,Math.floor(cost)||0)); return s; }
+export function supplyCityRefill123(sup){ const s=wildSupply123(sup); const granted=SUPPLY123.max-s.n; s.n=SUPPLY123.max; return { supply:s, granted }; }
+export function supplyMinutes123(n){ return Math.floor(Math.max(0,n)/6); } // 每10秒-1 => 每分鐘-6
+export const HUNT_QUEST123 = Object.freeze({ stages:["clue1","clue2","res","beast","person","treasure","return"], resNeed:3,
+  points:Object.freeze({ clue1:[-13,-1], clue2:[15,-13], res1:[-19,-25], res2:[20,-31], res3:[-6,-38], camp:[10,-22], treasure:[0,-45], person:[14,-34] }) });
+const QUEST_TEXT123 = {
+  sea:{clue1:"👣沙上腳印同貝殼排成一線，唔似自然形成。",clue2:"🏖️礁石刻住潮汐記號，指向深處。",person:"潮汐守望者"},
+  forest:{clue1:"👣泥地腳印未乾，旁邊有折斷樹枝。",clue2:"🌲樹幹爪痕新鮮，獸同人一齊往深處走。",person:"守林獵人"},
+  mountain:{clue1:"⛏️碎石堆有新鑿痕，唔係山崩。",clue2:"🪨礦洞口有火光灰燼，有人啱啱離開。",person:"獨行礦工"},
+  river:{clue1:"🌊河灘濕腳印沿水邊走，仲有魚骨。",clue2:"🎣蘆葦叢掛住布碎，指向下游深處。",person:"河邊漁者"},
+  desert:{clue1:"🏜️沙上腳印俾風吹到一半，仲追得到。",clue2:"🌵仙人掌俾人切開取水，痕跡好新。",person:"綠洲嚮導"},
+  volcano:{clue1:"🌋灰燼入面有腳印，熱氣未散。",clue2:"🔥熔岩邊有金屬碎片，有人嚟過採硫磺。",person:"熔岩採集者"},
+  snow:{clue1:"❄️雪地腳印深淺不一，有人受傷咁行。",clue2:"🧣雪松枝掛住紅布碎，係求救記號。",person:"雪原信使"},
+  grass:{clue1:"🌾野麥俾壓出一條路，唔係獸群咁簡單。",clue2:"🐾獸蹄印同人腳印並排，似追蹤又似同行。",person:"草原牧者"} };
+export function huntQuest123(node){ const t=QUEST_TEXT123[node?.terrain]||QUEST_TEXT123.forest;
+  return { stage:0, res:0, clue1:t.clue1, clue2:t.clue2, personName:t.person, points:HUNT_QUEST123.points }; }
+export function questAdvance123(q,event){ const s={stage:q?.stage||0,res:q?.res||0};
+  if(s.stage===0&&event==="clue1")s.stage=1;
+  else if(s.stage===1&&event==="clue2")s.stage=2;
+  else if(s.stage===2&&event==="res"){ s.res++; if(s.res>=HUNT_QUEST123.resNeed)s.stage=3; }
+  else if(s.stage===3&&(event==="beastKill"||event==="beastFlee"||event==="beastEscape"))s.stage=4;
+  else if(s.stage===4&&(event==="personCapture"||event==="personRecruit"||event==="personRelease"||event==="personFull"))s.stage=5;
+  else if(s.stage===5&&event==="treasure")s.stage=6;
+  return s; }
+export function questObjective123(q){ const s=q?.stage||0,r=q?.res||0;
+  return ["🔎搵第一條線索（0/1）","🔎追蹤痕跡搵第二條線索（0/1）",`🌿尋找資源點採集（${r}/3）`,
+    "🐺追蹤並應付守護獸（0/1）","🥷遇特別人物：俘虜／招攬／放行（0/1）","💎去深處攞晶石寶藏（0/1）","🏠劇情完成，返城結算"][s]||""; }
+export function treasureYield123(runsToday){ const r=Math.max(0,Math.floor(runsToday)||0); return r===0?12:r===1?6:3; } // 重刷遞減,唔封入場
