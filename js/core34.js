@@ -1684,7 +1684,7 @@ function collectAll47(){ let n=0; const got=[];
   if(S.offline47){ S.offline47=null; n++; got.push("離線"); }
   const el=document.getElementById("offline47"); if(el) el.remove();
   save(); render(); updateEdgeHint47(); refreshClaimBtn73();
-  toast34(n?`🎁 一鍵領取完成（${n}項：${[...new Set(got)].join("、")}）`:"🎁 而家冇未領獎勵，做任務/每日契約先有得領"); return n; }
+  toast34(n?`🎁 一鍵領取完成（${n}項：${[...new Set(got)].join("、")}）`:"🎁 而家冇未領獎勵，做任務/每日契約先有得領"); if(n) window.AenoFX121?.celebrate(document.getElementById("claimAll73")); return n; }
 function refreshClaimBtn73(){ let b=document.getElementById("claimAll73");
   if(!b){ b=document.createElement("button"); b.id="claimAll73"; b.onclick=()=>collectAll47(); document.body.appendChild(b); }
   const p=pendingClaims73();
@@ -3115,7 +3115,7 @@ function arenaChoice63(){ arena.paused=true; const box=arena.wrap.querySelector(
   box.innerHTML=`<b>⬆️ 升級 Lv.${arena.level} — 三選一技能</b><div class="arenaCards78">`+
     picks.map((k,i)=>`<button data-choice63="${i}"><span class="arenaCardIcon78">${k.icon}</span>
       <b>${k.name}</b><small>${k.cat} · 已有${arena.skills[k.id]||0}/${k.max}</small><small>${k.desc}</small></button>`).join("")+`</div>`;
-  box.classList.remove("hidden");
+  box.classList.remove("hidden"); window.AenoFX121?.celebrate(box); // v121 GSAP升級三選一彈入
   box.querySelectorAll("[data-choice63]").forEach(b=>b.onclick=()=>{ if(box.classList.contains("hidden")) return; const k=picks[+b.dataset.choice63];
     arena.skills[k.id]=(arena.skills[k.id]||0)+1; k.f(arena); checkEvolve78();
     arena.wrap.querySelector("#arenaNova78").classList.toggle("hidden",!arena.unlockNova);
@@ -3393,7 +3393,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     <p>材料 +<b>${matGain}</b>（今日${st.got}/120）· ◈AENO模擬 +<b>${led79.amount.toFixed(6)}</b>（真AENO仍0）</p>
     <div class="arenaSettleBtns78"><button id="arenaAgain78">🔁 再嚟一局</button>
     <button id="arenaLeave78">🏠 返領地</button></div></div>`;
-  box.classList.remove("hidden");
+  box.classList.remove("hidden"); window.AenoFX121?.celebrate(box.querySelector(".arenaSettleCard78")); window.AenoFX121?.pop(box.querySelector(".arenaGrade78"),1.25); // v121 GSAP結算卡彈入
   const cleanup=()=>{ document.body.classList.remove("arena-open82"); removeEventListener("resize",arena.resize);
     removeEventListener("keydown",arena.keyDown); removeEventListener("keyup",arena.keyUp);
     try{ arena.view.renderer.dispose(); arena.view.renderer.forceContextLoss?.(); }catch{} dispatchEvent(new Event("resize"));
