@@ -21,7 +21,7 @@ vec2 q=vUv-.5;col*=1.-vignette*smoothstep(.25,.85,dot(q,q)*2.2);col+=(hash(vUv*r
 // low檔唔用深度（edge/dof關）：綁dummy而非真depthTexture，否則samples=0時深度貼圖同時掛喺framebuffer又被取樣/殘留綁定，Bloom寫入readBuffer會觸發WebGL feedback loop警告
 const DUMMY_DEPTH=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);DUMMY_DEPTH.needsUpdate=true;
 class FXPass extends ShaderPass{constructor(){super(Shader);this.useDepth=false}render(r,w,read,dt,m){this.uniforms.tDepth.value=this.useDepth?read.depthTexture:DUMMY_DEPTH;this.uniforms.time.value=(this.uniforms.time.value+dt)%100;super.render(r,w,read,dt,m)}}
-function defTier(){try{const q=new URLSearchParams(location.search).get("fx");if(TIERS.includes(q))return q;const s=localStorage.getItem("aeno.fx");if(TIERS.includes(s))return s}catch(e){}return(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1)?"low":"mid"}
+function defTier(){try{const q=new URLSearchParams(location.search).get("fx");if(TIERS.includes(q))return q;const s=localStorage.getItem("aeno.fx");if(TIERS.includes(s))return s}catch(e){}return(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1)?"off":"mid"} // v113手機預設直渲染,後期composer真機全黑P0
 export function createPostFX(renderer,scene,camera,opts={}){
 let tier=opts.tier||defTier(),grade=opts.grade||"goldenHour",composer=null,bloom=null,fxPass=null,failed=false,ema=16,slow=0,last=performance.now(),builtW=0,builtH=0;
 function dispose(){if(composer){try{composer.renderTarget1.dispose();composer.renderTarget2.dispose()}catch(e){}}composer=bloom=fxPass=null}
