@@ -29,7 +29,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.62; // v95 降過曝 // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
 renderer.domElement.id="sceneCanvas95"; document.body.appendChild(renderer.domElement);
 renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();window.__aenoCtxLost112=true;console.warn("[aeno] WebGL context lost,等恢復");});
-renderer.domElement.addEventListener("webglcontextrestored",()=>{window.__aenoCtxLost112=false;try{fx.setQuality("low",false);}catch{} onResize(); console.info("[aeno] WebGL context已恢復,重建後期");});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{window.__aenoCtxLost112=false;try{fx.setQuality("off",false);}catch{} onResize(); console.info("[aeno] WebGL context已恢復,重建後期");});
 const fx = createPostFX(renderer, scene, camera);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -457,7 +457,25 @@ function animate() {
   if (camera.position.y < 0.6) camera.position.y = 0.6;
   fx.setFocus(camera.position.distanceTo(controls.target));
   fx.render(dt);
+  blackWatch114(dt);
 }
+// v114黑屏看門狗:每2秒抽樣畫面像素,近全黑就自動退直渲染+重同步尺寸+亮背景,唔再靠估
+let _bw114={last:0,checks:0,black:0,mean:-1,recovered:0};
+function blackWatch114(dt){ const now=performance.now(); if(now-_bw114.last<2000) return; _bw114.last=now;
+  try{ const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight; if(!w||!h) return;
+    const px=new Uint8Array(4*25); let sum=0,n=0;
+    for(let i=0;i<5;i++)for(let j=0;j<5;j++){ const buf=new Uint8Array(4);
+      gl.readPixels(Math.floor(w*(0.15+0.7*i/4)),Math.floor(h*(0.15+0.7*j/4)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,buf);
+      sum+=buf[0]+buf[1]+buf[2]; n++; }
+    _bw114.checks++; _bw114.mean=Math.round(sum/n/3);
+    if(_bw114.mean<12){ _bw114.black++;
+      console.warn("[aeno] 主場近全黑 mean="+_bw114.mean+",退直渲染重同步");
+      try{fx.setQuality("off",false);}catch{}
+      scene.background=new THREE.Color(0x9fc7e8); onResize(); renderer.render(scene,camera); _bw114.recovered++;
+    }
+  }catch(e){ console.warn("[aeno] 黑屏看門狗失敗",e); }
+}
+window.__aenoMain114=()=>({fx:fx.getQuality(),checks:_bw114.checks,black:_bw114.black,mean:_bw114.mean,recovered:_bw114.recovered,ctxLost:!!window.__aenoCtxLost112,avatar:!!avatar,world:!!world});
 
 function onResize() {
   // 第 8 輪 v27：視窗闊／高係 0 嗰陣唔好 resize——aspect 會變 Infinity／NaN，

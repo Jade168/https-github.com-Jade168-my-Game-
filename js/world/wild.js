@@ -24,6 +24,7 @@ export const WILD_TERRAINS104 = Object.freeze({
   desert:   { label:"🏜️沙漠綠洲", res:"沙晶·椰棗", base:12, beastKinds:["land","bird"], ground:0xe8c47a, sky:0xf7d9a0, fog:0xe0b878 },
   volcano:  { label:"🌋火山岩原", res:"熔岩石·硫磺", base:15, beastKinds:["land","bird"], ground:0x4a3a3a, sky:0xd88a6a, fog:0x8a5a4a, ore:true },
   snow:     { label:"❄️雪原深處", res:"雪蓮·冰晶", base:12, beastKinds:["land","bird"], ground:0xeaf4ff, sky:0xcfe4ff, fog:0xaecdea },
+  grass:    { label:"🌾遼闊草原", res:"野麥·獸皮", base:11, beastKinds:["land","bird"], ground:0x8fce62, sky:0xbfe8ff, fog:0xa8d8a0 },
 });
 const TERRAIN_KEYS104 = Object.keys(WILD_TERRAINS104);
 // 礦級分佈：距離等級越高，高階礦越多（權重 凡/靈/玄/天）
@@ -44,11 +45,17 @@ export const WILD_VISIBLE104 = 4;         // 未偵察先見4個，偵察揭開�
 export const WILD_SLOT_MS104 = 6 * 3600e3; // 每6小時刷新一批節點
 export function wildSlot104(now){ return Math.floor(now / WILD_SLOT_MS104); }
 export function wildNodes104(planetSeed, dateKey, slot){
+  // v114目的地去重:8節點8地形全唔同;頭4(未偵察可見)保證海邊/礦場山地/森林狩獵/河邊,
+  // 偵察揭其餘4(雪原/沙漠/火山/草原)唔重複。次序按時段種子洗牌,唔係寫死順序。
+  const shuffle114=(arr,seed)=>{ const a=[...arr],r=rng104(seed);
+    for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const terrains114=[...shuffle114(["sea","mountain","forest","river"],hash104(`${planetSeed}|${dateKey}|${slot}|basic114`)),
+                     ...shuffle114(["snow","desert","volcano","grass"],hash104(`${planetSeed}|${dateKey}|${slot}|extra114`))];
   const nodes = [];
   for (let i = 0; i < WILD_NODE_COUNT104; i++) {
     const seed = hash104(`${planetSeed}|${dateKey}|${slot}|${i}`);
     const rnd = rng104(seed);
-    const terrain = TERRAIN_KEYS104[Math.floor(rnd() * TERRAIN_KEYS104.length)];
+    const terrain = terrains114[i]; rnd(); // 消耗舊地形roll,保持tier/角度等後續串流穩定
     const tier = 1 + Math.floor(Math.pow(rnd(), 1.35) * 5); // 1-5，近多遠少
     const ang = rnd() * Math.PI * 2, dist = 60 + tier * 45 + Math.floor(rnd() * 30);
     const T = WILD_TERRAINS104[terrain];

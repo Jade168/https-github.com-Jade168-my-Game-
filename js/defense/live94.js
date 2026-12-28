@@ -539,7 +539,7 @@ function wildGather104(){ const n=wild104.node; if(!n||wild104.beast) return;
   wild104.msg=msg; wildHud104(); }
 function wildBeastMesh104(kind,at){ const sc=wild104.scene, hero=wild104.hero; if(!sc||!hero) return null;
   const terrain=wild104.node?.terrain||"forest";
-  const tint={forest:0x7a5230,mountain:0x6f7a82,river:0x3f8f7a,sea:0x3a7bd5,desert:0xc9a15a,volcano:0x3a2f33,snow:0xe8f2ff}[terrain];
+  const tint={forest:0x7a5230,mountain:0x6f7a82,river:0x3f8f7a,sea:0x3a7bd5,desert:0xc9a15a,volcano:0x3a2f33,snow:0xe8f2ff,grass:0x8a6a3a}[terrain];
   const col=kind==="sea"?0x3a7bd5:kind==="bird"?0x9b59d0:tint;
   const g=new THREE.Group(), mat=toonMaterial(col), dark=toonMaterial(0x2b2118);
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.9,16,12),mat); body.scale.set(1.25,0.85,0.8);
@@ -623,7 +623,7 @@ function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角
 function wildPick113(){ // Peter:撳出城先問去邊,唔直接入場
   document.getElementById("wildPick113")?.remove();
   const nodes=wildNodesNow104(),slot=wildSlot104(Date.now()),revealed=st.wild104.scoutSlot===slot?nodes.length:WILD_VISIBLE104,sup=wildSupplyNow104();
-  const icon={sea:"🏖️海邊",mountain:"⛏️礦場·山地",forest:"🌲野外狩獵·森林",river:"🌊河邊",snow:"❄️雪原",desert:"🏜️沙漠",volcano:"🌋火山"};
+  const icon={sea:"🏖️海邊",mountain:"⛏️礦場·山地",forest:"🌲野外狩獵·森林",river:"🌊河邊",snow:"❄️雪原",desert:"🏜️沙漠",volcano:"🌋火山",grass:"🌾草原"};
   const el=document.createElement("div");el.id="wildPick113";
   el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(92vw,420px);max-height:78dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center";
   el.innerHTML=`<h3 style="margin:4px;color:#ffd166">🧭想去邊度？</h3><div>補給${sup.n} · 揀目的地先出發</div>`+
@@ -657,9 +657,9 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   ground.rotation.x=-Math.PI/2; scene.add(ground);
   const rnd=rng104(n.seed^0x9e3779b9), dummy=new THREE.Object3D();
   // v105 地形真模型:每種地形道具唔同,數量按手機輕量(總instanced<=150)
-  const TREE_N={forest:80,river:40,sea:26,desert:10,volcano:6,mountain:20,snow:48}[n.terrain]??40;
-  const ROCK_N={forest:20,river:22,sea:24,desert:22,volcano:44,mountain:48,snow:24}[n.terrain]??20;
-  const propCol={forest:0x1e5c33,mountain:0x5b7a5e,river:0x4da653,sea:0x2e9e6b,desert:0x3f9e4d,volcano:0x2b2b2b,snow:0xdff2ff}[n.terrain];
+  const TREE_N={forest:80,river:40,sea:26,desert:10,volcano:6,mountain:20,snow:48,grass:34}[n.terrain]??40;
+  const ROCK_N={forest:20,river:22,sea:24,desert:22,volcano:44,mountain:48,snow:24,grass:16}[n.terrain]??20;
+  const propCol={forest:0x1e5c33,mountain:0x5b7a5e,river:0x4da653,sea:0x2e9e6b,desert:0x3f9e4d,volcano:0x2b2b2b,snow:0xdff2ff,grass:0x5da244}[n.terrain];
   if(TREE_N>0){
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),toonMaterial(n.terrain==="desert"?0x8a6a3b:0x7a4a2b),TREE_N);
     const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.ConeGeometry(1.15,2.8,8);
