@@ -70,6 +70,16 @@ export function recoveryMs101(hp, maxHp, healerCount){ // 後台按傷勢判斷�
   const perHp = 1200 / (1 + Math.min(3,Math.max(0,healerCount||0))*0.5);
   return Math.round(missing*perHp);
 }
+export function recoveryProgress115(fromHp, startAt, now, healerCount){ // v115逐格回血:時間戳結算,重載/離線都計,唔靠再撳
+  const from=Math.max(1,Math.min(100,fromHp||100));
+  if(from>=100) return {hp:100,waitS:0,done:true,until:0};
+  const total=recoveryMs101(from,100,healerCount);
+  const start=Math.min(now, startAt||now); // 撥鐘返轉頭唔卡死
+  const until=start+total, elapsed=Math.max(0,now-start);
+  if(elapsed>=total) return {hp:100,waitS:0,done:true,until};
+  const hp=Math.min(99, Math.floor(from+(100-from)*elapsed/total));
+  return {hp:Math.max(from,hp),waitS:Math.ceil((until-now)/1000),done:false,until};
+}
 export const PREY101 = Object.freeze({ land:"🐺獸皮", sea:"🦈海獸珠", bird:"🦅飛羽", mystery:"🎒神秘包袱", rival:"🏆獵物獎勵" });
 // 礦石分級 + 主城煉石室提煉（未必成功）+ DNA異變食礦加成（power封頂不變）
 export const ORE_GRADES101 = Object.freeze([

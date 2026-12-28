@@ -7,7 +7,7 @@ import { newEcoState, grantMaterials, ECO } from "./economy.js";
 import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
-import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110 } from "./adventure101.js"; // v101真城外冒險
+import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
 import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109 } from "../world/wild.js"; // v104隨機野外
@@ -103,7 +103,8 @@ setInterval(() => { const hud = document.getElementById("hud");
   if (panel.style.display === "block") { preGrant98(); const el = panel.querySelector("#matLine94");
     if (el) el.textContent = matLine98(); } }, 800); // v98面板材料即時同步共用池
 addEventListener("storage", e => { if (e.key !== KEY || !e.newValue) return;
-  try { const inc = JSON.parse(e.newValue); if (inc && typeof inc === "object") { st = inc; st.eco = cleanEco98(st.eco, dayKey());
+  try { const inc = JSON.parse(e.newValue); if (inc && typeof inc === "object") { const keep115={u:st.recoverUntil101,s:st.recoverStart115,f:st.recoverFrom115,h:st.advHp101}; st = inc; st.eco = cleanEco98(st.eco, dayKey());
+    if(keep115.u && (!st.recoverStart115 || !st.recoverFrom115)){ st.recoverUntil101=keep115.u; st.recoverStart115=keep115.s; st.recoverFrom115=keep115.f; }
     if (panel.style.display === "block") render(); } } catch {} });
 btn.onclick = () => { panel.style.display = panel.style.display === "block" ? "none" : "block"; render(); };
 // v99 密鑰入口統一開AI頁：主畫面掣/總控/助手設定都行呢度，唔使入城防逐頁搵
@@ -120,6 +121,8 @@ st.pendingCarry110 = Math.max(0, Math.floor(st.pendingCarry110)||0); // v110倉�
 if (!st.advStreak101 || typeof st.advStreak101!=="object") st.advStreak101 = { id:"", n:0, day:"" };
 st.advHp101 = Math.max(1, Math.min(100, Math.floor(st.advHp101)||100));
 st.recoverUntil101 = Math.max(0, Math.floor(st.recoverUntil101)||0);
+st.recoverStart115 = Math.max(0, Math.floor(st.recoverStart115)||0);
+st.recoverFrom115 = Math.max(0, Math.min(100, Math.floor(st.recoverFrom115)||0));
 if (!Array.isArray(st.helpers101)) st.helpers101 = [];
 if (!Array.isArray(st.prey101)) st.prey101 = [];
 if (!st.ores101 || typeof st.ores101!=="object") st.ores101={common:0,spirit:0,mystic:0,heaven:0};
@@ -215,7 +218,7 @@ function outlined112(mesh,scale=1.08){ const o=new THREE.Mesh(mesh.geometry,OUTL
 function animateBeast112(g,now,phase=0,moving=true){ if(!g?.userData.parts112)return; const p=g.userData.parts112,t=now/1000+phase;
   if(p.body)p.body.scale.y=p.baseY*(1+Math.sin(t*2.2)*0.035); // 呼吸
   (p.legs||[]).forEach((leg,i)=>{leg.rotation.z=moving?Math.sin(t*7+i*Math.PI)*0.45:0;});
-  (p.wings||[]).forEach((w,i)=>{w.rotation.x=(i?1:-1)*(1.05+Math.sin(t*9)*0.35);});
+  (p.wings||[]).forEach((w,i)=>{w.rotation.x=(i?1:-1)*(0.45+Math.sin(t*9)*0.4);});
   if(p.tail)p.tail.rotation.y=Math.sin(t*3.4)*0.35; if(p.head)p.head.rotation.z=Math.sin(t*1.7)*0.06; }
 function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛禽唔同形色
   advClearBeast();
@@ -226,8 +229,8 @@ function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛�
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,10),mat); head.position.set(1.05,body.position.y+0.35,0); g.add(outlined112(head));
   const eyeM=new THREE.MeshBasicMaterial({color:0xff2222});
   for(const zz of [-0.18,0.18]){ const eye=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8),eyeM); eye.position.set(1.42,head.position.y+0.1,zz); g.add(eye); }
-  if(kind==="bird"){ for(const zz of [-1,1]){ const wing=new THREE.Mesh(new THREE.ConeGeometry(0.45,2.0,6),mat);
-      wing.position.set(-0.2,2.9,zz*1.0); wing.rotation.x=zz*1.25; wing.name="wing101"; g.add(wing); }
+  if(kind==="bird"){ for(const zz of [-1,1]){ const wing=new THREE.Mesh(new THREE.SphereGeometry(0.85,12,9),mat);
+      wing.scale.set(0.95,0.42,1.35); wing.position.set(-0.2,2.85,zz*0.95); wing.rotation.x=zz*0.45; wing.name="wing101"; g.add(outlined112(wing,1.05)); }
     const beak=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.6,6),toonMaterial(0xffb35c));
     beak.position.set(1.6,head.position.y,0); beak.rotation.z=-Math.PI/2; g.add(beak); }
   else if(kind==="sea"){ const fin=new THREE.Mesh(new THREE.ConeGeometry(0.4,1.1,6),mat); fin.position.set(-0.2,1.95,0); g.add(fin);
@@ -236,6 +239,8 @@ function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛�
       ear.position.set(0.95,head.position.y+0.5,zz); g.add(ear); }
     for(const xx of [-0.6,0.6]) for(const zz of [-0.4,0.4]){ const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.95,6),mat);
       leg.position.set(xx,0.45,zz); g.add(leg); } }
+  g.scale.setScalar(kind==="bird"?0.58:kind==="sea"?0.95:0.9); // v115比例對主角(高約2.2):飛獸唔大過主角
+  g.userData.parts112={body,head,baseY:0.85,legs:[],wings:g.children.filter(o=>o.name==="wing101"),tail:null};
   const a=Math.atan2(av.position.x,av.position.z); // 獸喺主角城外方向3.2單位
   const bx=av.position.x+Math.sin(a)*3.2, bz=av.position.z+Math.cos(a)*3.2;
   const w=sc.getWorld?.(); g.position.set(bx,(w?.heightAt?w.heightAt(bx,bz):av.position.y),bz);
@@ -243,12 +248,51 @@ function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛�
   adv.mesh=g; sc.scene.add(g);
 }
 function advClearBeast(){ if(adv.mesh){ adv.mesh.parent?.remove(adv.mesh); adv.mesh=null; } }
-function advRecoverCheck(){ // 受傷要100%復原先再出城，時間後台按傷勢判斷
-  if (st.recoverUntil101 && Date.now()>=st.recoverUntil101) { st.recoverUntil101=0; adv.hp=100; st.advHp101=100; save94(); }
-  if (adv.hp<100 && !st.recoverUntil101) { // v103受傷中途重載:hp<100但冇計時唔再鎖死,補起復原計時
-    const healers=st.helpers101.filter(h=>h.kind==="healer").length;
-    st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
-  return st.recoverUntil101 ? Math.ceil((st.recoverUntil101-Date.now())/1000) : 0; }
+const healers115=()=>(st.helpers101||[]).filter(h=>h.kind==="healer").length;
+let recoverMem115=null; // v115計時放記憶體,存檔覆寫唔重置;重載由st還原
+function advRecoverBegin115(){ // v115返城即起計,重複撳唔重置
+  if(adv.hp>=100){ recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; return; }
+  const now=Date.now();
+  if(recoverMem115) { st.recoverFrom115=recoverMem115.from; st.recoverStart115=recoverMem115.start; return; } // 已計緊,唔重置
+  if(st.recoverStart115 && st.recoverFrom115>0 && st.recoverFrom115<100){
+    recoverMem115={from:st.recoverFrom115,start:Math.min(now,st.recoverStart115)}; return; }
+  if(st.recoverUntil101>now){ // 舊存檔得until:保留剩餘時間,起點血=而家血
+    const from=Math.max(1,Math.round(adv.hp));
+    recoverMem115={from,start:Math.min(now,st.recoverUntil101-recoveryMs101(from,100,healers115()))};
+    st.recoverFrom115=from; st.recoverStart115=recoverMem115.start; save94(); return; }
+  if(st.recoverUntil101>0 && st.recoverUntil101<=now && !st.recoverStart115){ // 舊存檔計時已過期:即刻滿血,唔重等
+    adv.hp=100; st.advHp101=100; st.recoverUntil101=0; save94(); return; }
+  recoverMem115={from:Math.max(1,Math.round(adv.hp)),start:now};
+  st.recoverFrom115=recoverMem115.from; st.recoverStart115=now;
+  st.recoverUntil101=now+recoveryMs101(recoverMem115.from,100,healers115()); save94(); }
+let recoverDoneMsgUntil115=0;
+function advRecoverTick115(){ // 每0.5秒逐格回血+倒數,離線/重載靠時間戳,滿血自動解鎖
+  const chip=document.getElementById("recoverChip115");
+  if(st.advHp101<100 && st.recoverStart115 && (!recoverMem115 || st.recoverStart115>recoverMem115.start)){
+    adv.hp=st.advHp101; recoverMem115={from:st.recoverFrom115||st.advHp101,start:st.recoverStart115}; } // 跨分頁新傷同步,唔俾舊血100放行
+  if(window.__aenoWild104?.().open || adv.phase!=="idle"){ if(chip)chip.style.display="none";
+    if(adv.hp<100 && recoverMem115) return recoveryProgress115(recoverMem115.from,recoverMem115.start,Date.now(),healers115()).waitS;
+    return adv.hp<100?Math.max(1,Math.ceil(recoveryMs101(adv.hp,100,healers115())/1000)):0; }
+  if(adv.hp>=100){ if(chip && Date.now()<recoverDoneMsgUntil115){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; }
+    else if(chip) chip.style.display="none"; return 0; }
+  advRecoverBegin115();
+  if(adv.hp>=100 || !recoverMem115){ recoverDoneMsgUntil115=Date.now()+5000;
+    if(chip){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; } return 0; }
+  const r=recoveryProgress115(recoverMem115.from, recoverMem115.start, Date.now(), healers115());
+  st.recoverUntil101=r.until;
+  if(r.done){ adv.hp=100; st.advHp101=100; recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0;
+    recoverDoneMsgUntil115=Date.now()+5000; save94();
+    if(chip){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; }
+    if(panel.style.display==="block") render(); return 0; }
+  if(r.hp!==Math.round(adv.hp)){ adv.hp=r.hp; st.advHp101=r.hp; save94(); }
+  if(chip){ chip.style.display="block";
+    chip.textContent=`🩹休息回血 ❤️${Math.round(adv.hp)}/100 · 仲要約${r.waitS}秒滿血先出城${healers115()?` · 🌿草藥師x${healers115()}加速中`:""}`; }
+  return r.waitS; }
+function advRecoverCheck(){ return advRecoverTick115(); }
+{ const chip=document.createElement("div"); chip.id="recoverChip115";
+  chip.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top,0px));z-index:75;background:rgba(10,16,36,.92);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:7px 12px;font-size:15px;font-weight:800;text-align:center;max-width:92vw;display:none;pointer-events:none";
+  document.body.appendChild(chip);
+  setInterval(advRecoverTick115,500); advRecoverTick115(); }
 function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) return;
   const delivered110=autoDeliver110("adv110"); // v111受傷未復原都先卸貨,唔卡負重
   const waitS=advRecoverCheck();
@@ -382,11 +426,11 @@ function spawnHelpersTick101(){ const av=avatar101(); if(!av) return;
 function advWoundedReturn101(foeLabel){ // v102血跌到10%自動回城;獎勵已按每10%逐份跌,唔再額外跌
   const dropped=null;
   const healers=st.helpers101.filter(h=>h.kind==="healer").length;
-  st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers);
+  recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
   st.advHp101=Math.max(1,Math.round(adv.hp)); save94();
   adv.msg=`🩹你跌到10%血自動回城，沿途每傷10%跌嘅獎勵俾${foeLabel}執咗。要100%復原先再出城，後台判斷休息約${Math.ceil(recoveryMs101(adv.hp,100,healers)/1000)}秒`;
   adv.beast=null; advClearBeast(); advReturn(); }
-setInterval(()=>{ advMarkers(); spawnHelpersTick101();
+setInterval(()=>{ advMarkers(); spawnHelpersTick101(); if(adv.mesh)animateBeast112(adv.mesh,Date.now(),0,true);
   // 樹擋鏡頭：裝飾物太近鏡頭就隱藏，離遠先出返（遲滯防閃）
   try{ const sc=window.__aenoScene, w=sc?.getWorld?.();
     if(sc&&w?.decor){ const cp=sc.camera.position;
@@ -407,8 +451,7 @@ setInterval(()=>{ advMarkers(); spawnHelpersTick101();
     else if(pt){ adv.msg="🎒負重滿，跟箭頭行返城交貨"; advHudRender(); } }
   else if(adv.phase==="return"){
     if(dist101(av.position,{x:0,z:7})<3.2){ const delivered110=autoDeliver110("adventure"); const granted102=delivered110.granted; // v110返城自動交貨,池滿卸倉庫待交唔再剩負重卡住
-      if(adv.hp<100 && !st.recoverUntil101){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
-        st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94(); }
+      if(adv.hp<100) advRecoverBegin115();
       adv.phase="idle"; window.__aenoAdvOutside103=false; adv.msg=adv.hp<100
         ? `🏠返到城交貨材料+${granted102}${st.advCarry101?`（今日池滿，${st.pendingCarry110}喺倉庫待交明日自動入池）`:""}，受傷休息復原中（血${Math.round(adv.hp)}/100，100%先再出城）`
         : `🏠返到城交貨材料+${granted102}${st.advCarry101?`（今日池滿，${st.pendingCarry110}喺倉庫待交明日自動入池）`:""} · ${advXp(6,"返城交貨")}`; advHudRender();
@@ -466,9 +509,11 @@ function wildMapHtml104(){
 function wildFade104(text, sec, done){ // 路程/載入畫面淡入淡出
   let el=document.getElementById("wildFade104");
   if(!el){ el=document.createElement("div"); el.id="wildFade104";
-    el.style.cssText="position:fixed;inset:0;z-index:80;background:#0a1024;color:#ffd166;display:flex;align-items:center;justify-content:center;font-size:22px;text-align:center;padding:24px;transition:opacity .4s";
+    el.style.cssText="position:fixed;inset:0;z-index:80;background:linear-gradient(180deg,#7ec8e8 0%,#cfeef7 55%,#e8cf8a 100%);color:#14304a;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;font-size:22px;font-weight:800;text-align:center;padding:24px;transition:opacity .4s";
     document.body.appendChild(el); }
-  el.textContent=text; el.style.display="flex"; el.style.opacity="1";
+  el.innerHTML=`<div>${text}</div><div style="width:min(70vw,320px);height:14px;background:rgba(255,255,255,.65);border:2px solid #14304a;border-radius:99px;overflow:hidden"><div id="wildFadeBar115" style="height:100%;width:0;background:#ff8c42;transition:width ${Math.max(0.6,sec)}s linear"></div></div>`;
+  el.style.display="flex"; el.style.opacity="1";
+  requestAnimationFrame(()=>{ const b=document.getElementById("wildFadeBar115"); if(b)b.style.width="100%"; });
   setTimeout(()=>{ el.style.opacity="0"; setTimeout(()=>{ el.style.display="none"; done&&done(); },420); }, Math.max(600,sec*1000));
 }
 function wildDispose104(){ cancelAnimationFrame(wild104.raf);
@@ -548,7 +593,7 @@ function wildBeastMesh104(kind,at){ const sc=wild104.scene, hero=wild104.hero; i
   const eyeM=new THREE.MeshBasicMaterial({color:0xff2222});
   for(const zz of [-0.18,0.18]){const eye=new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8),eyeM);eye.position.set(1.43,head.position.y+0.1,zz);g.add(eye);}
   const parts={body,head,baseY:0.85,legs:[],wings:[],tail:null};
-  if(kind==="bird"){ for(const zz of [-1,1]){const wing=new THREE.Mesh(new THREE.ConeGeometry(0.45,2.1,7),mat);wing.position.set(-0.2,2.9,zz);wing.rotation.x=zz*1.15;g.add(outlined112(wing,1.05));parts.wings.push(wing);}
+  if(kind==="bird"){ for(const zz of [-1,1]){const wing=new THREE.Mesh(new THREE.SphereGeometry(0.85,12,9),mat);wing.scale.set(0.95,0.42,1.35);wing.position.set(-0.2,2.85,zz*0.95);wing.rotation.x=zz*0.45;g.add(outlined112(wing,1.05));parts.wings.push(wing);}
     const beak=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.65,7),toonMaterial(0xffb35c));beak.position.set(1.62,head.position.y,0);beak.rotation.z=-Math.PI/2;g.add(beak); }
   else if(kind==="sea"){ const fin=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,7),mat);fin.position.set(-0.2,1.95,0);g.add(outlined112(fin,1.05));
     const tail=new THREE.Mesh(new THREE.ConeGeometry(0.58,1.45,7),mat);tail.position.set(-1.38,1,0);tail.rotation.z=1.2;g.add(tail);parts.tail=tail; }
@@ -558,7 +603,7 @@ function wildBeastMesh104(kind,at){ const sc=wild104.scene, hero=wild104.hero; i
     if(terrain==="forest"||terrain==="mountain")for(const zz of [-0.3,0.3]){const horn=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.85,6),toonMaterial(0xe8dcc0));horn.position.set(0.9,head.position.y+0.72,zz);horn.rotation.z=-0.5;g.add(horn);}
     if(terrain==="volcano"){const belly=new THREE.Mesh(new THREE.SphereGeometry(0.55,12,8),toonMaterial(0xff6a22));belly.scale.set(1.1,0.55,0.65);belly.position.set(0.1,0.62,0);g.add(belly);} }
   g.userData.parts112=parts;
-  g.position.set(at?at.x:hero.position.x+4,0,at?at.z:hero.position.z+2); g.name="wildBeast104"; sc.add(g); wild104.beastMesh=g; return g; }
+  g.scale.setScalar(kind==="bird"?0.58:kind==="sea"?0.95:0.9); g.position.set(at?at.x:hero.position.x+4,0,at?at.z:hero.position.z+2); g.name="wildBeast104"; sc.add(g); wild104.beastMesh=g; return g; }
 function wildPersonMesh108(x,z){ const sc=wild104.scene; if(!sc) return null;
   const g=new THREE.Group(), mat=toonMaterial(0x333a55);
   const cloak=new THREE.Mesh(new THREE.ConeGeometry(0.62,1.7,10),mat); cloak.position.y=0.9; g.add(outlined112(cloak));
@@ -595,7 +640,7 @@ function wildRecruit108(){ if(wild104.beast?.kind!=="mystery") return; if((st94(
 function wildReturn104(){ if(wild104.busy) return; wild104.busy=true; const n=wild104.node;
   wildFade104(`🏠返程中…（距離${n.tier}，唔可以瞬間返家）`, Math.min(4,n.travelSec*0.7), ()=>{
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
-    wildDispose104(); panel.style.display="block"; tab94="adv";
+    wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠遠征返城自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · ${advXp(6,"遠征返城")}`); }); }
 function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open) return;
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
@@ -626,7 +671,8 @@ function wildPick113(){ // Peter:撳出城先問去邊,唔直接入場
   const icon={sea:"🏖️海邊",mountain:"⛏️礦場·山地",forest:"🌲野外狩獵·森林",river:"🌊河邊",snow:"❄️雪原",desert:"🏜️沙漠",volcano:"🌋火山",grass:"🌾草原"};
   const el=document.createElement("div");el.id="wildPick113";
   el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(92vw,420px);max-height:78dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center";
-  el.innerHTML=`<h3 style="margin:4px;color:#ffd166">🧭想去邊度？</h3><div>補給${sup.n} · 揀目的地先出發</div>`+
+  const waitPick115=advRecoverCheck();
+  el.innerHTML=`<h3 style="margin:4px;color:#ffd166">🧭想去邊度？</h3><div>補給${sup.n} · ❤️${Math.round(adv.hp)}/100${waitPick115>0?` · 🩹休息約${waitPick115}秒滿血先出得`:""} · 揀目的地先出發</div>`+
    nodes.slice(0,revealed).map(n=>`<button data-pick113="${n.index}" style="display:block;width:100%;margin:8px 0;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#a83a12;color:#fff;border:2px solid #ffd166">${icon[n.terrain]||n.label} 距離${n.tier}${n.ore?" 💎有晶石":""} 補給-${n.supplyCost}</button>`).join("")+
    (revealed<nodes.length?`<button id="pickScout113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">🔭偵察揭開更多地點（補給-2）</button>`:"")+
    `<button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
@@ -664,7 +710,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),toonMaterial(n.terrain==="desert"?0x8a6a3b:0x7a4a2b),TREE_N);
     const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.ConeGeometry(1.15,2.8,8);
     const crown=new THREE.InstancedMesh(crownGeo,toonMaterial(propCol),TREE_N);
-    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=Math.cos(a)*r, z=6+Math.sin(a)*r*0.8, sc=0.45+rnd()*0.4;
+    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=Math.cos(a)*r, z=n.terrain==="sea"?Math.max(7,6+Math.sin(a)*r*0.8):n.terrain==="river"?Math.max(6+Math.sin(a)*r*0.8,5+Math.abs(x)*0.37):6+Math.sin(a)*r*0.8, sc=0.45+rnd()*0.4;
       dummy.position.set(x,0.65*sc,z); dummy.scale.setScalar(sc); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
       dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix); }
     scene.add(trunk,crown);
@@ -706,7 +752,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     reef.position.set(x,0.55,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
   if(n.terrain==="sea"||n.terrain==="river") for(let i=0;i<7;i++){ const w=new THREE.Mesh(new THREE.TorusGeometry(2.2+rnd()*2,0.13,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0xffffff}));
     w.rotation.x=Math.PI/2; w.position.set(-16+i*5.2,0.16,(n.terrain==="sea"?1.5:-3)-rnd()*7); scene.add(w); waves113.push(w); }
-  for(let i=0;i<6;i++){ const x=(i%2?1:-1)*(13+rnd()*8),z=-12+rnd()*20;
+  for(let i=0;i<6;i++){ const x=(i%2?1:-1)*(13+rnd()*8); let z=-12+rnd()*20; if(n.terrain==="sea") z=Math.max(7,z); if(n.terrain==="river") z=Math.max(z,5+Math.abs(x)*0.37);
     const trunk2=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.32,2.6,7),toonMaterial(0x7a4a2b));
     trunk2.position.set(x,1.3,z); trunk2.rotation.z=(rnd()-0.5)*0.35; scene.add(outlined112(trunk2,1.05));
     const crown2=new THREE.Mesh(new THREE.SphereGeometry(0.95,12,10),toonMaterial(n.terrain==="snow"?0xdff2ff:0x1e7a43));
@@ -805,14 +851,14 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         const heal=helperBonus101(st.helpers101).heal;
         adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
-          st.recoverUntil101=Date.now()+recoveryMs101(adv.hp,100,healers); save94();
+          recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
         wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
     camera.position.set(hero.position.x,8.2,hero.position.z+11.5);
     camera.lookAt(hero.position.x,1.1,hero.position.z-2); (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
     renderer.render(scene,camera); };
   wild104.raf=requestAnimationFrame(loop);
-  for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); if(r.mesh)r.mesh.scale.setScalar(1.65); wild104.beastMesh=keep; }
+  for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); /*v115比例喺wildBeastMesh104按種類定*/ wild104.beastMesh=keep; }
   if(spawn108.mystery && st.helpers101.length<HELPER_CAP101)
     wild104.mystery108={mesh:wildPersonMesh108(-15,-2),phase:1.7};
   const story113={traveler:"🩹劇情：受傷旅人喺前面求救，行近有驚喜",merchant:"🧳劇情：商人駝隊經過，晶石採集點發緊光",bandit:"🥷劇情：強盜腳印未乾，小心獸群",chest:"🎁劇情：遺跡寶箱半埋喺晶石旁邊",ruin:"🏛️劇情：古遺跡石門半開，獸潮前兆",none:"🌿劇情：獸群喺前面飲水，晶石發光"}[n.eventKind]||"🌿劇情：獸群喺前面，晶石發光";
