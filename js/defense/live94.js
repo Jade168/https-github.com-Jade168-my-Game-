@@ -634,7 +634,8 @@ function wildHud104(){
     dir123=`${dirs[Math.round(((Math.atan2(dx,-dz)*180/Math.PI)+360)/45)%8]} 約${Math.round(Math.hypot(dx,dz))}步`; }
   const top109=`<b>${n.label}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} 🍖${sup123.n}份 Lv.${st.advLv101}<br>🎯${questObjective123(wild104.quest123)} · ${dir123}`;
   {const q=id=>document.getElementById(id),b=wild104.beast;
-   if(q("wildActShoot112")){q("wildActShoot112").style.opacity=b?"1":".45";q("wildActShoot112").textContent="🔫開槍";q("wildActShoot112").title=b?"":"行近一隻獸先開到槍";}
+   const nearRoam129=wild104.hero?(wild104.roam108||[]).some(r=>r.mesh&&Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)<11):false;
+   if(q("wildActShoot112")){q("wildActShoot112").style.opacity=(b||nearRoam129)?"1":".45";q("wildActShoot112").textContent="🔫開槍";q("wildActShoot112").title=(b||nearRoam129)?"":"行近一隻獸先開到槍";}
    if(q("wildActCapture112")){q("wildActCapture112").style.opacity=b?.kind==="mystery"?"1":".45";q("wildActCapture112").textContent="🤝捕捉";q("wildActCapture112").title="神秘人物出現先捕捉到";}
    if(q("wildActRecruit112")){q("wildActRecruit112").style.opacity=(b?.kind==="mystery"&&st.materials>=8)?"1":".45";q("wildActRecruit112").textContent="🍖招攬";}}
   // v109開槍掣常駐DOM:咬傷/開槍只更新文字,唔成個HUD innerHTML重繪換走掣食撳
@@ -733,7 +734,7 @@ function wildBeastMesh104(kind,at){ const sc=wild104.scene, hero=wild104.hero; i
     cx126.fillStyle="#fff"; cx126.font="bold 30px sans-serif"; cx126.textAlign="center";
     cx126.fillText(kind==="bird"?"🦅飛禽":kind==="sea"?"🦈海獸":"🐺走獸",128,42);
     const plate126=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv126),transparent:true,depthTest:false}));
-    plate126.scale.set(2.6,0.65,1); plate126.position.y=kind==="bird"?4.1:2.55; g.add(plate126); }
+    plate126.scale.set(2.0,0.5,1); plate126.position.y=kind==="bird"?4.1:2.55; g.add(plate126); }
   const bshadow126=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.3}));
   bshadow126.rotation.x=-Math.PI/2; bshadow126.position.y=0.03; g.add(bshadow126);
   g.userData.parts112=parts;
@@ -753,7 +754,17 @@ function wildCaptureBtn112(){ if(wild104.beast?.kind!=="mystery"){wild104.msg="�
   if(!captureReady101(wild104.beastHp,wild104.beastMax)){wild104.msg=`未到俘虜門檻：射到血≤${Math.max(10,Math.round(wild104.beastMax*0.35))}先撳捕捉（而家${wild104.beastHp}/${wild104.beastMax}）`;wildHud104();return;}
   wildCapture108("俘虜"); }
 function heroPose117(type,ms){ if(wild104.hero)wild104.hero.userData.pose117={type,start117:Date.now(),until:Date.now()+ms}; } // v117主角姿態,到期回正唔累積
-function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，已脫離戰鬥";wildHud104();return;} if(!wild104.beast){wild104.msg="🔫行近一隻獸先開到槍";wildHud104();return;} if(Date.now()-wild104.lastShot<GUN101.cooldownMs) return;
+function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，已脫離戰鬥";wildHud104();return;}
+  if(!wild104.beast){
+    const cand129=(wild104.roam108||[]).filter(r=>r.mesh&&wild104.hero).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d)[0];
+    if(!cand129||cand129.d>=11){wild104.msg="🔫附近冇獸，行近啲先開到槍";wildHud104();return;}
+    const r129=cand129.r;
+    wild104.beast={kind:r129.kind,...BEASTS101[r129.kind]};
+    wild104.beastHp=wild104.beastMax=wild104.beast.hp+Math.floor((st.advLv101-1)*4)+(wild104.node?.tier||0)*2;
+    wild104.beastMesh=r129.mesh;
+    wild104.roam108=wild104.roam108.filter(x=>x!==r129);
+    wild104.lastBite=Date.now()+2500;
+  } if(Date.now()-wild104.lastShot<GUN101.cooldownMs) return;
   wild104.lastShot=Date.now(); heroPose117("recoil",160);
   const r=shoot101(wild104.beastHp,st.advLv101); wild104.beastHp=r.hp;
   const help=helperBonus101(st.helpers101).shoot; if(help) wild104.beastHp=Math.max(0,wild104.beastHp-help);
@@ -1045,6 +1056,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       const rd=Math.hypot(hero.position.x-r.x,hero.position.z-r.z);
       const safe109=Date.now()<(wild104.huntSafeUntil109||0);
       if(!wild104.beast && !safe109 && questStage123()===3 && rd<HUNT109.noticeR && rd>0.01){ r.x+=(hero.position.x-r.x)/rd*1.6*dt; r.z+=(hero.position.z-r.z)/rd*1.6*dt; } // v123獸只喺守護獸章追人
+      if(rd<3.8&&rd>0.01){ r.x=hero.position.x+(r.x-hero.position.x)/rd*3.8; r.z=hero.position.z+(r.z-hero.position.z)/rd*3.8; }
       r.mesh.position.set(r.x,Math.abs(Math.sin(now/260+r.phase))*0.15,r.z); animateBeast112(r.mesh,now,r.phase,true);
       r.mesh.lookAt(hero.position.x,r.mesh.position.y,hero.position.z);
       if(!wild104.beast && !safe109 && questStage123()===3 && rd<HUNT109.triggerR){ const b={kind:r.kind,...BEASTS101[r.kind]};
@@ -1065,10 +1077,10 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       const bdx=hero.position.x-bm.position.x, bdz=hero.position.z-bm.position.z, bd=Math.hypot(bdx,bdz);
       if(bd>16){ const isPerson123=wild104.beast.kind==="mystery"; const drop=isPerson123?0:fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
         wildClearBeast105(); questAdvanceLive123(isPerson123?"personRelease":"beastEscape",drop?`🏃跑甩咗，跌負重${drop}，劇情照推進`:"🏃跑甩咗，劇情照推進"); }
-      else { const tx117=hero.position.x-3.2,tz117=hero.position.z-1.8,td117=Math.hypot(tx117-bm.position.x,tz117-bm.position.z);
+      else { const tx117=hero.position.x-3.9,tz117=hero.position.z-2.5,td117=Math.hypot(tx117-bm.position.x,tz117-bm.position.z);
         if(td117>0.35){ bm.position.x+=(tx117-bm.position.x)/td117*2.8*dt; bm.position.z+=(tz117-bm.position.z)/td117*2.8*dt; } // v117戰鬥獸企主角左前方鏡頭內,唔俾主角身體遮住睇唔到
       bm.position.y=Math.abs(Math.sin(now/260))*0.15; bm.lookAt(hero.position.x,bm.position.y,hero.position.z); animateBeast112(bm,now,0,bd>2.4);
-      if(Date.now()>=wild104.lastBite && bd<4.4){ wild104.lastBite=Date.now()+HUNT109.biteMs;
+      if(Date.now()>=wild104.lastBite && bd<5.4){ wild104.lastBite=Date.now()+HUNT109.biteMs;
         const heal=helperBonus101(st.helpers101).heal;
         adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
