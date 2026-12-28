@@ -11,11 +11,11 @@ test("v127主角完整身手腳髮接地影鏡頭拉近",()=>{
  assert.match(s,/camera\.position\.set\(hero\.position\.x,6\.4,hero\.position\.z\+8\.6\)/);});
 test("v127山雪帽岩層礦洞地面獸對比名牌",()=>{
  assert.match(wild,/mountain:.*ground:0x4e5d4a/);
- for(const t of ["snow126","band126","cave126","plate126","bshadow126"]) assert.ok(s.includes(t),t);
+ for(const t of ["snow126","band126","cave126","plate131"]) assert.ok(s.includes(t),t);
  assert.match(s,/mountain:0xb06a35/); assert.match(s,/Fog\(T\.fog,58,150\)/);});
 test("v127 HUD瘦身掣短名版本",()=>{
  assert.doesNotMatch(s,/開槍\(行近獸\)|捕捉\(等神秘人\)|招攬\(等神秘人\)/);
- assert.match(read("index.html"),/>v130<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-130-hud-center/);});
+ assert.match(read("index.html"),/>v131<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-131-hunt-models/);});
 
-test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v130<\/span>/); });
+test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v131<\/span>/); });

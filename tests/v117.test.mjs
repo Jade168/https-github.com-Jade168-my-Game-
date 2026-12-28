@@ -18,6 +18,6 @@ test("v117事件獨立觸發只領一次唔俾遇獸食",()=>{
  assert.match(s,/eventPending117/); assert.match(s,/eventDone117\[n\.id\]=1/);
  assert.match(s,/事件唔俾遇獸食咗/); assert.doesNotMatch(s,/seq===0 && act\.eventRoll<0\.35\)\{ \/\/ v112/);});
 test("v117偵察受傷閘唔扣補給+版本",()=>{
- assert.match(s,/偵察唔扣補給/); assert.match(read("index.html"),/>v130</);
- assert.match(read("sw.js"),/aeno-v3-130-hud-center/);});
+ assert.match(s,/偵察唔扣補給/); assert.match(read("index.html"),/>v131</);
+ assert.match(read("sw.js"),/aeno-v3-131-hunt-models/);});
 test("v117戰鬥獸左前方唔俾主角遮",()=>{assert.match(s,/tx117=hero\.position\.x-3.9/);assert.match(s,/唔俾主角身體遮住/);});

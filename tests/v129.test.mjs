@@ -8,7 +8,7 @@ test("v129撳開槍鎖最近遊走獸即射",()=>{
 test("v129獸唔貼身遮主角",()=>{
  assert.match(s,/if\(rd<3\.8&&rd>0\.01\)/);
  assert.match(s,/hero\.position\.x-3\.9,tz117=hero\.position\.z-2\.5/);
- assert.match(s,/plate126\.scale\.set\(2\.0,0\.5,1\)/);});
+ assert.match(s,/plate131\.scale\.set\(2\.0,0\.5,1\)/);});
 test("v129版本",()=>{
- assert.match(read("index.html"),/>v130<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-130-hud-center/);});
+ assert.match(read("index.html"),/>v131<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-131-hunt-models/);});
