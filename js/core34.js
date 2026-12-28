@@ -1120,7 +1120,8 @@ function groundPoint(e){ const br=bridge(); if(!br) return null;
   for(let i=0;i<3;i++){ const t=(y-ray.ray.origin.y)/ray.ray.direction.y; if(t<0) return null;
     p.copy(ray.ray.origin).addScaledVector(ray.ray.direction,t); y=groundY(p.x,p.z); }
   return p; }
-function bindPlacementInput(){ const br=bridge(); if(!br){ setTimeout(bindPlacementInput,300); return; }
+let placementBound128=false;
+function bindPlacementInput(){ if(placementBound128) return; const br=bridge(); if(!br){ setTimeout(bindPlacementInput,300); return; } placementBound128=true;
   const pt59=e=>groundPoint(e.pointerType==="touch"?{clientX:e.clientX,clientY:e.clientY-96}:e); // 預覽喺手指上方96px，唔俾手指遮
   br.renderer.domElement.addEventListener("pointerdown",e=>{ if(!placing) return;
     const p=pt59(e); if(p) moveGhost(p.x,p.z); });
@@ -3406,7 +3407,7 @@ setInterval(()=>{ try{claimAvatarTile98()}catch(e){} },300);
 // v126恢復v98被行尾註解吞走嘅開機串,逐件try唔好一件壞晒全場
 try{rebuildWorkerVisuals60(true)}catch(e){console.warn(e)}
 setInterval(()=>{try{rebuildWorkerVisuals60()}catch(e){}},3000);
-try{render()}catch(e){console.warn(e)}
+setTimeout(()=>{try{render()}catch(e){console.warn(e)}},0);
 try{waitBridge()}catch(e){console.warn(e)}
 try{bindPlacementInput()}catch(e){console.warn(e)}
 setTimeout(()=>{try{updateShadow3D()}catch(e){}},800);

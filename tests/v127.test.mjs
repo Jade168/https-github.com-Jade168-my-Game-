@@ -2,7 +2,7 @@ import test from "node:test"; import assert from "node:assert/strict"; import {r
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const s=read("js/defense/live94.js"), core=read("js/core34.js"), wild=read("js/world/wild.js");
 test("v127註解吞碼掃描零容忍",()=>{
- for(const src of [s,core]) assert.doesNotMatch(src,/\/\/[^\n"]*;[ \t]*[A-Za-z_$][A-Za-z0-9_$]*(\.|\()/);
+ for(const src of [s,core]){ assert.doesNotMatch(src,/\/\/[^\n"]*;[ \t]*[A-Za-z_$][A-Za-z0-9_$]*(\.|\()/); assert.doesNotMatch(src,/\/\/[^\n"]*\b(if|for)\s*\([^)]*\)\s*[A-Za-z_$]/); }
  assert.match(s,/coat\.position\.y=0\.92; hero\.add\(outlined112\(coat\)\)/);
  assert.match(core,/try\{rebuildWorkerVisuals60\(true\)\}/);
  assert.match(core,/try\{bindPlacementInput\(\)\}/);});
@@ -15,5 +15,7 @@ test("v127山雪帽岩層礦洞地面獸對比名牌",()=>{
  assert.match(s,/mountain:0xb06a35/); assert.match(s,/Fog\(T\.fog,58,150\)/);});
 test("v127 HUD瘦身掣短名版本",()=>{
  assert.doesNotMatch(s,/開槍\(行近獸\)|捕捉\(等神秘人\)|招攬\(等神秘人\)/);
- assert.match(read("index.html"),/>v127<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-127-visual-boot/);});
+ assert.match(read("index.html"),/>v128<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-128-boot-guard/);});
+
+test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v128<\/span>/); });
