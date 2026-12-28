@@ -67,7 +67,7 @@ function startBeastAnim96(){ cancelAnimationFrame(raf96); if(matchMedia("(prefer
 
 const css = document.createElement("style");
 css.textContent = `#btnDefense94{position:fixed;right:10px;top:calc(372px + env(safe-area-inset-top,0px));/*v99 右邊掣柱（領取/語音/密鑰之下），唔遮左邊搖桿、唔撞中間黑影提示*/z-index:62;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
-#panel94{position:fixed;inset:auto 6px 6px 6px;height:25dvh;max-height:92dvh;/*v119預設1/4屏可拖拉*/overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
+#panel94{position:fixed;inset:auto 6px 6px 6px;height:44dvh;max-height:92dvh;/*v123預設44%屏:目的地一開見到唔俾遮,仍可拖拉*/overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
 #panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:10px 12px;margin:4px;min-height:48px;font-size:15px}
 #panel94 .tabs94{position:sticky;top:-10px;background:rgba(10,16,36,.98);padding:6px 0;z-index:2}
 #panel94 .tabs94 button.on94{background:#ffd166;color:#10240f;font-weight:800}
@@ -75,7 +75,7 @@ css.textContent = `#btnDefense94{position:fixed;right:10px;top:calc(372px + env(
 #panel94 .beast96{width:100%;height:46px;display:block;background:#0d1738;border-radius:8px}
 #panel94 .dir{display:inline-block;width:47%;vertical-align:top;background:#16224a;border-radius:10px;padding:6px;margin:2px;box-sizing:border-box}
 #panel94 h3{margin:10px 0 4px;color:#ffd166}body.sheet-open #btnDefense94,body.placing59 #btnDefense94,body.arena-open82 #btnDefense94{visibility:hidden;pointer-events:none}
-#btnHunt108{position:fixed;right:8px;top:calc(420px + env(safe-area-inset-top,0px));z-index:66;min-height:56px;background:#a83a12;color:#fff;border:3px solid #ffd166;border-radius:16px;padding:12px 14px;font-size:17px;font-weight:900;box-shadow:0 4px 18px rgba(160,70,20,.65);animation:huntPulse113 1.6s infinite}@keyframes huntPulse113{50%{transform:scale(1.05)}}
+#btnHunt108{position:fixed;right:8px;top:calc(420px + env(safe-area-inset-top,0px));z-index:66;min-height:56px;background:#a83a12;color:#fff;border:3px solid #ffd166;border-radius:16px;padding:12px 14px;font-size:17px;font-weight:900;box-shadow:0 4px 18px rgba(160,70,20,.65);animation:huntPulse113 1.6s infinite}@keyframes huntPulse113{50%{box-shadow:0 4px 26px rgba(255,140,40,.95);filter:brightness(1.18)}}/*v123脈衝唔用transform縮放:掣郁緊撳唔中,改光暈*/
 body.sheet-open #btnHunt108,body.placing59 #btnHunt108,body.arena-open82 #btnHunt108{visibility:hidden;pointer-events:none}
 #btnByok99{position:fixed;right:10px;top:calc(316px + env(safe-area-inset-top,0px));z-index:62;min-height:48px;background:#3b2a63;color:#fff;border:2px solid #b9a7e6;border-radius:999px;padding:10px 14px;font-size:15px;font-weight:800;box-shadow:0 4px 16px rgba(90,60,180,.45)}
 body.sheet-open #btnByok99,body.placing59 #btnByok99,body.arena-open82 #btnByok99{visibility:hidden;pointer-events:none}
@@ -183,8 +183,9 @@ function flushPending110(){ // 開面板(喺城)即將倉庫待交入池,跨日�
 const deliverMsg110=r=>(r&&(r.granted>0||r.movedToWarehouse>0))
   ? `🏠已自動交貨材料+${r.granted}${r.movedToWarehouse>0?`，今日池滿，${r.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""}。`
   : (r&&r.carry>0?`🎒今日材料池同倉庫待交都滿，負重${r.carry}保留唔消失，明日自動入池；照入狩獵打獸遇人，採集只入剩餘負重位。`:""); // v118雙滿要有解釋,唔好冇反應似入唔到
+let advHudHtml123="";
 function advHudRender(){
-  if (adv.phase==="idle" && !adv.msg) { advHud.style.display="none"; return; }
+  if (adv.phase==="idle" && !adv.msg) { advHud.style.display="none"; advHudHtml123=""; return; }
   advHud.style.display="block";
   const av=avatar101(), d=adv.dest;
   const distTxt = av&&d ? ` 距離${Math.round(dist101(av.position,d))}` : "";
@@ -205,6 +206,7 @@ function advHudRender(){
     <button id="advShoot101">🔫開槍還擊</button><button class="alt101" id="advFlee101">🏃逃走（跌一半負重）</button>`
     : `${adv.beast.label}出現！獸血${adv.beastHp}/${adv.beastMax} 佢會咬你${st.helpers101.length?`，${st.helpers101.length}個幫手幫拖`:""}<br>
     <button id="advShoot101">🔫開槍射擊</button><button class="alt101" id="advFeed101">🍖餵食（材料-3）</button><button class="alt101" id="advFlee101">🏃逃走（跌一半負重）</button>`;
+  if(html===advHudHtml123) return; advHudHtml123=html; // v123內容冇變唔重建innerHTML:300ms tick重建令「直接去野外狩獵」掣不停換新元素,手指/點按落唔中
   advHud.innerHTML = html;
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
   on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
