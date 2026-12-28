@@ -999,6 +999,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     if(hero.userData.head112)hero.userData.head112.position.y=1.85+Math.sin(now/520)*0.025;
     helpers.forEach((g,i)=>{ const tx=hero.position.x-2+i*1.4, tz=hero.position.z+2.4;
       g.position.x+=(tx-g.position.x)*0.06; g.position.z+=(tz-g.position.z)*0.06; g.rotation.y=hero.rotation.y; });
+    if(now-(wild104.hudTick126||0)>=300){ wild104.hudTick126=now; wildHud104(); } // 線索方向/步數即時更新:之前只跟補給10秒tick,行8秒HUD仲係舊方向,玩家照行 overshoot 步數不減反增
     if(Date.now()-(wild104.supplyTick123||0)>=SUPPLY123.stayMs){ wild104.supplyTick123=Date.now();
       st.wild104.supply=supplySpend123(st.wild104.supply,1); save94(); wildHud104(); } // v123野外停留每10秒-1,歸零唔即踢走
     if(!wild104.beast){ const nearPt=wild104.points.find(p=>!p.done&&p.mesh.visible&&Math.hypot(p.x-hero.position.x,p.z-hero.position.z)<2.4);

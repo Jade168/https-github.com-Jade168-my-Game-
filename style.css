@@ -898,3 +898,6 @@ body:not(.arena-open82) #actionBar{display:flex!important}
 @media(min-width:701px){#planetBar{top:156px!important}}
 
 #resBar68{pointer-events:none!important}
+
+/* 橫屏/矮屏:縮放掣唔俾右側掣柱(密鑰/城防/狩獵 top316-476)遮住 */
+@media (max-height:800px){#zoomBtns{bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
