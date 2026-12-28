@@ -64,7 +64,7 @@ export function wildNodes104(planetSeed, dateKey, slot){
       label: T.label, res: T.res, ore: !!T.ore, beastKinds: T.beastKinds,
       base: T.base + tier * 2, // 越遠採得越多，但路程/補給/風險都升
       mapX: Math.round(Math.cos(ang) * dist), mapZ: Math.round(Math.sin(ang) * dist), dist,
-      supplyCost: tier,                 // 路程補給（每日補給池扣）
+      supplyCost: [1,2,2,3,4][tier-1], // v120成本壓平,高tier靠風險分級唔靠貴到冇人敢試
       travelSec: 2 + tier,              // 路程時間（秒，淡入淡出載入畫面）
       risk: Math.min(0.85, 0.18 + tier * 0.11), // 遇獸/事件風險
       eventKind: ["none","traveler","merchant","bandit","chest","ruin"][Math.floor(rnd() * 6)],
@@ -77,10 +77,22 @@ export function wildAction104(node, seq){
   const rnd = rng104(hash104(`${node.seed}|act|${Math.max(0, Math.floor(seq) || 0)}`));
   return { gatherRoll: rnd(), encounterRoll: rnd(), beastRoll: rnd(), oreRoll: rnd(), eventRoll: rnd() };
 }
-export function wildSupply104(saved, dateKey){ // 每日補給池20，跨日重置；舊檔冇欄位補現值唔追討
-  const MAX = 20;
-  if (!saved || saved.day !== dateKey) return { day: dateKey, n: MAX, max: MAX };
-  return { day: dateKey, n: Math.max(0, Math.min(MAX, Math.floor(saved.n) || 0)), max: MAX };
+export const SUPPLY120 = Object.freeze({ max:24, regenMs:3600e3, scoutCost:1 });
+export function wildSupply104(saved, dateKey, now=Date.now()){ // v120池24+每小時回復1,耗盡唔再全日封死;材料120池先係防刷閘
+  const MAX = SUPPLY120.max;
+  if (!saved || saved.day !== dateKey) return { day: dateKey, n: MAX, max: MAX, lastAt: now, nextInMin: 0 };
+  let n = Math.max(0, Math.min(MAX, Math.floor(saved.n) || 0));
+  let lastAt = Number(saved.lastAt) || 0;
+  if (!lastAt) { n = Math.min(MAX, n + 6); lastAt = now; } // 舊檔遷移補6點解封(Peter補給0全日入唔到),只此一次
+  if (n < MAX && now > lastAt) { const gain = Math.floor((now - lastAt) / SUPPLY120.regenMs);
+    if (gain > 0) { n = Math.min(MAX, n + gain); lastAt = n >= MAX ? now : lastAt + gain * SUPPLY120.regenMs; } }
+  if (n >= MAX) lastAt = now;
+  const nextInMin = n >= MAX ? 0 : Math.max(1, Math.ceil((lastAt + SUPPLY120.regenMs - now) / 60000));
+  return { day: dateKey, n, max: MAX, lastAt, nextInMin };
+}
+export function toastMs120(msg, warn=false){ // v120彈窗停留:最少5秒按字數延長,警告再耐啲,封頂12秒
+  const len = [...String(msg||"")].length;
+  return Math.min(12000, Math.max(5000, Math.round((2000 + len * 220) * (warn ? 1.2 : 1))));
 }
 export function wildStats104(planetSeed, dateKey, slots){ // W1驗收：模擬多批節點分佈
   const byTerrain = {}, byTier = [0,0,0,0,0,0]; let oreHighByTier = [0,0,0,0,0,0], oreNByTier = [0,0,0,0,0,0], total = 0;

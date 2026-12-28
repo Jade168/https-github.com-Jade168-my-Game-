@@ -113,7 +113,7 @@ export function toast(msg, type = "") { // v55 排隊顯示，唔再後訊息靜
     if(!cur){ toastTimer=null; const el=$("toast"); if(el) el.className=""; return; }
     const el = $("toast"); if(!el){ toastTimer=null; return; }
     el.textContent = cur[0]; el.className = "show " + cur[1];
-    toastTimer=setTimeout(showNext, Math.min(6000,Math.max(2400,cur[0].length*70))); };
+    toastTimer=setTimeout(showNext, Math.min(12000,Math.max(5000,Math.round((2000+[...cur[0]].length*220)*(cur[1]==="warn"?1.2:1))))); // v120大字停耐啲 };
   showNext();
 }
 

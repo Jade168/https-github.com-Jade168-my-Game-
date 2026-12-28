@@ -20,7 +20,7 @@ test("v104 節點欄位齊：地形/距離1-5/補給/路程/風險/事件", () =
   for (const n of wildNodes104("p", "2026-12-27", 7)) {
     assert.ok(n.terrain && n.label && n.res);
     assert.ok(n.tier >= 1 && n.tier <= 5);
-    assert.equal(n.supplyCost, n.tier);
+    assert.equal(n.supplyCost,[1,2,2,3,4][n.tier-1]); // v120壓平
     assert.ok(n.travelSec >= 3 && n.risk > 0 && n.risk <= 0.85);
     assert.ok(n.dist >= 100, "遠征節點唔喺家附近");
   }
@@ -44,7 +44,7 @@ test("v104 礦級roll邊界", () => {
   assert.ok(["mystic", "heaven"].includes(oreGrade104(far, 0.999)));
 });
 test("v104 補給池跨日重置、舊檔補現值", () => {
-  assert.deepEqual(wildSupply104(null, "2026-12-27"), { day: "2026-12-27", n: 20, max: 20 });
-  assert.equal(wildSupply104({ day: "2026-12-26", n: 0 }, "2026-12-27").n, 20);
-  assert.equal(wildSupply104({ day: "2026-12-27", n: 7 }, "2026-12-27").n, 7);
+  assert.equal(wildSupply104(null, "2026-12-27").n, 24); // v120池24
+  assert.equal(wildSupply104({ day: "2026-12-26", n: 0 }, "2026-12-27").n, 24);
+  assert.equal(wildSupply104({ day: "2026-12-27", n: 7, lastAt: Date.now() }, "2026-12-27").n, 7);
 });

@@ -10,7 +10,7 @@ import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
 import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
-import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109 } from "../world/wild.js"; // v104隨機野外
+import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109, toastMs120, SUPPLY120 } from "../world/wild.js"; // v104隨機野外
 
 const KEY = "aeno_defense94";
 const dayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
@@ -79,8 +79,8 @@ css.textContent = `#btnDefense94{position:fixed;right:10px;top:calc(372px + env(
 body.sheet-open #btnHunt108,body.placing59 #btnHunt108,body.arena-open82 #btnHunt108{visibility:hidden;pointer-events:none}
 #btnByok99{position:fixed;right:10px;top:calc(316px + env(safe-area-inset-top,0px));z-index:62;min-height:48px;background:#3b2a63;color:#fff;border:2px solid #b9a7e6;border-radius:999px;padding:10px 14px;font-size:15px;font-weight:800;box-shadow:0 4px 16px rgba(90,60,180,.45)}
 body.sheet-open #btnByok99,body.placing59 #btnByok99,body.arena-open82 #btnByok99{visibility:hidden;pointer-events:none}
-#advHud101{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:63;background:rgba(10,16,36,.92);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:8px 10px;font-size:15px;text-align:center;max-width:94vw;display:none}
-#advHud101 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:16px;font-weight:800}
+#advHud101{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:63;background:rgba(10,16,36,.92);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.55;text-align:center;max-width:94vw;display:none}
+#advHud101 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}
 #advHud101 button.alt101{background:#2a3f7d}
 @media (max-height:500px){#btnHunt108{left:122px;right:auto;top:auto;bottom:calc(200px + env(safe-area-inset-bottom,0px))}#btnDefense94{left:122px;right:auto;top:auto;bottom:calc(258px + env(safe-area-inset-bottom,0px))}#btnByok99{top:calc(150px + env(safe-area-inset-top,0px));right:132px}}/*v99 橫屏：城防掣258起唔遮搖桿；密鑰掣放領取掣左邊，唔撞右邊縮放掣*/`;
 document.head.appendChild(css);
@@ -547,7 +547,7 @@ function wildMapHtml104(){
   return `<h3>🗺️遠征地圖（隨機野外，每6小時刷新，唔係家附近）</h3>
   ${mapSvg}
   <div>補給 ${sup.n}/${sup.max}（每日重置）· 圓圈數字=距離等級 · ? =未偵察 · 越遠礦越靚、風險越高</div>
-  ${btns}${revealed<nodes.length?`<button id="wildScout104">🔭偵察揭開其餘節點（補給-2）</button>`:"<div>全部節點已揭開</div>"}`;
+  ${btns}${revealed<nodes.length?`<button id="wildScout104">🔭偵察揭開其餘節點（補給-1）</button>`:"<div>全部節點已揭開</div>"}`;
 }
 function wildFade104(text, sec, done){ // 路程/載入畫面淡入淡出
   let el=document.getElementById("wildFade104");
@@ -712,7 +712,7 @@ function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.o
   if(deliverNote110) wild104.deliverMsg110=deliverNote110; // 撳狩獵已交貨嗰次訊息唔俾第二次空交貨覆蓋
   const sup=wildSupplyNow104();
   if(sup.n<n.supplyCost){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🎒補給唔夠（要${n.supplyCost}，剩${sup.n}）`);
-    render(`補給唔夠（要${n.supplyCost}，剩${sup.n}），明日重置或去近郊`); return; }
+    render(`補給唔夠（要${n.supplyCost}，剩${sup.n}/${sup.max}），約${sup.nextInMin}分鐘回復1點或去近郊`); return; }
   sup.n-=n.supplyCost; st.wild104.supply=sup; save94();
   panel.style.display="none"; window.__aenoAdvOutside103=true;
   wildFade104(`🧭遠征出發去${n.label}（距離${n.tier}，路程消耗補給${n.supplyCost}）…`, n.travelSec, ()=>{try{wildScene104(n);}catch(e){document.getElementById("wildWrap104")?.remove();wild104.open=false;wild104.busy=false;panel.style.display="block";render("⚠️野外載入失敗，已返主場景");}}); }
@@ -726,14 +726,14 @@ function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角
   const revealed=st.wild104.scoutSlot===slot?nodes.length:WILD_VISIBLE104;
   const sup=wildSupplyNow104();
   const pick=huntPick108(nodes,revealed,sup.n,Math.random(),st.advLv101);
-  if(!pick){ huntToast116(deliverMsg110(huntDelivered110)+`🎒補給唔夠出野外狩獵（剩${sup.n}），明日重置`); return; } // v119只彈提示唔彈面板
+  if(!pick){ huntToast116(deliverMsg110(huntDelivered110)+`🎒補給唔夠出野外狩獵（剩${sup.n}/${sup.max}），約${sup.nextInMin}分鐘回復1點，唔使等明日；近郊冒險照玩`); return; } // v119只彈提示唔彈面板
   wildStart104(pick.index); }
 function huntToast116(msg){ let el=document.getElementById("huntToast116");
   if(!el){ el=document.createElement("div"); el.id="huntToast116";
-    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top,0px));z-index:90;background:rgba(10,16,36,.95);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:9px 14px;font-size:16px;font-weight:800;text-align:center;max-width:92vw;pointer-events:none";
+    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top,0px));z-index:90;background:rgba(10,16,36,.95);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:9px 14px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px;text-align:center;max-width:92vw;pointer-events:none";
     document.body.appendChild(el); }
   el.textContent=msg; el.style.display="block"; clearTimeout(el._t116);
-  el._t116=setTimeout(()=>{el.style.display="none";},4000); }
+  el._t116=setTimeout(()=>{el.style.display="none";},toastMs120(msg,true)); // v120停5-12秒睇得切 }
 function huntDirect119(){ // v119簡化:一撳系統隨機帶主角直入狩獵,唔彈揀目的地面板;想揀節點去遠征清單
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
   document.getElementById("wildPick113")?.remove();
@@ -758,23 +758,23 @@ function wildPick113(){ // 舊揀目的地面板保留唔刪功能,主入口唔�
   const waitPick115=advRecoverCheck();
   el.innerHTML=`<h3 style="margin:4px;color:#ffd166">🧭想去邊度？</h3><div>補給${sup.n} · ❤️${Math.round(adv.hp)}/100${waitPick115>0?` · 🩹休息約${waitPick115}秒滿血先出得`:""} · 揀目的地先出發</div>`+
    nodes.slice(0,revealed).map(n=>`<button data-pick113="${n.index}" style="display:block;width:100%;margin:8px 0;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#a83a12;color:#fff;border:2px solid #ffd166">${icon[n.terrain]||n.label} 距離${n.tier}${n.ore?" 💎有晶石":""} 補給-${n.supplyCost}</button>`).join("")+
-   (revealed<nodes.length?`<button id="pickScout113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">🔭偵察揭開更多地點（補給-2）</button>`:"")+
+   (revealed<nodes.length?`<button id="pickScout113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">🔭偵察揭開更多地點（補給-1）</button>`:"")+
    `<button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
   document.body.appendChild(el);
   el.querySelectorAll("[data-pick113]").forEach(b=>b.onclick=()=>{el.remove();wildStart104(+b.dataset.pick113);});
-  const sc=el.querySelector("#pickScout113"); if(sc)sc.onclick=()=>{const waitSc116=advRecoverCheck(); if(waitSc116>0||adv.hp<100){el.remove();huntToast116(`🩹受傷回血中，仲要約${waitSc116}秒，唔扣補給`);return;} const s2=wildSupplyNow104();if(s2.n<2){sc.textContent="補給唔夠偵察";return;}s2.n-=2;st.wild104.supply=s2;st.wild104.scoutSlot=slot;save94();wildPick113();};
+  const sc=el.querySelector("#pickScout113"); if(sc)sc.onclick=()=>{const waitSc116=advRecoverCheck(); if(waitSc116>0||adv.hp<100){el.remove();huntToast116(`🩹受傷回血中，仲要約${waitSc116}秒，唔扣補給`);return;} const s2=wildSupplyNow104();if(s2.n<SUPPLY120.scoutCost){sc.textContent="補給唔夠偵察";return;}s2.n-=SUPPLY120.scoutCost;st.wild104.supply=s2;st.wild104.scoutSlot=slot;save94();wildPick113();};
   el.querySelector("#pickCancel113").onclick=()=>el.remove(); }
 btnHunt108.onclick=huntDirect119; // v119一撳直入隨機狩獵
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
   wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
-  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:6px 8px;font-size:13px;text-align:center;max-width:82vw"></div>
+  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:16px;line-height:1.5;text-align:center;max-width:82vw"></div>
   <div id="wildJoy104" style="position:fixed;left:18px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
   <div id="wildActions112" style="position:fixed;right:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:1fr 1fr;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>
   <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button></div>
-  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;min-width:92px;min-height:52px;font-size:16px;font-weight:800}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:16px;font-weight:800}</style>`;
+  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;min-width:92px;min-height:52px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
   document.body.appendChild(wrap);
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(1.25,devicePixelRatio||1)); renderer.setSize(innerWidth,innerHeight); // v112同主場一致
@@ -1158,8 +1158,8 @@ function render(msg = "") {
   panel.querySelectorAll("[data-wild104]").forEach(b => b.onclick = () => wildStart104(+b.dataset.wild104));
   on("#wildScout104", () => { if(adv.hp<100) return render(`🩹受傷回血中（血${Math.round(adv.hp)}/100），偵察唔扣補給，滿血先偵察`); // v117統一受傷閘
     const sup=wildSupplyNow104();
-    if(sup.n<2) return render("補給唔夠偵察（要2）");
-    sup.n-=2; st.wild104.supply=sup; st.wild104.scoutSlot=wildSlot104(Date.now()); save94(); render("🔭偵察完成，全部遠征節點揭開"); });
+    if(sup.n<SUPPLY120.scoutCost) return render("補給唔夠偵察（要1）");
+    sup.n-=SUPPLY120.scoutCost; st.wild104.supply=sup; st.wild104.scoutSlot=wildSlot104(Date.now()); save94(); render("🔭偵察完成，全部遠征節點揭開"); });
   on("#mutate94", () => { const wait=MUTATE_CD_MS-(Date.now()-(st.lastMutateAt||0));
     if (wait>0) return render(`異變冷卻中：測試階段現代2日一次，仲要等約${Math.ceil(wait/3600000)}小時`);
     const m = mutateGenome(st.ore, "mut94", "ore1", ++st.gen, 0.02); st.ore = m.genome; st.lastMutateAt=Date.now(); save94();
