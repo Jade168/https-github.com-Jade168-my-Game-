@@ -471,6 +471,46 @@ export function treelineTexture(color, variant = 0) {
   return tex;
 }
 
+
+// v125 狩獵獸手繪毛紋貼圖：身體唔再淨色波波，毛紋/斑點/肚皮/羽紋畫入貼圖，零下載
+export function beastFurTexture(kind, color, variant = 0) {
+  const base = hexOf(color), key = `beastFur125:${kind}:${base}:${variant}`;
+  return cardTexture(key, 512, 512, (ctx, W, H, rng) => {
+    const ink = shade(base, -0.55);
+    ctx.fillStyle = base; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = shade(base, 0.28); ctx.fillRect(0, 0, W, 150); // 背部亮面
+    ctx.fillStyle = shade(base, -0.30); ctx.fillRect(0, 360, W, 152); // 腹部暗面
+    ctx.fillStyle = "#f2e3c8"; ctx.beginPath(); ctx.ellipse(256, 470, 230, 90, 0, 0, 7); ctx.fill(); // 肚皮
+    ctx.strokeStyle = ink; ctx.lineCap = "round";
+    if (kind === "bird") { // 羽紋：一排排弧線
+      for (let row = 0; row < 7; row++) for (let i = 0; i < 8; i++) {
+        ctx.globalAlpha = 0.35 + (row % 2) * 0.2; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(40 + i * 64 + (row % 2) * 30, 70 + row * 58, 34, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      }
+    } else if (kind === "sea") { // 鱗紋
+      for (let row = 0; row < 8; row++) for (let i = 0; i < 9; i++) {
+        ctx.globalAlpha = 0.4; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(30 + i * 58 + (row % 2) * 28, 50 + row * 56, 30, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.5; ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < 26; i++) { ctx.beginPath(); ctx.arc(rng() * W, rng() * 300, 4 + rng() * 7, 0, 7); ctx.fill(); }
+    } else { // 陸獸毛紋：短斜線＋斑點
+      for (let i = 0; i < 170; i++) {
+        ctx.globalAlpha = 0.22 + rng() * 0.3; ctx.lineWidth = 4 + rng() * 4;
+        const x = rng() * W, y = rng() * 380;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14 + rng() * 22, y + 18 + rng() * 26); ctx.stroke();
+      }
+      ctx.fillStyle = ink;
+      for (let i = 0; i < 22; i++) { ctx.globalAlpha = 0.28 + rng() * 0.25;
+        ctx.beginPath(); ctx.ellipse(rng() * W, 60 + rng() * 280, 12 + rng() * 26, 8 + rng() * 15, rng() * 3, 0, 7); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+export function beastFurMaterial(kind, color, variant = 0) {
+  return new THREE.MeshToonMaterial({ color: 0xffffff, map: beastFurTexture(kind, color, variant), gradientMap: TOON_RAMP });
+}
+
 const PAINTERS = {
   ground: paintGround, groundSide: paintGroundSide, leaf: paintLeaf,
   sakura: paintSakura, wall: paintWall, roof: paintRoof,

@@ -7,6 +7,7 @@ import { newEcoState, grantMaterials, ECO } from "./economy.js";
 import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
+import { leafCardTexture, grassCardTexture, beastFurMaterial, painted } from "../paint.js"; // v125狩獵畫面手繪貼片,唔再幾何積木淨色
 import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_NAMES101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
@@ -91,7 +92,7 @@ btnByok99.id = "btnByok99"; btnByok99.textContent = "🔑AI API密鑰";
 btnByok99.setAttribute("aria-label", "AI API密鑰設定（遮掩，只存本機）");
 const btnHunt108 = document.createElement("button"); // v108狩獵場:主畫面一撳直入野外,唔使開面板揀地圖
 btnHunt108.id = "btnHunt108"; btnHunt108.textContent = "🏹野外狩獵·💎晶石";
-btnHunt108.setAttribute("aria-label","野外狩獵：系統隨機帶主角去一個野外地點探險狩獵");
+btnHunt108.setAttribute("aria-label","野外狩獵：揀河邊海邊山礦森林，或者隨機去一個");
 const panel = document.createElement("div"); panel.id = "panel94";
 document.body.append(btn, btnByok99, btnHunt108, panel);
 btn.style.display = "none"; btnByok99.style.display = "none"; btnHunt108.style.display = "none";
@@ -132,6 +133,7 @@ if (!Array.isArray(st.prey101)) st.prey101 = [];
 if (!st.ores101 || typeof st.ores101!=="object") st.ores101={common:0,spirit:0,mystic:0,heaven:0};
 if (!st.story117 || typeof st.story117!=="object") st.story117={seen:{},day:"",counts:{}}; // v117劇情additive,舊檔當未睇
 if (!st.story117.seen) st.story117.seen={}; if (!st.story117.counts) st.story117.counts={};
+if (!st.story125 || typeof st.story125!=="object") st.story125={idx:{},lastDest:"",visitDay:"",visits:{}}; // v125對白輪換/上次目的地/今日次數 additive
 // v117台詞表:首次全對白,之後一句短句每日上限2次防洗版;唔派AENO,唔掂母鑰/流速
 const STORY117={
  terrain:{forest:["🌲老獵人阿石：「入林先睇風向。獸聞到你，先過你見到佢。」","🌲阿石：「今日林入面靜得滯，小心。」"],
@@ -142,19 +144,47 @@ const STORY117={
   desert:["🏜️駝隊嚮導：「沙入面嘅腳印，唔一定係獸留嘅。」","🏜️嚮導：「水唔夠就返，沙漠唔等你。」"],
   volcano:["🌋記錄員小文：「石刻寫住：火起之日，獸潮先到。」","🌋小文：「我又抄到一行新字……」"],
   grass:["🌾牧人阿青：「草原獸群飲水嗰陣最靜，亦最危險。」","🌾阿青：「聽到獸叫唔好跑，企定。」"]},
- event:{traveler:"🩹旅人：「前面條路，夜晚唔好行。聽到獸叫企定，唔好跑。」",
-  merchant:"🧳商人：「蠻荒入面，金幣唔及一塊乾肉。呢件換你嘅獵物，啱唔啱？」",
-  bandit:"🥷強盜：「放低啲負重，留你一命。」你繞路避開，跌咗少少。",
-  chest:"🎁箱面刻住前人嘅字：「開箱者，代我哋行落去。」",
-  ruin:"🏛️石壁畫住一座城，同你嘅營地……有啲似。記錄員小文會想睇呢個。"},
- helper:{swordsman:"「我把劍跟你。獸嚟嗰陣，我企你前面。」",hunter:"「夜晚有獸嚟，我第一個知。」",
-  miner:"「邊度有礦我聞得出。起屋挖石，交畀我。」",healer:"「以後出門唔好亂食嘢，問我先。我幫你療傷。」"},
+ event:{traveler:"🩹旅人：「後生仔，前面個方向，我見過有獸出沒，你自己睇住。」",
+  merchant:"🧳商人：「後生仔，呢件換唔換？」",
+  bandit:"🥷盜賊：「呢度係我哋地頭，留低啲嘢先可以過！」你繞路避開，跌咗少少。",
+  chest:"🎁一個舊木箱，生晒銹，入面仲有嘢。",
+  ruin:"🏛️斷牆上刻住睇唔明嘅符文，中央有粒發光嘅石。"},
+ helper:{swordsman:"「跟你有仗打，夠爽快！」",hunter:"「森林邊個角落我都熟，包喺我身上。」",
+  miner:"「識分礦石真假，跟我有著數。」",healer:"「醫得番你，先醫得番自己。」"},
+ helperUp:{swordsman:"「我條劍，開始手順喇。」",hunter:"「我箭法，又準咗啲。」",
+  miner:"「我對礦脈嘅觸覺，又敏銳咗。」",healer:"「我啲藥方，又多咗幾味。」"},
  mystery:["🥷神秘人物：「你唔係第一個嚟到呢度嘅人。」","🥷神秘人物：「獸唔係嚟食人嘅。佢哋係嚟……守住啲嘢。」","🥷神秘人物：「精石會揀人。你身邊嘅異變，唔係巧合。」"],
- milestone:{5:"🎉族人開始叫你做「帶路嗰個」。",10:"🎉老獵人阿石：「你而家入林，獸要諗一諗先敢埋身。」",20:"🎉神秘人物：「你行得比前人遠。……希望你唔好行到同一個結局。」"}};
+ milestone:{5:"🎉你已經唔係第一次出城嘅生手，城外四個方向嘅路，你都行熟咗。",10:"🎉聽講城主都知道你個名——話你係最勤力嘅拓荒者。",15:"🎉遠處嘅山頭，傳聞有更兇猛嘅嘢，你準備好未？",20:"🎉神秘人物：「你行得比前人遠。……希望你唔好行到同一個結局。」"}};
 function storyLine117(key,pair){ if(!pair)return ""; const today=dayKey();
   if(st.story117.day!==today){st.story117.day=today;st.story117.counts={};}
   if(!st.story117.seen[key]){st.story117.seen[key]=1;save94();return pair[0];}
   if((st.story117.counts[key]||0)>=2)return ""; st.story117.counts[key]=(st.story117.counts[key]||0)+1;save94();return pair[1]||""; }
+
+// v125 四目的地駐守人物對白（Peter轉發草稿照用）+神秘人物分地點身份
+const DEST125={
+ river:{resident:"老漁夫阿伯",first:"🌊老漁夫阿伯：「後生仔，呢條河我由細摸到大，依家魚少咗好多咯。」",
+  lines:["🌊阿伯：「河魚肥嘅，蘆葦都要留返一半，唔好斬晒。」","🌊阿伯：「上游嗰邊，聽講最近成日有嘢拍水聲，你小心啲。」","🌊阿伯：「天氣轉嘅話，魚會匿埋，記得睇下雲。」"],
+  warn:"🌊阿伯：「咦，水面有嘢郁緊，係咪水狼返嚟咗？」"},
+ sea:{resident:"拾貝女阿珠",first:"🏖️拾貝女阿珠：「呢排沙灘，退潮先有靚貝殼，你遲咗少少。」",
+  lines:["🏖️阿珠：「海鹽要曬夠日頭先靚，心急唔得。」","🏖️阿珠：「浪頭大嗰陣，貝殼會俾沖上嚟好多，不過都危險。」","🏖️阿珠：「聽講海嗰邊，有人見過一隻好大隻嘅海獸，你見到就快啲走。」"],
+  warn:"🏖️阿珠：「浪頭唔對路，有嘢埋緊嚟！」"},
+ mountain:{resident:"老礦工石伯",first:"⛰️老礦工石伯：「後生仔，入嚟揾礦？記住，越深嘅礦脈，獸越惡。」",
+  lines:["⛰️石伯：「呢種凡礦，隨處都係，唔值錢。」","⛰️石伯：「挖礦唔好貪深，聽到石裂聲就走。」","⛰️石伯：「山入面嘅獸，鼻好靈。」"],
+  warn:"⛰️石伯：「小心，前面個洞個口好窄，有嘢喺入面。」"},
+ forest:{resident:"狐狸精阿狐",first:"🌲狐狸精阿狐：「哦？又有人類入嚟我片森林。放心，我唔食你，淨係食你啲野果。」",
+  lines:["🌲阿狐：「呢棵樹，比你爺爺仲老。」","🌲阿狐：「森林深處，近排唔平靜，獸王好似醒咗。」","🌲阿狐：「你聞唔聞到？有股燒焦味，唔知邊度嚟。」"],
+  warn:"🌲阿狐：「原來係你跟住嚟，嗰隻獸啱啱經過，再行快兩步就追到。」"}};
+const MYSTERY125={
+ forest:{who:"逃犯「黑衣人」",line:"「……多謝唔殺之恩，我識開鎖，日後幫得上手。」"},
+ mountain:{who:"尋寶客「老何」",line:"「好嘢，跟你有肉食，我識睇礦脈，帶埋我啦。」"},
+ river:{who:"走私客「水客」",line:"「算你贏，我識游水摸魚，日後聽你支笛。」"},
+ sea:{who:"遇難水手「阿水」",line:"「多謝救命之恩！我識睇風向，跟你出海冇有怕。」"}};
+function destLine125(id){ const d=DEST125[id]; if(!d) return "";
+  const i=(st.story125.idx[id]||0); st.story125.idx[id]=i+1; save94();
+  return i===0?d.first:d.lines[(i-1)%d.lines.length]; } // 初見全對白,之後輪換唔連續同句
+function recordVisit125(id){ if(!DEST125[id]) return; const today=dayKey();
+  if(st.story125.visitDay!==today){st.story125.visitDay=today;st.story125.visits={};}
+  st.story125.visits[id]=(st.story125.visits[id]||0)+1; st.story125.lastDest=id; save94(); }
 function mysteryLine117(){ const n=Math.min(2,st.helpers101.length); return STORY117.mystery[n]; }
 const advHud = document.createElement("div"); advHud.id="advHud101"; document.body.appendChild(advHud);
 let adv = { phase:"idle", dest:null, beast:null, beastHp:0, beastMax:0, hp:st.advHp101, helperMeshes:[], lastShot:0, lastBite:0,
@@ -162,8 +192,8 @@ let adv = { phase:"idle", dest:null, beast:null, beastHp:0, beastMax:0, hp:st.ad
 const avatar101 = () => window.__aenoScene?.getAvatar?.() || null;
 const dist101 = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 function advXp(amount, why){ const before117=st.advLv101; const r=gainXp101(st, amount); st.advLv101=r.advLv101; st.advXp101=r.advXp101; save94();
-  const ms117=[5,10,20].find(l=>before117<l&&st.advLv101>=l);
-  return `經驗+${amount}（${why}）Lv.${st.advLv101} ${st.advXp101}/${xpNeed101(st.advLv101)}${r.ups?" 🎉升級！":""}${ms117?" "+STORY117.milestone[ms117]:""}`; }
+  const ms117=[5,10,15,20].find(l=>before117<l&&st.advLv101>=l);
+  const up125=r.ups&&st.helpers101.length?" "+(STORY117.helperUp[st.helpers101[0].kind]||""):""; return `經驗+${amount}（${why}）Lv.${st.advLv101} ${st.advXp101}/${xpNeed101(st.advLv101)}${r.ups?" 🎉升級！":""}${up125}${ms117?" "+STORY117.milestone[ms117]:""}`; }
 function advGrant(amount, source){ preGrant98(); const g=grantMaterials(st.eco, `adv101-${st.eco.dayKey}-${Date.now()}-${Math.floor(Math.random()*1e6)}`, Math.max(0,Math.floor(amount)||0), source);
   st.eco=g.state; st.materials+=g.granted; save94(); return g.granted; }
 function autoDeliver110(source="auto110"){ // v110撳狩獵/遠征/近郊/返城即自動交貨,唔再叫已喺城嘅玩家「先返城」
@@ -211,7 +241,7 @@ function advHudRender(){
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
   on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
 
-  on("#advHunt118", ()=>huntDirect119()); // v119一撳直入隨機狩獵,唔再彈面板揀目的地重複來回
+  on("#advHunt118", ()=>huntPick125()); // v125直接去狩獵都先揀目的地
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
 { const boot111=autoDeliver110("boot111"); // v111舊存檔一入遊戲(喺城)即自動卸貨入倉庫,唔使撳狩獵先卸(Peter v110真機仍卡)
@@ -242,9 +272,11 @@ function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見�
         rock.position.set(-4+i*2,1.8,(i%2?2:-2)); g.add(rock); }
       for(let i=0;i<7;i++){ const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.45),M(i%2?0xb07fe8:0x53c8e8));
         cry.position.set(-3+i,0.7,(i%3-1)*2.4); g.add(cry); } }
-    else { for(let i=0;i<9;i++){ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,1.4,6),M(0x7a4a2b));
+    else { for(let i=0;i<9;i++){ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,1.4,6),painted(0x7a4a2b,"trunk"));
         const tx=-5+(i%3)*5, tz=-4+Math.floor(i/3)*4; trunk.position.set(tx,0.7,tz); g.add(trunk);
-        const crown=new THREE.Mesh(new THREE.ConeGeometry(1.5,3.4,8),M(0x2e7d46)); crown.position.set(tx,3,tz); g.add(crown); } }
+        for(const off of [0,Math.PI/2]){ const crown=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),
+          new THREE.MeshBasicMaterial({map:leafCardTexture(0x2e7d46,i%3),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
+          crown.position.set(tx,3.1,tz); crown.rotation.y=off+i*0.4; g.add(crown); } } } // v125葉團貼片交叉平面,唔再錐體樹
     g.traverse(o=>{o.castShadow=true;o.receiveShadow=true;}); adv.markers.add(g); }
   sc.scene.add(adv.markers);
 }
@@ -262,7 +294,7 @@ function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛�
   advClearBeast();
   const sc=window.__aenoScene, av=avatar101(); if(!sc||!av) return;
   const col={land:0x8a5a3b,sea:0x3a7bd5,bird:0x9b59d0}[kind]||0x888888;
-  const g=new THREE.Group(), mat=toonMaterial(col);
+  const g=new THREE.Group(), mat=beastFurMaterial(kind,col); // v125毛紋貼圖唔再淨色波波
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.85,14,10),mat); body.scale.set(1.25,0.85,0.8); body.position.y=kind==="bird"?2.6:0.95; g.add(outlined112(body));
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,10),mat); head.position.set(1.05,body.position.y+0.35,0); g.add(outlined112(head));
   const eyeM=new THREE.MeshBasicMaterial({color:0xff2222});
@@ -344,10 +376,10 @@ function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) retur
   if (waitS>0 || adv.hp<100) { adv.phase="idle";
     adv.msg=`🩹受傷未100%復原（血${Math.round(adv.hp)}/100），仲要休息約${waitS}秒先可以再出城冒險`;
     advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},5000); return; }
-  adv.dest=d; adv.phase="going"; adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
+  adv.dest=d; adv.phase="going"; recordVisit125(d.id); adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
   panel.style.display="none"; advMarkers(); window.__aenoNav74?.cancel();
-  adv.msg=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"")+"🧭冒險開始：左下搖桿帶主角自己行，跟箭頭去目的地"; // v107 Peter:玩家帶主角到處去,唔自動導航唔數字面板
+  adv.msg=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"")+"🧭冒險開始：左下搖桿帶主角自己行，跟箭頭去目的地 "+destLine125(d.id); // v107 Peter:玩家帶主角到處去,唔自動導航唔數字面板
   advHudRender(); }
 function advReturn(){ adv.phase="return"; advClearBeast(); adv.beast=null; advClearPoints107();
   window.__aenoNav74?.cancel(); adv.msg="🏠跟箭頭用搖桿帶主角行返城，行到自動交貨"; advHudRender(); }
@@ -372,10 +404,11 @@ function advGatherDone(){ const d=adv.dest;
   st.advStreak101.n++;
   const room=CARRY_CAP101-st.advCarry101, take=Math.min(y,room);
   st.advCarry101+=take; save94(); // v102採到入負重,返城交貨先入帳入120池,逃走跌負重真扣
-  let msg=`${d.label}採到${d.res} 🎒負重+${take}（返城交貨先入材料） · ${advXp(4,"採集")}`;
+  let msg=`${d.label}採到${d.res} 🎒負重+${take}（返城交貨先入材料） · ${advXp(4,"採集")} ${destLine125(d.id)}`;
   if (d.ore) { const og=oreDrop101(Math.random(),st.advStreak101.n,st.helpers101.some(h=>h.kind==="miner"));
     st.ores101[og]=(st.ores101[og]||0)+1; save94();
     msg+=` ${ORE_GRADES101.find(x=>x.id===og).label}+1（主城煉石室提煉/DNA異變用）`;
+    msg+= og==="heaven"?" ⛰️石伯：「……呢個係天礦？我挖咗四十年都未見過一粒，你要收好佢。」":og==="common"?"":" ⛰️石伯：「吓，呢種石我都冇見過幾多次，你運氣唔錯喎。」";
     if (!st.ore && Math.random()<0.5) { st.ore=createGenome("ore"+Date.now(),"ore1",256); st.gen=0; save94(); msg+=" 💎挖到DNA精石！"; } }
   adv.msg=msg;
   const roll101=Math.random();
@@ -390,7 +423,7 @@ function advGatherDone(){ const d=adv.dest;
   } else if (Math.random() < encounterChance101(adv.gatherMode,st.advStreak101.n)) {
     adv.beast=pickBeast101(d,Math.random()); adv.beastHp=adv.beastMax=adv.beast.hp+Math.floor((st.advLv101-1)*4);
     adv.phase="fight"; adv.lastBite=Date.now()+1800; advBeastMesh(adv.beast.kind);
-    adv.msg=`${msg} ⚠️${adv.beast.label}嚟襲擊，帶槍射佢！`;
+    adv.msg=`${msg} ${DEST125[d.id]?.warn||""} ⚠️${adv.beast.label}嚟襲擊，帶槍射佢！`;
   } else adv.phase="at";
   advHudRender(); }
 function advShoot(){ if(adv.phase!=="fight"||!adv.beast) return;
@@ -442,7 +475,7 @@ function advCapture101(how){ const kind=HELPER_KINDS101[Math.floor(Math.random()
   const used=new Set(st.helpers101.map(h=>h.name));
   const name=HELPER_NAMES101.find(n=>!used.has(n))||("幫手"+(st.helpers101.length+1));
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94(); spawnHelpers101();
-  adv.msg=`🤝${how}成功！${kind.label}${name}認你做主人 ${STORY117.helper[kind.kind]||""} 而家有${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
+  const id125=MYSTERY125[adv.dest?.id]; adv.msg=`🤝${how}成功！${id125?id125.who+" ":""}${kind.label}${name}認你做主人 ${id125?id125.line+" ":""}${STORY117.helper[kind.kind]||""} 而家有${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
   adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 function advRecruit(){ if(adv.phase!=="fight"||adv.beast?.kind!=="mystery") return;
   if(st.materials<8){ adv.msg="材料唔夠請食招攬（要8），射到殘血俘虜啦"; advHudRender(); return; }
@@ -674,7 +707,7 @@ function wildBeastMesh104(kind,at){ const sc=wild104.scene, hero=wild104.hero; i
   const terrain=wild104.node?.terrain||"forest";
   const tint={forest:0x7a5230,mountain:0x6f7a82,river:0x3f8f7a,sea:0x3a7bd5,desert:0xc9a15a,volcano:0x3a2f33,snow:0xe8f2ff,grass:0x8a6a3a}[terrain];
   const col=kind==="sea"?0x3a7bd5:kind==="bird"?0x9b59d0:tint;
-  const g=new THREE.Group(), mat=toonMaterial(col), dark=toonMaterial(0x2b2118);
+  const g=new THREE.Group(), mat=beastFurMaterial(kind,col), dark=toonMaterial(0x2b2118); // v125毛紋/羽紋/鱗紋貼圖
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.9,16,12),mat); body.scale.set(1.25,0.85,0.8);
   body.position.y=kind==="bird"?2.6:0.95; g.add(outlined112(body));
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.45,14,12),mat); head.position.set(1.05,body.position.y+0.35,0); g.add(outlined112(head));
@@ -726,7 +759,7 @@ function wildCapture108(how){ const kind=HELPER_KINDS101[Math.floor(Math.random(
   const used=new Set(st.helpers101.map(h=>h.name));
   const name=HELPER_NAMES101.find(n=>!used.has(n))||("幫手"+(st.helpers101.length+1));
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94();
-  const doneMsg=`🤝${how}成功！${wild104.quest123?.personName||kind.label} ${name}認你做主人 ${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
+  const id125=MYSTERY125[wild104.node?.terrain]; const doneMsg=`🤝${how}成功！${id125?id125.who:wild104.quest123?.personName||kind.label} ${name}認你做主人 ${id125?id125.line+" ":""}${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
   wildClearBeast105(); questAdvanceLive123(how==="招攬"?"personRecruit":"personCapture",doneMsg); }
 function wildRecruit108(){ if(wild104.beast?.kind!=="mystery"){wild104.msg="🍖等特別人物出現先招攬到";wildHud104();return;} if((st.helpers101||[]).length>=HELPER_CAP101){ wildClearBeast105(); questAdvanceLive123("personFull","幫手已滿，特別人物畀咗情報先走，劇情照完成唔卡死。"); return; }
   if(st.materials<8){ wild104.msg="材料唔夠請食招攬（要8），射到殘血俘虜啦"; wildHud104(); return; }
@@ -740,7 +773,7 @@ function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫�
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
     wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠狩獵返城結算：${questDone123?"完整劇情完成（線索→資源→守護獸→特別人物→寶藏）":"中途返城，進度唔懲罰"}，自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · 補給返城即補滿100份 · ${advXp(6,"遠征返城")}`); }); }
-function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
+function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
   const waitS=advRecoverCheck();
   if(waitS>0||adv.hp<100){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🩹受傷回血中，仲要約${waitS}秒滿血先出城`);
@@ -780,27 +813,38 @@ function huntDirect119(){ // v119簡化:一撳系統隨機帶主角直入狩獵,
   if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); } // 成功先收近郊冒險唔疊狀態
   panel.style.display="none";
   wildHunt108(); }
-function wildPick113(){ // 舊揀目的地面板保留唔刪功能,主入口唔再經呢度
+function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩撳入場+隨機掣,唔彈確認唔來回
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
-  if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); } // v118入狩獵先收近郊冒險,唔好兩個狀態疊住似入唔到
-  const waitToast116=advRecoverCheck();
-  if(waitToast116>0||adv.hp<100){ document.getElementById("wildPick113")?.remove(); // v116受傷關卡,偵察掣唔留低重複扣補給
-    huntToast116(`🩹受傷回血中 ❤️${Math.round(adv.hp)}/100，仲要約${waitToast116}秒滿血先出城`); return; }
+  const wait125=advRecoverCheck();
+  if(wait125>0||adv.hp<100){ document.getElementById("wildPick113")?.remove();
+    huntToast116(`🩹受傷回血中 ❤️${Math.round(adv.hp)}/100，仲要約${wait125}秒滿血先出城`); return; } // 受傷只toast唔彈面板唔清進度
   document.getElementById("wildPick113")?.remove();
-  const nodes=wildNodesNow104(),slot=wildSlot104(Date.now()),revealed=st.wild104.scoutSlot===slot?nodes.length:WILD_VISIBLE104,sup=wildSupplyNow104();
-  const icon={sea:"🏖️海邊",mountain:"⛏️礦場·山地",forest:"🌲野外狩獵·森林",river:"🌊河邊",snow:"❄️雪原",desert:"🏜️沙漠",volcano:"🌋火山",grass:"🌾草原"};
-  const el=document.createElement("div");el.id="wildPick113";
-  el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(92vw,420px);max-height:78dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center";
-  const waitPick115=advRecoverCheck();
-  el.innerHTML=`<h3 style="margin:4px;color:#ffd166">🧭想去邊度？</h3><div>補給${sup.n}/100份（城內即補滿） · ❤️${Math.round(adv.hp)}/100${waitPick115>0?` · 🩹休息約${waitPick115}秒滿血先出得`:""} · 揀目的地先出發</div>`+
-   nodes.slice(0,revealed).map(n=>`<button data-pick113="${n.index}" style="display:block;width:100%;margin:8px 0;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#a83a12;color:#fff;border:2px solid #ffd166">${icon[n.terrain]||n.label} 距離${n.tier}${n.ore?" 💎有晶石":""} 入場唔限次</button>`).join("")+
-   (revealed<nodes.length?`<button id="pickScout113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">🔭偵察揭開更多地點（補給-5）</button>`:"")+
-   `<button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
+  const nodes=wildNodesNow104(), sup=wildSupplyNow104();
+  const today=dayKey(); if(st.story125.visitDay!==today){st.story125.visitDay=today;st.story125.visits={};}
+  const cards=[["river","🌊河邊"],["sea","🏖️海邊"],["mountain","⛰️山礦"],["forest","🌲森林"]];
+  const el=document.createElement("div"); el.id="wildPick113";
+  el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(94vw,440px);max-height:86dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center;box-sizing:border-box";
+  el.innerHTML=`<h3 style="margin:4px;color:#ffd166;font-size:22px">🧭想去邊度狩獵？</h3>
+   <div style="font-size:16px;margin-bottom:8px">撳一張卡即刻出發 · 補給${sup.n}/100份 · ❤️${Math.round(adv.hp)}/100</div>
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">`+
+   cards.map(([id,label])=>{ const n=nodes.find(x=>x.terrain===id);
+     const risk=!n?"—":n.tier<=2?"低":n.tier===3?"中":"高";
+     const last=st.story125.lastDest===id;
+     return `<button data-dest125="${id}" style="min-width:0;box-sizing:border-box;overflow-wrap:anywhere;min-height:118px;padding:12px 8px;font-size:17px;line-height:1.45;border-radius:16px;background:${last?"#7a3a12":"#a83a12"};color:#fff;border:${last?"4px":"2px"} solid #ffd166;text-align:center">
+      <b style="font-size:21px">${label}</b>${last?" ⭐上次":""}<br>👤${DEST125[id].resident}<br>🎒${n?n.res:""}<br>⚠️風險${risk} · 今日去過${st.story125.visits[id]||0}次</button>`; }).join("")+
+   `</div>
+   <button id="pickRandom125" style="display:block;width:100%;margin:12px 0 8px;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#2a3f7d;color:#fff;border:2px solid #7aa2ff">🎲隨機去一個</button>
+   <button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
   document.body.appendChild(el);
-  el.querySelectorAll("[data-pick113]").forEach(b=>b.onclick=()=>{el.remove();wildStart104(+b.dataset.pick113);});
-  const sc=el.querySelector("#pickScout113"); if(sc)sc.onclick=()=>{const waitSc116=advRecoverCheck(); if(waitSc116>0||adv.hp<100){el.remove();huntToast116(`🩹受傷回血中，仲要約${waitSc116}秒，唔扣補給`);return;} const s2=wildSupplyNow104();if(s2.n<SUPPLY123.scout){sc.textContent="補給唔夠偵察，返城補滿";return;}st.wild104.supply=supplySpend123(s2,SUPPLY123.scout);st.wild104.scoutSlot=slot;save94();wildPick113();};
+  // v125唔用GSAP pop:clearProps會清走translate(-50%,-50%)置中,面板移出畫面撳唔到卡
+  el.querySelectorAll("[data-dest125]").forEach(b=>b.onclick=()=>{ const n=nodes.find(x=>x.terrain===b.dataset.dest125);
+    el.remove(); if(!n){ huntToast116("🏹呢個地點暫時去唔到，揀第二個"); return; }
+    if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); }
+    panel.style.display="none"; wildStart104(n.index); }); // 撳卡即入所揀地點,冇確認掣
+  el.querySelector("#pickRandom125").onclick=()=>{ el.remove(); huntDirect119(); };
   el.querySelector("#pickCancel113").onclick=()=>el.remove(); }
-btnHunt108.onclick=huntDirect119; // v119一撳直入隨機狩獵
+function wildPick113(){ huntPick125(); } // 舊入口名保留,統一四卡選擇
+btnHunt108.onclick=huntPick125; // v125撳狩獵先揀目的地四卡
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
@@ -828,12 +872,15 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const propCol={forest:0x1e5c33,mountain:0x5b7a5e,river:0x4da653,sea:0x2e9e6b,desert:0x3f9e4d,volcano:0x2b2b2b,snow:0xdff2ff,grass:0x5da244}[n.terrain];
   if(TREE_N>0){
     const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),toonMaterial(n.terrain==="desert"?0x8a6a3b:0x7a4a2b),TREE_N);
-    const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.ConeGeometry(1.15,2.8,8);
-    const crown=new THREE.InstancedMesh(crownGeo,toonMaterial(propCol),TREE_N);
+    const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.PlaneGeometry(3.2,3.2); // v125葉團貼片
+    const crownMat125=n.terrain==="desert"?toonMaterial(propCol):new THREE.MeshBasicMaterial({map:leafCardTexture(propCol,1),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false});
+    const crown=new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N);
+    const crown2_125=n.terrain==="desert"?null:new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N); // 交叉第二張,任何角度讀得出
     for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=Math.cos(a)*r, z=n.terrain==="sea"?Math.max(7,6+Math.sin(a)*r*0.8):n.terrain==="river"?Math.max(6+Math.sin(a)*r*0.8,5+Math.abs(x)*0.37):6+Math.sin(a)*r*0.8, sc=0.45+rnd()*0.4;
       dummy.position.set(x,0.65*sc,z); dummy.scale.setScalar(sc); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
-      dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix); }
-    scene.add(trunk,crown);
+      dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix);
+      if(crown2_125){ dummy.rotation.y+=Math.PI/2; dummy.updateMatrix(); crown2_125.setMatrixAt(i,dummy.matrix); } }
+    scene.add(trunk,crown); if(crown2_125)scene.add(crown2_125);
   }
   const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),toonMaterial(n.ore?0xb07fe8:0x9aa3ad),ROCK_N);
   for(let i=0;i<ROCK_N;i++){ const a=rnd()*Math.PI*2, r=13+rnd()*26;
@@ -857,30 +904,33 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       peak.position.set(Math.cos(a)*r,6,Math.sin(a)*r); scene.add(peak); } }
   if(n.terrain==="snow"){ for(let i=0;i<18;i++){ const a=rnd()*6.28,r=10+rnd()*44;
       flat(new THREE.CircleGeometry(1+rnd()*2.4,14),0xbfe4ff,Math.cos(a)*r,Math.sin(a)*r,0.07); } }
-  if(n.terrain==="forest"){ for(let i=0;i<20;i++){ const a=rnd()*6.28,r=8+rnd()*46;
-      const bush=new THREE.Mesh(new THREE.SphereGeometry(0.7+rnd()*0.7,10,8),toonMaterial(0x2e8b57));
-      bush.position.set(Math.cos(a)*r,0.6,Math.sin(a)*r); scene.add(bush); } }
+  if(n.terrain==="forest"){ for(let i=0;i<20;i++){ const a=rnd()*6.28,r=8+rnd()*46,bs=1.4+rnd()*1.4;
+      for(const off of [0,Math.PI/2]){ const bush=new THREE.Mesh(new THREE.PlaneGeometry(bs,bs),
+        new THREE.MeshBasicMaterial({map:leafCardTexture(0x2e8b57,i%3),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
+        bush.position.set(Math.cos(a)*r,bs*0.42,Math.sin(a)*r); bush.rotation.y=off+rnd()*3; scene.add(bush); } } } // v125灌木葉團貼片唔再波波
   // v113 近景保證入鏡:主角(0,14)望北,前方-14..12必有黑邊地貌/草/礁石/晶石,唔再藍黃兩色空場
   const waves113=[];
   for(let i=0;i<26;i++){ const x=-20+rnd()*40,z=-12+rnd()*24; if(Math.abs(x)<2.5&&z>2)continue;
     const patch=flat(new THREE.CircleGeometry(1+rnd()*2.2,12),[0xffffff,0x8fd06a,0xe8cf8a,0x7ec8e8][i%4],x,z,0.045); patch.material.opacity=0.35; }
   for(let i=0;i<18;i++){ const x=(i%2?1:-1)*(4+rnd()*15),z=-12+rnd()*23;
-    const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,7),toonMaterial(n.terrain==="snow"?0xbfe4ff:n.terrain==="desert"?0xc9a15a:0x2e9e57));
-    tuft.position.set(x,0.55,z); tuft.rotation.z=(rnd()-0.5)*0.5; scene.add(outlined112(tuft,1.06)); }
+    for(const off of [0,Math.PI/2]){ const tuft=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
+      new THREE.MeshBasicMaterial({map:grassCardTexture(),color:n.terrain==="snow"?0xbfe4ff:n.terrain==="desert"?0xe8cf8a:0xffffff,alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
+      tuft.position.set(x,0.55,z); tuft.rotation.y=off+rnd()*3; scene.add(tuft); } } // v125草叢貼片唔再錐體
   for(let i=0;i<10;i++){ const x=(i%2?1:-1)*(5+rnd()*14),z=-13+rnd()*22;
     const reef=new THREE.Mesh(new THREE.OctahedronGeometry(0.8+rnd()*0.9),toonMaterial(n.terrain==="sea"?0x6b7f8c:0x8d99a6));
     reef.position.set(x,0.55,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
   if(n.terrain==="sea"||n.terrain==="river") for(let i=0;i<7;i++){ const w=new THREE.Mesh(new THREE.TorusGeometry(2.2+rnd()*2,0.13,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0xffffff}));
     w.rotation.x=Math.PI/2; w.position.set(-16+i*5.2,0.16,(n.terrain==="sea"?1.5:-3)-rnd()*7); scene.add(w); waves113.push(w); }
-  for(let i=0;i<6;i++){ const x=(i%2?1:-1)*(13+rnd()*8); let z=-12+rnd()*20; if(n.terrain==="sea") z=Math.max(7,z); if(n.terrain==="river") z=Math.max(z,5+Math.abs(x)*0.37);
+  for(let i=0;i<8;i++){ const x=(i%2?1:-1)*(6.5+rnd()*6); let z=-14+rnd()*20; // v125近景樹入鏡,唔再空場 if(n.terrain==="sea") z=Math.max(7,z); if(n.terrain==="river") z=Math.max(z,5+Math.abs(x)*0.37);
     const trunk2=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.32,2.6,7),toonMaterial(0x7a4a2b));
     trunk2.position.set(x,1.3,z); trunk2.rotation.z=(rnd()-0.5)*0.35; scene.add(outlined112(trunk2,1.05));
-    const crown2=new THREE.Mesh(new THREE.SphereGeometry(0.95,12,10),toonMaterial(n.terrain==="snow"?0xdff2ff:0x1e7a43));
-    crown2.position.set(x,3.0,z); crown2.scale.y=0.82; scene.add(outlined112(crown2,1.04)); }
+    for(const off of [0,Math.PI/2]){ const crown2=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),
+      new THREE.MeshBasicMaterial({map:leafCardTexture(n.terrain==="snow"?0xdff2ff:0x1e7a43,2),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
+      crown2.position.set(x,3.0,z); crown2.rotation.y=off+rnd()*3; scene.add(crown2); } } // v125近景樹冠葉團貼片
   wild104.waves113=waves113;
   // 主角代理(雪凛配色:銀白長髮/酒紅長褸),幫手跟隨點
   const hero=new THREE.Group();
-  const coat=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.5,10),toonMaterial(0x6e1423)); coat.position.y=0.85; hero.add(outlined112(coat)); hero.userData.coat112=coat;
+  const coat=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.5,10),painted(0x6e1423,"wall")); // v125主角長褸手繪貼圖 coat.position.y=0.85; hero.add(outlined112(coat)); hero.userData.coat112=coat;
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.32,14,12),toonMaterial(0xf2c9a0)); head.position.y=1.85; hero.add(outlined112(head)); hero.userData.head112=head;
   const hair=new THREE.Mesh(new THREE.ConeGeometry(0.4,1.15,10),toonMaterial(0xf4f6ff)); hair.position.set(0,1.92,-0.08); hero.add(hair);
   const gun=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.08,0.08),new THREE.MeshBasicMaterial({color:0x222222})); gun.position.set(0.45,1.3,0.25); hero.add(gun); hero.userData.gun117=gun;
@@ -994,7 +1044,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   wild104.raf=requestAnimationFrame(loop);
   for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); /*v115比例喺wildBeastMesh104按種類定*/ wild104.beastMesh=keep; }
   // v123特別人物唔再隨機55%:守護獸章完成後保證出現(refreshQuestPoints123)
-  const npc117=storyLine117("terrain:"+n.terrain,STORY117.terrain[n.terrain]); // v117地點角色接管舊一句提示,唔雙提示
+  const npc117=DEST125[n.terrain]?destLine125(n.terrain):storyLine117("terrain:"+n.terrain,STORY117.terrain[n.terrain]); // v125四目的地駐守人物對白,其他地形沿用v117
   const hint117={traveler:"🩹前面有人求救",merchant:"🧳商人駝隊經過",bandit:"🥷強盜腳印未乾",chest:"🎁晶石旁有半埋寶箱",ruin:"🏛️古遺跡石門半開",none:"🌿獸群喺前面飲水"}[n.eventKind]||"🌿獸群喺前面";
   wild104.msg=(wild104.deliverMsg110||"")+(npc117?npc117+"｜":"")+hint117+`｜完整劇情：線索→3資源→守護獸→特別人物→寶藏，補給100份約16分鐘`;
   wild104.deliverMsg110=""; wildHud104();
@@ -1062,7 +1112,7 @@ function render(msg = "") {
     + `<div>已下命令 ${orders.length} 條（CP ${cpUsed()}/${CP_MAX}） <button id="clear94">清除命令</button><button id="builtin94">內置指揮官建議</button><button id="fight94">⚔️開打結算</button></div>`
     : `<button id="wave94">備戰：睇預警</button>`}
   ${tab94==="adv" ? `<h3>🧭城外冒險採集 Lv.${st.advLv101} 經驗${st.advXp101}/${xpNeed101(st.advLv101)} 🎒${st.advCarry101}/${CARRY_CAP101}</h3>
-  <button id="wildHunt108" style="background:#a83a12;font-size:19px;font-weight:900">🏹出城狩獵·💎晶石（一撳隨機直入）</button><button id="goDna113" style="background:#5b3a8c;font-size:17px;font-weight:800">💎晶石／煉石室</button><div>🧭近郊揀目的地做指南針，跟住用左下搖桿帶主角自己行出城到處去，行到發光點自動採集，獸會追住主角（可開槍或跑甩），負重滿行返城自動交貨；喺城撳狩獵/遠征亦會先自動交貨先入場，今日池滿就卸入倉庫待交明日自動入池，唔會卡住入口。唔自動行、唔撳數字採集。</div>
+  <button id="wildHunt108" style="background:#a83a12;font-size:19px;font-weight:900">🏹出城狩獵·💎晶石（揀目的地）</button><button id="goDna113" style="background:#5b3a8c;font-size:17px;font-weight:800">💎晶石／煉石室</button><div>🧭近郊揀目的地做指南針，跟住用左下搖桿帶主角自己行出城到處去，行到發光點自動採集，獸會追住主角（可開槍或跑甩），負重滿行返城自動交貨；喺城撳狩獵/遠征亦會先自動交貨先入場，今日池滿就卸入倉庫待交明日自動入池，唔會卡住入口。唔自動行、唔撳數字採集。</div>
   ${DESTS101.map(d=>`<button data-adv101="${d.id}">${d.label} 採${d.res}${d.ore?" 💎精石":""}</button>`).join("")}
   <div>🏠近郊（Tier0，行路去）：上面4個</div>${wildMapHtml104()}
   <div>🤝幫手（${st.helpers101.length}/${HELPER_CAP101}）：${st.helpers101.length?st.helpers101.map(h=>{const k=HELPER_KINDS101.find(x=>x.kind===h.kind);return `${k?k.label:""}${h.name}Lv.${h.lv}`;}).join("、"):"未有，城外遇神秘人物俘虜/招攬認主"}<br>🎒獵物獎勵：${st.prey101.length?st.prey101.join("、"):"未有"}${adv.hp<100?`<br>🩹受傷血${Math.round(adv.hp)}/100，要100%復原先再出城`:""}</div>
@@ -1194,7 +1244,7 @@ function render(msg = "") {
     curWave = null; orders = []; save94();
     render(win ? `🏆守住！材料+${g.granted}` : `獸潮攻破部分城牆，材料+${g.granted}，再備戰`);
   });
-  on("#wildHunt108",huntDirect119); // v119面板掣都一撳直入,唔再彈第二個面板
+  on("#wildHunt108",huntPick125); // v125面板掣都揀目的地
   panel.querySelectorAll("[data-adv101]").forEach(b => b.onclick = () => advStart(b.dataset.adv101));
   panel.querySelectorAll("[data-wild104]").forEach(b => b.onclick = () => wildStart104(+b.dataset.wild104));
   on("#wildScout104", () => { if(adv.hp<100) return render(`🩹受傷回血中（血${Math.round(adv.hp)}/100），偵察唔扣補給，滿血先偵察`); // v117統一受傷閘

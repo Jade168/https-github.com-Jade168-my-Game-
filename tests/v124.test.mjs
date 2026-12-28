@@ -4,8 +4,8 @@ test("v124 HUD內容冇變唔重建掣",()=>{
  const s=read("js/defense/live94.js");
  assert.match(s,/advHudHtml123/);
  assert.match(s,/if\(html===advHudHtml123\) return;/);
- assert.match(read("index.html"),/>v124<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-124-hud-tap/);});
+ assert.match(read("index.html"),/>v125<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-125-dest-story-paint/);});
 test("v124狩獵掣脈衝唔縮放移位",()=>{
  const s=read("js/defense/live94.js");
  assert.doesNotMatch(s,/huntPulse113\{50%\{transform:scale/);

@@ -13,11 +13,11 @@ test("v108 hunting ground: one-tap random place, roaming beasts+mystery in scene
   assert.ok(sp.beasts.every(b=>nodes[0].beastKinds.includes(b.kind)));
   const s=read("js/defense/live94.js");
   assert.match(s,/btnHunt108.*🏹野外狩獵/);
-  assert.match(s,/btnHunt108\.onclick=huntDirect119/); // v119一撳直入唔彈面板
+  assert.match(s,/btnHunt108\.onclick=huntPick125/); // v119一撳直入唔彈面板
   assert.match(s,/huntPick108\(nodes,revealed,SUPPLY123\.max,Math\.random\(\),st\.advLv101\)/);
   assert.match(s,/roam108/); assert.match(s,/mystery108/);
   assert.match(s,/wildCapture108/); assert.match(s,/wildRecruit108/);
   assert.doesNotMatch(s,/fleeDrop102\(st\.advCarry101\); st\.advCarry101=d\.carry/); // 逃走真扣負重
-  assert.match(read("index.html"),/>v124</);
-  assert.match(read("sw.js"),/aeno-v3-124-hud-tap/);
+  assert.match(read("index.html"),/>v125</);
+  assert.match(read("sw.js"),/aeno-v3-125-dest-story-paint/);
 });

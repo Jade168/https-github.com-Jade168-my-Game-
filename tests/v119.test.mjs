@@ -2,9 +2,9 @@ import test from "node:test"; import assert from "node:assert/strict"; import {r
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const s=read("js/defense/live94.js");
 test("v119三入口一撳直入隨機狩獵唔彈揀面板",()=>{
- assert.match(s,/btnHunt108\.onclick=huntDirect119/);
- assert.match(s,/on\("#advHunt118", \(\)=>huntDirect119\(\)\)/);
- assert.match(s,/on\("#wildHunt108",huntDirect119\)/);
+ assert.match(s,/btnHunt108\.onclick=huntPick125/);
+ assert.match(s,/on\("#advHunt118", \(\)=>huntPick125\(\)\)/);
+ assert.match(s,/on\("#wildHunt108",huntPick125\)/);
  assert.doesNotMatch(s,/onclick=wildPick113|=>wildPick113\(\)|on\("#wildHunt108",wildPick113\)/);
  assert.match(s,/function huntDirect119[\s\S]*?wildHunt108\(\); \}/);});
 test("v119受傷補給唔夠只toast唔彈面板",()=>{
@@ -20,5 +20,5 @@ test("v119城防面板可拖拉render唔重置高度",()=>{
  assert.match(s,/panelDrag119/); assert.match(s,/aeno_sheet_h_panel94/);
  assert.doesNotMatch(s,/panel\.style\.height = panel\.style\.maxHeight = "min\(25dvh/);});
 test("v119教學彈窗唔遮面板手柄",()=>{ assert.match(s,/tutorial47","offline47/); });
-test("v119版本",()=>{ assert.match(read("index.html"),/>v124</);
- assert.match(read("sw.js"),/aeno-v3-124-hud-tap/);});
+test("v119版本",()=>{ assert.match(read("index.html"),/>v125</);
+ assert.match(read("sw.js"),/aeno-v3-125-dest-story-paint/);});
