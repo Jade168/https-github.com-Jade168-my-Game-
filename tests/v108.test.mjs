@@ -18,6 +18,6 @@ test("v108 hunting ground: one-tap random place, roaming beasts+mystery in scene
   assert.match(s,/roam108/); assert.match(s,/mystery108/);
   assert.match(s,/wildCapture108/); assert.match(s,/wildRecruit108/);
   assert.doesNotMatch(s,/fleeDrop102\(st\.advCarry101\); st\.advCarry101=d\.carry/); // 逃走真扣負重
-  assert.match(read("index.html"),/>v117</);
-  assert.match(read("sw.js"),/aeno-v3-117-story-visual/);
+  assert.match(read("index.html"),/>v118</);
+  assert.match(read("sw.js"),/aeno-v3-118-hunt-entry/);
 });

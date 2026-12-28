@@ -181,7 +181,8 @@ function flushPending110(){ // 開面板(喺城)即將倉庫待交入池,跨日�
   const granted=plan.granted>0?advGrant(plan.granted,"warehouse110"):0;
   st.pendingCarry110=plan.pending+(plan.granted-granted); save94(); return granted; }
 const deliverMsg110=r=>(r&&(r.granted>0||r.movedToWarehouse>0))
-  ? `🏠已自動交貨材料+${r.granted}${r.movedToWarehouse>0?`，今日池滿，${r.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""}。` : "";
+  ? `🏠已自動交貨材料+${r.granted}${r.movedToWarehouse>0?`，今日池滿，${r.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""}。`
+  : (r&&r.carry>0?`🎒今日材料池同倉庫待交都滿，負重${r.carry}保留唔消失，明日自動入池；照入狩獵打獸遇人，採集只入剩餘負重位。`:""); // v118雙滿要有解釋,唔好冇反應似入唔到
 function advHudRender(){
   if (adv.phase==="idle" && !adv.msg) { advHud.style.display="none"; return; }
   advHud.style.display="block";
@@ -192,10 +193,10 @@ function advHudRender(){
   const arrow107=(()=>{ if(!av) return ""; const t=adv.phase==="return"?{x:0,z:7}:d; if(!t) return "";
     const a=Math.atan2(t.x-av.position.x,t.z-av.position.z)-av.rotation.y;
     return ["⬆️","↗️","➡️","↘️","⬇️","↙️","⬅️","↖️"][Math.round(((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2)/(Math.PI/4))%8]; })();
-  if (adv.phase==="going") html += `${arrow107} 用左下搖桿帶主角自己行去${d.label}採${d.res}${distTxt}，唔會自動行<br><button class="alt101" id="advCancel101">取消冒險</button>`;
-  else if (adv.phase==="return") html += `${arrow107} 用搖桿帶主角行返城交貨，距離${av?Math.round(dist101(av.position,{x:0,z:7})):""}<br><button class="alt101" id="advCancel101">停低唔交住</button>`;
+  if (adv.phase==="going") html += `${arrow107} 用左下搖桿帶主角自己行去${d.label}採${d.res}${distTxt}，唔會自動行<br><button id="advHunt118">🏹直接去野外狩獵</button><button class="alt101" id="advCancel101">取消冒險</button>`; // v118近郊行路唔係狩獵場,俾一撳直入出口唔卡住
+  else if (adv.phase==="return") html += `${arrow107} 用搖桿帶主角行返城交貨，距離${av?Math.round(dist101(av.position,{x:0,z:7})):""}<br><button id="advHunt118">🏹直接去野外狩獵</button><button class="alt101" id="advCancel101">停低唔交住</button>`;
   else if (adv.phase==="at") html += `${d.label}到咗！搖桿帶主角行去發光採集點，行到自動採${d.res}<br>
-    <button class="alt101" id="advHome101">🏠行返城交貨</button>`;
+    <button id="advHunt118">🏹直接去野外狩獵</button><button class="alt101" id="advHome101">🏠行返城交貨</button>`;
   else if (adv.phase==="fight" && adv.beast) html += adv.beast.kind==="mystery"
     ? `🥷神秘人物出現！血${adv.beastHp}/${adv.beastMax}（射到殘血俘虜認主，唔打死）<br>
     <button id="advShoot101">🔫射傷制服</button><button class="alt101" id="advRecruit101">🍖請食招攬（材料-8）</button><button class="alt101" id="advFlee101">放佢走</button>`
@@ -208,6 +209,7 @@ function advHudRender(){
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
   on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
 
+  on("#advHunt118", ()=>wildPick113()); // v118 HUD直入狩獵揀目的地
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
 { const boot111=autoDeliver110("boot111"); // v111舊存檔一入遊戲(喺城)即自動卸貨入倉庫,唔使撳狩獵先卸(Peter v110真機仍卡)
@@ -734,6 +736,7 @@ function huntToast116(msg){ let el=document.getElementById("huntToast116");
   el._t116=setTimeout(()=>{el.style.display="none";},4000); }
 function wildPick113(){ // Peter:撳出城先問去邊,唔直接入場
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
+  if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); } // v118入狩獵先收近郊冒險,唔好兩個狀態疊住似入唔到
   const waitToast116=advRecoverCheck();
   if(waitToast116>0||adv.hp<100){ document.getElementById("wildPick113")?.remove(); // v116受傷關卡,偵察掣唔留低重複扣補給
     huntToast116(`🩹受傷回血中 ❤️${Math.round(adv.hp)}/100，仲要約${waitToast116}秒滿血先出城`); return; }
