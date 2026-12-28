@@ -7,9 +7,10 @@
   function pop(el, scale = 1.15) {
     if (!el || !ok()) return false;
     window.gsap.killTweensOf(el);
+    const prevTransform130 = el.style.transform || ""; // v130 pop唔可以清走置中translate(HUD移出畫面實測)
     window.gsap.fromTo(el, { scale: 0.82, opacity: 0.35 },
       { scale: 1, opacity: 1, duration: 0.34, ease: "back.out(2.2)", overwrite: "auto",
-        onComplete: () => window.gsap.set(el, { clearProps: "transform,opacity" }) });
+        onComplete: () => { window.gsap.set(el, { clearProps: "transform,opacity" }); if (prevTransform130) el.style.transform = prevTransform130; } });
     return true;
   }
   function celebrate(el) {

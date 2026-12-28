@@ -818,7 +818,7 @@ function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角
   wildStart104(pick.index); }
 function huntToast116(msg){ let el=document.getElementById("huntToast116");
   if(!el){ el=document.createElement("div"); el.id="huntToast116";
-    el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top,0px));z-index:90;background:rgba(10,16,36,.95);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:9px 14px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px;text-align:center;max-width:92vw;pointer-events:none";
+    el.style.cssText="position:fixed;left:0;right:0;margin:0 auto;width:min(92vw,430px);box-sizing:border-box;top:calc(96px + env(safe-area-inset-top,0px));z-index:90;background:rgba(10,16,36,.95);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:9px 14px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px;text-align:center;pointer-events:none"; // v130置中唔用transform:GSAP pop clearProps會清走translate,HUD/toast移出畫面
     document.body.appendChild(el); }
   el.textContent=msg; el.style.display="block"; clearTimeout(el._t116);
   try{window.AenoFX121?.pop(el);}catch{} // v121 GSAP彈入,冇GSAP自動no-op
@@ -835,9 +835,12 @@ function huntDirect119(){ // v119簡化:一撳系統隨機帶主角直入狩獵,
   wildHunt108(); }
 function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩撳入場+隨機掣,唔彈確認唔來回
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
+  const delivered125=autoDeliver110("pick125"); // v130撳狩獵即先卸貨,雙滿即解釋,唔等入場先講(舊存檔手撳實測冇toast)
+  const deliverNote125=deliverMsg110(delivered125);
+  if(deliverNote125) wild104.deliverMsg110=deliverNote125;
   const wait125=advRecoverCheck();
   if(wait125>0||adv.hp<100){ document.getElementById("wildPick113")?.remove();
-    huntToast116(`🩹受傷回血中 ❤️${Math.round(adv.hp)}/100，仲要約${wait125}秒滿血先出城`); return; } // 受傷只toast唔彈面板唔清進度
+    huntToast116(deliverNote125+`🩹受傷回血中 ❤️${Math.round(adv.hp)}/100，仲要約${wait125}秒滿血先出城`); return; } // 受傷只toast唔彈面板唔清進度
   document.getElementById("wildPick113")?.remove();
   const nodes=wildNodesNow104(), sup=wildSupplyNow104();
   const today=dayKey(); if(st.story125.visitDay!==today){st.story125.visitDay=today;st.story125.visits={};}
@@ -846,6 +849,7 @@ function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩�
   el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(94vw,440px);max-height:86dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center;box-sizing:border-box";
   el.innerHTML=`<h3 style="margin:4px;color:#ffd166;font-size:22px">🧭想去邊度狩獵？</h3>
    <div style="font-size:16px;margin-bottom:8px">撳一張卡即刻出發 · 補給${sup.n}/100份 · ❤️${Math.round(adv.hp)}/100</div>
+   ${deliverNote125?`<div style="font-size:15px;color:#ffd166;margin-bottom:8px">${deliverNote125}</div>`:""}
    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">`+
    cards.map(([id,label])=>{ const n=nodes.find(x=>x.terrain===id);
      const risk=!n?"—":n.tier<=2?"低":n.tier===3?"中":"高";
@@ -869,7 +873,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
   wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
-  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:50%;transform:translateX(-50%);top:calc(48px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:16px;line-height:1.5;text-align:center;max-width:94vw;width:min(94vw,430px);box-sizing:border-box"></div>
+  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(48px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:16px;line-height:1.5;text-align:center;max-width:94vw;width:min(94vw,430px);box-sizing:border-box"></div>
   <div id="wildJoy104" style="position:fixed;left:18px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
   <div id="wildActions112" style="position:fixed;right:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:1fr 1fr;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>

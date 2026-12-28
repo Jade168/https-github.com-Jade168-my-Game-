@@ -11,7 +11,7 @@ test("v125撳狩獵先揀目的地四卡兩撳入場",()=>{
  assert.match(s,/data-dest125[\s\S]*?wildStart104\(n\.index\)/);});
 test("v125受傷只toast唔彈卡唔清進度",()=>{
  const seg=s.slice(s.indexOf("function huntPick125"),s.indexOf("function wildPick113"));
- assert.match(seg,/huntToast116\(`🩹受傷回血中/);
+ assert.match(seg,/huntToast116\(deliverNote125\+`🩹受傷回血中/);
  assert.ok(seg.indexOf("huntToast116")<seg.indexOf("data-dest125"));});
 test("v125駐守人物對白照用輪換",()=>{
  for(const t of ["老漁夫阿伯","拾貝女阿珠","老礦工石伯","狐狸精阿狐","呢條河我由細摸到大","退潮先有靚貝殼","越深嘅礦脈，獸越惡","我唔食你，淨係食你啲野果","天礦？我挖咗四十年"])
@@ -29,6 +29,6 @@ test("v125 paint貼片獸毛紋樹冠草叢",()=>{
  assert.match(s,/grassCardTexture\(\)/);
  assert.doesNotMatch(s,/crownGeo=n\.terrain==="desert"\?new THREE\.CylinderGeometry\(0\.22,0\.3,2\.4,7\):new THREE\.ConeGeometry/);});
 test("v125版本AENO唔改",()=>{
- assert.match(read("index.html"),/>v129<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-129-/);
+ assert.match(read("index.html"),/>v130<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-130-/);
  assert.doesNotMatch(s,/0\.0015|arenaAeno|dailyCap.*10/);});
