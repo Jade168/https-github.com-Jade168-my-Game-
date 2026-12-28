@@ -18,7 +18,7 @@ export function rng104(seed){ // mulberry32，確定性串流
 }
 export const WILD_TERRAINS104 = Object.freeze({
   forest:   { label:"🌲原始森林", res:"木材·野果", base:11, beastKinds:["land","bird"], ground:0x2e6b3e, sky:0x9fd8b4, fog:0x6fae7e },
-  mountain: { label:"⛰️礦脈山地", res:"礦石",     base:13, beastKinds:["land","bird"], ground:0x7d8590, sky:0xbcd3e8, fog:0x93a7ba, ore:true },
+  mountain: { label:"⛰️礦脈山地", res:"礦石",     base:13, beastKinds:["land","bird"], ground:0x4e5d4a, sky:0xbcd3e8, fog:0x93a7ba, ore:true },
   river:    { label:"🌊野河灘",   res:"河魚·蘆葦", base:10, beastKinds:["land","bird"], ground:0x5f9e6e, sky:0xa8d8f0, fog:0x7fb8c9 },
   sea:      { label:"🏖️遠海灘",   res:"海鹽·貝殼", base:11, beastKinds:["sea","bird"],  ground:0xf2d492, sky:0x8fd8e8, fog:0x6fc3d4 },
   desert:   { label:"🏜️沙漠綠洲", res:"沙晶·椰棗", base:12, beastKinds:["land","bird"], ground:0xe8c47a, sky:0xf7d9a0, fog:0xe0b878 },

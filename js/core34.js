@@ -3401,7 +3401,19 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
   box.querySelector("#arenaLeave78").onclick=cleanup;
   box.querySelector("#arenaAgain78").onclick=()=>{ cleanup(); startArena63(); }; }
 
-load(); buildUI(); setInterval(()=>{ try{claimAvatarTile98()}catch(e){} },300); // v98佔領即時跟主角 rebuildWorkerVisuals60(true); setInterval(()=>rebuildWorkerVisuals60(),3000); render(); waitBridge(); bindPlacementInput(); setTimeout(updateShadow3D,800); setInterval(updateShadow3D,15000); setInterval(updateLabels68,1000); updateLabels68(); { let n70=0; const iv70=setInterval(()=>{ if(rebuildDnaProto70()||++n70>40) clearInterval(iv70); },500); }
+load(); buildUI();
+setInterval(()=>{ try{claimAvatarTile98()}catch(e){} },300);
+// v126恢復v98被行尾註解吞走嘅開機串,逐件try唔好一件壞晒全場
+try{rebuildWorkerVisuals60(true)}catch(e){console.warn(e)}
+setInterval(()=>{try{rebuildWorkerVisuals60()}catch(e){}},3000);
+try{render()}catch(e){console.warn(e)}
+try{waitBridge()}catch(e){console.warn(e)}
+try{bindPlacementInput()}catch(e){console.warn(e)}
+setTimeout(()=>{try{updateShadow3D()}catch(e){}},800);
+setInterval(()=>{try{updateShadow3D()}catch(e){}},15000);
+setInterval(()=>{try{updateLabels68()}catch(e){}},1000);
+try{updateLabels68()}catch(e){}
+{ let n70=0; const iv70=setInterval(()=>{ try{ if(rebuildDnaProto70()||++n70>40) clearInterval(iv70); }catch(e){clearInterval(iv70)} },500); }
 setInterval(()=>{ try{autoClaimContracts63();refreshClaimBtn73();}catch(e){} // v63 每日3契約順手完成即自動領
   // 發音冷卻倒數即時顯示
   const _pf=bodyEl&&bodyEl.querySelector("#pronFeedback"), _cd=Math.ceil(((S.learn.pronCdUntil||0)-Date.now())/1000);
