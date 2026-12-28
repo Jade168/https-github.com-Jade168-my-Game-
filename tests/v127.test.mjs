@@ -16,4 +16,4 @@ test("v127山雪帽岩層礦洞地面獸對比名牌",()=>{
 test("v127 HUD瘦身掣短名版本",()=>{
  assert.doesNotMatch(s,/開槍\(行近獸\)|捕捉\(等神秘人\)|招攬\(等神秘人\)/);
  assert.match(read("index.html"),/>v127<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-126-visual-boot/);});
+ assert.match(read("sw.js"),/aeno-v3-127-visual-boot/);});
