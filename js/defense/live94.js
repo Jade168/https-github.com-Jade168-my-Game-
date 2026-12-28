@@ -733,7 +733,7 @@ function huntToast116(msg){ let el=document.getElementById("huntToast116");
     el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(96px + env(safe-area-inset-top,0px));z-index:90;background:rgba(10,16,36,.95);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:9px 14px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px;text-align:center;max-width:92vw;pointer-events:none";
     document.body.appendChild(el); }
   el.textContent=msg; el.style.display="block"; clearTimeout(el._t116);
-  el._t116=setTimeout(()=>{el.style.display="none";},toastMs120(msg,true)); // v120停5-12秒睇得切 }
+  el._t116=setTimeout(()=>{el.style.display="none";},toastMs120(msg,true)); } // v120停5-12秒睇得切
 function huntDirect119(){ // v119簡化:一撳系統隨機帶主角直入狩獵,唔彈揀目的地面板;想揀節點去遠征清單
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
   document.getElementById("wildPick113")?.remove();

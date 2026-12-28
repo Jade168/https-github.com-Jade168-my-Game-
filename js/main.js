@@ -624,9 +624,8 @@ saveState();
 
 // PWA
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
-  });
+  // v122 唔等 window load：boot 慢/子資源卡住都要先攞到新 SW，唔好舊快取邏輯永遠換唔走。
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
 }
 
 // v106 防瀏覽器手勢縮放推走功能表（iOS gesturestart / 雙擊縮放）；遊戲鏡頭縮放由 OrbitControls 處理

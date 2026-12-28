@@ -23,7 +23,30 @@
 <div id="loading">
   <div class="loader-orb"></div>
   <p>AENO 量子核心啟動中…</p>
+  <p id="loadingHint122" class="hidden">載入耐咗，可能網絡卡住。<br>撳下面重新載入，唔好清網站資料，存檔喺度。</p>
+  <button id="loadingRetry122" class="hidden" type="button">重新載入</button>
 </div>
+<script>
+// v122 boot watchdog：inline classic script，唔等 module；網絡 stall / boot throw 都唔再無限對住啟動中。
+(function(){
+  var shown=false;
+  function show(msg){
+    var el=document.getElementById("loading"); if(!el||shown) return; shown=true;
+    var hint=document.getElementById("loadingHint122"), btn=document.getElementById("loadingRetry122");
+    if(hint){ if(msg) hint.innerHTML=msg; hint.classList.remove("hidden"); }
+    if(btn){ btn.classList.remove("hidden"); btn.onclick=function(){
+      var u=new URL(location.href); u.searchParams.set("v","122boot"+Date.now()); location.replace(u.toString());
+    }; }
+  }
+  window.addEventListener("error",function(e){
+    if(document.getElementById("loading")) show("載入出錯，可能網絡或快取卡住。<br>撳下面重新載入，唔好清網站資料，存檔喺度。");
+  });
+  window.addEventListener("unhandledrejection",function(){
+    if(document.getElementById("loading")) show("載入出錯，可能網絡或快取卡住。<br>撳下面重新載入，唔好清網站資料，存檔喺度。");
+  });
+  setTimeout(function(){ if(document.getElementById("loading")) show(); },12000);
+})();
+</script>
 
 <div id="loginScreen">
   <div class="login-card">
@@ -40,7 +63,7 @@
 <div id="hud" class="hidden">
 
   <header id="topBar">
-    <div class="brand">AENO<span>V3</span><span id="buildTag" style="font-size:10px;opacity:.55;margin-left:6px;letter-spacing:.05em">v121</span></div>
+    <div class="brand">AENO<span>V3</span><span id="buildTag" style="font-size:10px;opacity:.55;margin-left:6px;letter-spacing:.05em">v122</span></div>
     <div class="stats">
       <div class="stat" title="測試分（無價值，永不兌換真 AENO）"><i class="ico-aeno">◈</i><span id="statAeno">0</span><span class="aeno-test-label">AENO測試分</span></div>
       <div class="stat" title="文明等級"><i class="ico-civ">✦</i><span id="statCiv">Lv.1</span></div>
@@ -97,8 +120,8 @@
 
 </div>
 
-<script src="./vendor/gsap.min.js"></script>
-<script src="./js/fx121.js"></script>
+<script defer src="./vendor/gsap.min.js"></script>
+<script defer src="./js/fx121.js"></script>
 <script type="module" src="./js/main.js"></script>
 <script type="module" src="./js/core34.js"></script>
 <script type="module" src="./js/defense/live94.js"></script>
