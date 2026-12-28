@@ -10,7 +10,7 @@ test("v103目的地野外保護圈唔佔領唔起樓",()=>{ for(const d of DESTS
   assert.match(core,/if\(inWild103\(x,z\)\) return "🌲城外野外/);
   assert.match(live,/__aenoAdvOutside103=true/); });
 test("v103密鑰面板1/4屏",()=>{ assert.doesNotMatch(live,/62dvh/);
-  assert.match(live,/panel\.style\.height = panel\.style\.maxHeight = "min\(25dvh,25vh\)"/); });
+  assert.match(live,/panelDrag119/); }); // v119面板可拖拉,render唔重置高度
 test("v103受傷重載補復原計時唔鎖死",()=>{ assert.match(live,/advRecoverBegin115/); assert.match(live,/recoveryProgress115/); });
 test("v103 Ask防重撳切供應商",()=>{ assert.match(live,/byokAskBusy103/);
   assert.match(live,/if \(byokAskBusy103\) return;/); assert.match(live,/finally \{ byokAskBusy103 = false;/); });

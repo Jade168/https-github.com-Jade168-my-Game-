@@ -67,7 +67,7 @@ function startBeastAnim96(){ cancelAnimationFrame(raf96); if(matchMedia("(prefer
 
 const css = document.createElement("style");
 css.textContent = `#btnDefense94{position:fixed;right:10px;top:calc(372px + env(safe-area-inset-top,0px));/*v99 右邊掣柱（領取/語音/密鑰之下），唔遮左邊搖桿、唔撞中間黑影提示*/z-index:62;background:#1d2b53;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:15px}
-#panel94{position:fixed;inset:auto 6px 6px 6px;height:min(25dvh,25vh);max-height:min(25dvh,25vh);overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
+#panel94{position:fixed;inset:auto 6px 6px 6px;height:25dvh;max-height:92dvh;/*v119預設1/4屏可拖拉*/overflow:auto;z-index:61;background:rgba(10,16,36,.97);color:#eef;border:2px solid #ffd166;border-radius:16px;padding:10px 12px;font-size:16px;line-height:1.5;display:none;box-sizing:border-box}
 #panel94 button{background:#2a3f7d;color:#fff;border:1px solid #7aa2ff;border-radius:10px;padding:10px 12px;margin:4px;min-height:48px;font-size:15px}
 #panel94 .tabs94{position:sticky;top:-10px;background:rgba(10,16,36,.98);padding:6px 0;z-index:2}
 #panel94 .tabs94 button.on94{background:#ffd166;color:#10240f;font-weight:800}
@@ -209,7 +209,7 @@ function advHudRender(){
   const on=(id,fn)=>{ const e=advHud.querySelector(id); if(e) e.onclick=fn; };
   on("#advCancel101", ()=>{ window.__aenoNav74?.cancel(); adv.phase="idle"; /*旗留到返近城先清,防取消即佔城外格*/ adv.msg="冒險取消，採到嘅材料保留"; advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},3500); });
 
-  on("#advHunt118", ()=>wildPick113()); // v118 HUD直入狩獵揀目的地
+  on("#advHunt118", ()=>huntDirect119()); // v119一撳直入隨機狩獵,唔再彈面板揀目的地重複來回
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
 { const boot111=autoDeliver110("boot111"); // v111舊存檔一入遊戲(喺城)即自動卸貨入倉庫,唔使撳狩獵先卸(Peter v110真機仍卡)
@@ -703,30 +703,30 @@ function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫�
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
     wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠遠征返城自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · ${advXp(6,"遠征返城")}`); }); }
-function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open) return;
+function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
   const waitS=advRecoverCheck();
-  if(waitS>0||adv.hp<100){ panel.style.display="block"; tab94="adv"; huntToast116(`🩹受傷回血中，仲要約${waitS}秒滿血先出城`);
+  if(waitS>0||adv.hp<100){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🩹受傷回血中，仲要約${waitS}秒滿血先出城`);
     render(`🩹受傷未100%復原，休息約${waitS}秒先再遠征`); return; }
   const deliverNote110=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"");
   if(deliverNote110) wild104.deliverMsg110=deliverNote110; // 撳狩獵已交貨嗰次訊息唔俾第二次空交貨覆蓋
   const sup=wildSupplyNow104();
-  if(sup.n<n.supplyCost){ panel.style.display="block"; tab94="adv"; huntToast116(`🎒補給唔夠（要${n.supplyCost}，剩${sup.n}）`);
+  if(sup.n<n.supplyCost){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🎒補給唔夠（要${n.supplyCost}，剩${sup.n}）`);
     render(`補給唔夠（要${n.supplyCost}，剩${sup.n}），明日重置或去近郊`); return; }
   sup.n-=n.supplyCost; st.wild104.supply=sup; save94();
   panel.style.display="none"; window.__aenoAdvOutside103=true;
-  wildFade104(`🧭遠征出發去${n.label}（距離${n.tier}，路程消耗補給${n.supplyCost}）…`, n.travelSec, ()=>{try{wildScene104(n);}catch(e){document.getElementById("wildWrap104")?.remove();wild104.open=false;panel.style.display="block";render("⚠️野外載入失敗，已返主場景");}}); }
+  wildFade104(`🧭遠征出發去${n.label}（距離${n.tier}，路程消耗補給${n.supplyCost}）…`, n.travelSec, ()=>{try{wildScene104(n);}catch(e){document.getElementById("wildWrap104")?.remove();wild104.open=false;wild104.busy=false;panel.style.display="block";render("⚠️野外載入失敗，已返主場景");}}); }
 function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角入場,唔使開地圖清單
   if(wild104.open) return;
   const huntDelivered110=autoDeliver110("hunt110"); // v111受傷都先卸貨入倉庫,唔卡負重
   const waitS109=advRecoverCheck(); // v109入唔到要即彈原因,唔好撳咗冇反應
-  if(waitS109>0||adv.hp<100){ tab94="adv"; panel.style.display="block"; render(deliverMsg110(huntDelivered110)+`🩹受傷未100%復原，休息約${waitS109}秒先再去野外狩獵`); return; }
+  if(waitS109>0||adv.hp<100){ huntToast116(deliverMsg110(huntDelivered110)+`🩹受傷回血中，仲要約${waitS109}秒滿血先出城`); return; } // v119只彈提示唔彈面板
   wild104.deliverMsg110=deliverMsg110(huntDelivered110);
   const nodes=wildNodesNow104(), slot=wildSlot104(Date.now());
   const revealed=st.wild104.scoutSlot===slot?nodes.length:WILD_VISIBLE104;
   const sup=wildSupplyNow104();
   const pick=huntPick108(nodes,revealed,sup.n,Math.random(),st.advLv101);
-  if(!pick){ tab94="adv"; panel.style.display="block"; render(`補給唔夠出野外狩獵（剩${sup.n}），明日重置或去近郊`); return; }
+  if(!pick){ huntToast116(deliverMsg110(huntDelivered110)+`🎒補給唔夠出野外狩獵（剩${sup.n}），明日重置`); return; } // v119只彈提示唔彈面板
   wildStart104(pick.index); }
 function huntToast116(msg){ let el=document.getElementById("huntToast116");
   if(!el){ el=document.createElement("div"); el.id="huntToast116";
@@ -734,7 +734,17 @@ function huntToast116(msg){ let el=document.getElementById("huntToast116");
     document.body.appendChild(el); }
   el.textContent=msg; el.style.display="block"; clearTimeout(el._t116);
   el._t116=setTimeout(()=>{el.style.display="none";},4000); }
-function wildPick113(){ // Peter:撳出城先問去邊,唔直接入場
+function huntDirect119(){ // v119簡化:一撳系統隨機帶主角直入狩獵,唔彈揀目的地面板;想揀節點去遠征清單
+  if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
+  document.getElementById("wildPick113")?.remove();
+  const wait119=advRecoverCheck();
+  const nodes119=wildNodesNow104(), revealed119=st.wild104.scoutSlot===wildSlot104(Date.now())?nodes119.length:WILD_VISIBLE104;
+  if(wait119>0||adv.hp<100||!huntPick108(nodes119,revealed119,wildSupplyNow104().n,0.5,st.advLv101)){
+    wildHunt108(); return; } // v119未過關只toast+卸貨,唔清近郊進度唔閂面板
+  if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); } // 成功先收近郊冒險唔疊狀態
+  panel.style.display="none";
+  wildHunt108(); }
+function wildPick113(){ // 舊揀目的地面板保留唔刪功能,主入口唔再經呢度
   if(wild104.open||wild104.busy){ huntToast116("🏹野外進行中／返程中，等返到城先再出城"); return; }
   if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); } // v118入狩獵先收近郊冒險,唔好兩個狀態疊住似入唔到
   const waitToast116=advRecoverCheck();
@@ -754,7 +764,7 @@ function wildPick113(){ // Peter:撳出城先問去邊,唔直接入場
   el.querySelectorAll("[data-pick113]").forEach(b=>b.onclick=()=>{el.remove();wildStart104(+b.dataset.pick113);});
   const sc=el.querySelector("#pickScout113"); if(sc)sc.onclick=()=>{const waitSc116=advRecoverCheck(); if(waitSc116>0||adv.hp<100){el.remove();huntToast116(`🩹受傷回血中，仲要約${waitSc116}秒，唔扣補給`);return;} const s2=wildSupplyNow104();if(s2.n<2){sc.textContent="補給唔夠偵察";return;}s2.n-=2;st.wild104.supply=s2;st.wild104.scoutSlot=slot;save94();wildPick113();};
   el.querySelector("#pickCancel113").onclick=()=>el.remove(); }
-btnHunt108.onclick=wildPick113;
+btnHunt108.onclick=huntDirect119; // v119一撳直入隨機狩獵
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
@@ -996,10 +1006,14 @@ function oreInfo() {
   return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
 }
 function render(msg = "") {
-  panel.style.height = panel.style.maxHeight = "min(25dvh,25vh)"; // v103密鑰頁都≤1/4屏,入面捲動(overflow:auto),唔再拉高遮大半屏
+  for(const id119 of ["tutorial47","offline47"]){ const el119=document.getElementById(id119);
+    if(el119) el119.style.display="none"; } // v119教學/離線彈窗唔准遮住面板拖拉手柄同掣
+  if(!panel.dataset.h119){ let saved119=0; try{saved119=+localStorage.getItem("aeno_sheet_h_panel94")||0;}catch{}
+    const h119=Math.max(innerHeight*0.18,Math.min(innerHeight*0.92,saved119||innerHeight*0.25));
+    panel.style.height=panel.style.maxHeight=h119+"px"; panel.dataset.h119="1"; } // v119預設1/4屏,拖拉高度記住,render唔再重置拉唔郁
   preGrant98(); if(adv.phase==="idle"&&!wild104.open) autoDeliver110("panel111"); else flushPending110(); const w = curWave; // v111開面板即自動卸背包入倉庫/入池,唔使撳狩獵
   const byok = byokCur100();
-  panel.innerHTML = `<div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["adv","🧭冒險採集"],["dna","💎晶石·煉石室"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
+  panel.innerHTML = `<div id="panelDrag119" role="slider" aria-label="拖拉面板高度" style="position:sticky;top:-10px;z-index:3;background:rgba(10,16,36,.98);text-align:center;padding:6px 0 2px;cursor:ns-resize;touch-action:none;user-select:none"><span style="display:inline-block;width:64px;height:6px;border-radius:999px;background:#ffd76a"></span><small style="display:block;color:#9fb4d8;font-size:11px">上下拖拉長／拉短 · 雙擊切換</small></div><div class="tabs94"><b>🛡️城防</b> ${[["defense","城防"],["adv","🧭冒險採集"],["dna","💎晶石·煉石室"],["ai","🔑AI API密鑰"]].map(([id,label])=>`<button data-tab94="${id}" class="${tab94===id?"on94":""}">${label}</button>`).join("")}<button id="x94">關閉</button>
   <div id="matLine94">${matLine98()}</div></div>${msg ? `<div style="color:#ffd166">${msg}</div>` : ""}
   ${tab94==="defense" ? `<h3>城防（4方位，CP ${cpUsed()}/${CP_MAX}，剩${CP_MAX-cpUsed()}）</h3>` : ""}
   ${tab94!=="defense" ? "" : w ? w.dirs.map(d => `<span class="dir">${DIRS[d.dir]}<div style="font-size:20px;line-height:1.3">${beastRow(d)}</div>威脅${d.threat} 陸${d.ground} 攻城${d.siege} 飛行${d.flyer} 治療${d.healer}<br>
@@ -1007,7 +1021,7 @@ function render(msg = "") {
     + `<div>已下命令 ${orders.length} 條（CP ${cpUsed()}/${CP_MAX}） <button id="clear94">清除命令</button><button id="builtin94">內置指揮官建議</button><button id="fight94">⚔️開打結算</button></div>`
     : `<button id="wave94">備戰：睇預警</button>`}
   ${tab94==="adv" ? `<h3>🧭城外冒險採集 Lv.${st.advLv101} 經驗${st.advXp101}/${xpNeed101(st.advLv101)} 🎒${st.advCarry101}/${CARRY_CAP101}</h3>
-  <button id="wildHunt108" style="background:#a83a12;font-size:19px;font-weight:900">🏹出城狩獵·💎晶石（揀目的地）</button><button id="goDna113" style="background:#5b3a8c;font-size:17px;font-weight:800">💎晶石／煉石室</button><div>🧭近郊揀目的地做指南針，跟住用左下搖桿帶主角自己行出城到處去，行到發光點自動採集，獸會追住主角（可開槍或跑甩），負重滿行返城自動交貨；喺城撳狩獵/遠征亦會先自動交貨先入場，今日池滿就卸入倉庫待交明日自動入池，唔會卡住入口。唔自動行、唔撳數字採集。</div>
+  <button id="wildHunt108" style="background:#a83a12;font-size:19px;font-weight:900">🏹出城狩獵·💎晶石（一撳隨機直入）</button><button id="goDna113" style="background:#5b3a8c;font-size:17px;font-weight:800">💎晶石／煉石室</button><div>🧭近郊揀目的地做指南針，跟住用左下搖桿帶主角自己行出城到處去，行到發光點自動採集，獸會追住主角（可開槍或跑甩），負重滿行返城自動交貨；喺城撳狩獵/遠征亦會先自動交貨先入場，今日池滿就卸入倉庫待交明日自動入池，唔會卡住入口。唔自動行、唔撳數字採集。</div>
   ${DESTS101.map(d=>`<button data-adv101="${d.id}">${d.label} 採${d.res}${d.ore?" 💎精石":""}</button>`).join("")}
   <div>🏠近郊（Tier0，行路去）：上面4個</div>${wildMapHtml104()}
   <div>🤝幫手（${st.helpers101.length}/${HELPER_CAP101}）：${st.helpers101.length?st.helpers101.map(h=>{const k=HELPER_KINDS101.find(x=>x.kind===h.kind);return `${k?k.label:""}${h.name}Lv.${h.lv}`;}).join("、"):"未有，城外遇神秘人物俘虜/招攬認主"}<br>🎒獵物獎勵：${st.prey101.length?st.prey101.join("、"):"未有"}${adv.hp<100?`<br>🩹受傷血${Math.round(adv.hp)}/100，要100%復原先再出城`:""}</div>
@@ -1032,6 +1046,17 @@ function render(msg = "") {
   <div style="opacity:.75">揀供應商→模型自動對應（逐家分開記住）→貼密鑰→儲存。每家密鑰分開存、遮掩、只存本機（唔係加密，建議受限密鑰），唔上傳/唔入匯出。地區密鑰唔互通。建議經驗證器先執行，AI改唔到存檔/AENO；直連未逐家實測，連唔到照直講；自訂端點儲存前二次確認網域。</div>` : ""}`;
   startBeastAnim96();
   panel.querySelector("#x94").onclick = () => { panel.style.display = "none"; cancelAnimationFrame(raf96); };
+  { const hd=panel.querySelector("#panelDrag119"); let drag119=null; // v119城防面板同其他功能表一樣可拖拉
+    const apply119=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.92,px));
+      panel.style.height=panel.style.maxHeight=v+"px"; return v; };
+    hd.addEventListener("pointerdown",e=>{ drag119={y:e.clientY,h:panel.getBoundingClientRect().height};
+      try{hd.setPointerCapture(e.pointerId);}catch{} e.preventDefault(); });
+    hd.addEventListener("pointermove",e=>{ if(drag119) apply119(drag119.h+(drag119.y-e.clientY)); });
+    const end119=()=>{ if(!drag119)return; drag119=null;
+      try{localStorage.setItem("aeno_sheet_h_panel94",Math.round(panel.getBoundingClientRect().height));}catch{} };
+    hd.addEventListener("pointerup",end119); hd.addEventListener("pointercancel",end119);
+    hd.addEventListener("dblclick",()=>{ const v=apply119(panel.getBoundingClientRect().height<innerHeight*0.5?innerHeight*0.85:innerHeight*0.25);
+      try{localStorage.setItem("aeno_sheet_h_panel94",Math.round(v));}catch{} }); }
   const on = (id, fn) => { const e = panel.querySelector(id); if (e) e.onclick = fn; };
   panel.querySelectorAll("[data-tab94]").forEach(b => b.onclick = () => { tab94 = b.dataset.tab94; render(); }); const gd113=panel.querySelector("#goDna113"); if(gd113)gd113.onclick=()=>{tab94="dna";render();};
   { const prov = panel.querySelector("#byokProvider98");
@@ -1128,7 +1153,7 @@ function render(msg = "") {
     curWave = null; orders = []; save94();
     render(win ? `🏆守住！材料+${g.granted}` : `獸潮攻破部分城牆，材料+${g.granted}，再備戰`);
   });
-  on("#wildHunt108",wildPick113);
+  on("#wildHunt108",huntDirect119); // v119面板掣都一撳直入,唔再彈第二個面板
   panel.querySelectorAll("[data-adv101]").forEach(b => b.onclick = () => advStart(b.dataset.adv101));
   panel.querySelectorAll("[data-wild104]").forEach(b => b.onclick = () => wildStart104(+b.dataset.wild104));
   on("#wildScout104", () => { if(adv.hp<100) return render(`🩹受傷回血中（血${Math.round(adv.hp)}/100），偵察唔扣補給，滿血先偵察`); // v117統一受傷閘

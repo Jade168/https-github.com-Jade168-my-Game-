@@ -843,7 +843,7 @@ body.sheet-open #tutorial47,body.sheet-open #offline47{visibility:hidden;pointer
 #sceneCanvas95{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important;z-index:0}
 #actionBar{position:fixed!important;left:0;right:0;bottom:0;z-index:55;padding:8px 10px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
 #actionBar .action{flex:1 1 0;min-width:0;min-height:56px;padding:7px 4px}
-#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{max-height:62dvh!important}
+#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{max-height:92dvh!important} /* v119拖拉上限92%,同時擋轉橫屏px高度溢出 */
 #techSheet{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 @media (min-width:900px){#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{left:auto!important;right:6px!important;width:min(560px,55vw)!important}}
 
@@ -870,9 +870,9 @@ html,body{touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:10
 body:not(.arena-open82) #actionBar{display:flex!important}
 #sceneCanvas95{touch-action:none!important}
 
-/* v112 audit batch: panels <=1/4, top/bottom occlusion */
-#corePanel,#buildSheet,#techSheet,#listSheet72,#master74,#tutorial47,#offline47{height:25dvh!important;max-height:25dvh!important;overflow:auto!important}
-#buildSheet.open{height:25dvh!important;max-height:25dvh!important}
+/* v119 面板預設1/4屏,但唔准!important封死高度——之前封死令拖拉手柄完全失效(Peter:功能表唔拉伸縮) */
+#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{height:25dvh;max-height:92dvh;overflow:auto}
+#tutorial47,#offline47{height:25dvh!important;max-height:25dvh!important;overflow:auto!important}
 #nextTask68{top:calc(66px + env(safe-area-inset-top,0px))}
 #resBar68{top:calc(116px + env(safe-area-inset-top,0px))}
 #assistantPanel{top:calc(156px + env(safe-area-inset-top,0px))}

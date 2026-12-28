@@ -1959,7 +1959,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   h.setAttribute("role","slider"); h.setAttribute("aria-label","拖拉面板高度");
   el.prepend(h);
   const key="aeno_sheet_h_"+el.id;
-  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.25,px)); // v112面板硬封頂1/4屏
+  const apply=px=>{ const v=Math.max(innerHeight*0.18,Math.min(innerHeight*0.92,px)); // v119還原拖拉:預設1/4屏,玩家拉長到92%拉短到18%
     el.style.height=v+"px"; el.style.maxHeight=v+"px"; return v; };
   try{ const saved=+localStorage.getItem(key); if(saved>0) apply(saved); }catch{}
   let drag=null;
@@ -1971,7 +1971,7 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
     try{localStorage.setItem(key,Math.round(el.getBoundingClientRect().height));}catch{} };
   h.addEventListener("pointerup",end); h.addEventListener("pointercancel",end);
   h.addEventListener("dblclick",()=>{ const cur=el.getBoundingClientRect().height;
-    const v=apply(cur<innerHeight*0.22?innerHeight*0.25:innerHeight*0.18);
+    const v=apply(cur<innerHeight*0.5?innerHeight*0.85:innerHeight*0.25); // v119雙擊短(25%)/長(85%)切換
     try{localStorage.setItem(key,Math.round(v));}catch{} }); }
 // ---------- v74 語音指揮助手（Peter例子：語音問「有咩建築幾多級」，對話即時彈出，唔使搵） ----------
 // 輕量方案評估：唔內置大模型（whisper/Vosk細模型都要幾十MB下載+耗電，手機網頁唔輕量）。
