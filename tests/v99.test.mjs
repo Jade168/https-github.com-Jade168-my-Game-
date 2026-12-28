@@ -14,7 +14,7 @@ test("v99 相機：跟隨polar50-75、總覽放開、直屏9.5、目標+1.0、mi
   assert.match(main, /controls\.minDistance = 5/);
   assert.match(main, /resetCamera99/);
   assert.match(index, /id="camReset99"/);
-  assert.match(index, />v115</);
+  assert.match(index, />v116</);
 });
 
 test("v99 冬天太陽仰角25°影長≤2.5倍、影盒±18跟主角", () => {

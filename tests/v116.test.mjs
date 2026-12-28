@@ -1,0 +1,14 @@
+import test from "node:test"; import assert from "node:assert/strict"; import {readFileSync} from "node:fs";
+const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+test("v116返程即結束戰鬥唔再受傷",()=>{const s=read("js/defense/live94.js");
+ assert.match(s,/returning116=true; wildClearBeast105/); assert.match(s,/if\(wild104\.returning116\)\{ camera/);
+ assert.match(s,/返程中，已脫離戰鬥，唔會再受傷/);});
+test("v116回血chip常駐+野外掣回饋+Esc收面板",()=>{const s=read("js/defense/live94.js");
+ assert.match(s,/返城後開始回血/); assert.match(s,/huntToast116/); assert.match(s,/受傷回血中/);
+ assert.match(s,/e\.key!=="Escape"/); assert.match(s,/黑空面板自動清理/);
+ assert.doesNotMatch(s,/wildActShoot112"\)\.disabled/); assert.match(read("index.html"),/>v116</);
+ assert.match(read("sw.js"),/aeno-v3-116/);});
+test("v116工人黑條修正",()=>{const s=read("js/core34.js");
+ assert.match(s,/barW:0\.28/); assert.match(s,/bw116\/2/); assert.match(s,/barBg\.visible=show116/);});
+test("v116返程後wild狀態null-safe唔throw",()=>{const s=read("js/defense/live94.js");
+ assert.match(s,/hero:wild104\.hero\?/);});

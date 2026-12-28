@@ -16,8 +16,8 @@ test("v115返程起計+倒數chip+唔重置",()=>{
  const s=read("js/defense/live94.js");
  assert.match(s,/recoverChip115/); assert.match(s,/setInterval\(advRecoverTick115,500\)/);
  assert.match(s,/wildDispose104\(\); panel\.style\.display="block"; tab94="adv"; advRecoverBegin115/);
- assert.match(s,/已計緊,唔重置/); assert.match(read("index.html"),/>v115</);
- assert.match(read("sw.js"),/aeno-v3-115/);
+ assert.match(s,/已計緊,唔重置/); assert.match(read("index.html"),/>v116</);
+ assert.match(read("sw.js"),/aeno-v3-116/);
 });
 test("v115海樹唔入水+獸比例+過場唔黑",()=>{
  const s=read("js/defense/live94.js");

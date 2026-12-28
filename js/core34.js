@@ -2527,10 +2527,10 @@ function makeWorkerFig60(job){
     const lab2=labelSprite(`${j2[2]}${j2[1]}`); lab2.name="wLabel82"; lab2.scale.set(1.1,0.28,1);
     lab2.position.y=0.68; lab2.visible=false; g.add(lab2);
     ao82(g,0.45,0.45,0.04,0.3); // v85 工人細，陰影同步縮
-    const barBg2=bx(g,0.42,0.08,0.05,0x14181f,0,0.56,0);
-    const bar2=bx(g,0.4,0.06,0.06,0x46e6a0,0,0.56,0.04);
+    const barBg2=bx(g,0.3,0.05,0.04,0x14181f,0,0.56,0);
+    const bar2=bx(g,0.28,0.04,0.05,0x46e6a0,0,0.56,0.03);
     const dummy=new THREE.Group();
-    g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,lab:lab2,ctl83};
+    g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,barBg:barBg2,barW:0.28,lab:lab2,ctl83};
     return g; }
   bx(g,0.52,0.72,0.34,col,0,0.78,0); // 身（fallback舊工人）
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,10),mat(0xffd9b3));
@@ -2546,7 +2546,7 @@ function makeWorkerFig60(job){
   ao82(g,0.8,0.8,0.04,0.3); g.scale.setScalar(0.28); // v85 fallback工人同步縮到屋高約三分一，名牌預設隱藏唔疊掣
   const barBg=bx(g,0.9,0.11,0.05,0x14181f,0,1.98,0);
   const bar=bx(g,0.86,0.08,0.06,0x46e6a0,-0.0,1.98,0.04);
-  g.userData={arm,legL,legR,bar,lab};
+  g.userData={arm,legL,legR,bar,barBg,barW:0.86,lab};
   return g; }
 function rebuildWorkerVisuals60(force=false){
   const br=bridge(); if(!br||!S) return false;
@@ -2585,7 +2585,8 @@ function rebuildWorkerVisuals60(force=false){
     w.arm.rotation.x=working?Math.sin(t*7+w.phase*9)*0.9-0.4:Math.sin(t*9+w.phase*9)*0.35;
     const swing=working?0:Math.sin(t*9+w.phase*9)*0.5;
     w.legL.rotation.x=swing; w.legR.rotation.x=-swing;
-    w.bar.scale.x=Math.max(0.03,prog); w.bar.position.x=-0.43*(1-prog);
+    const bw116=w.barW||0.86; w.bar.scale.x=Math.max(0.03,prog); w.bar.position.x=-(bw116/2)*(1-prog); // v116條闊跟各自模型,唔再黑長條
+    if(w.barBg){ const show116=working&&prog>0&&prog<1; w.barBg.visible=show116; w.bar.visible=show116; }
     // v83 工人企喺鏡頭同雪凛之間遮主角嗰陣暫時隱藏（走開即刻返嚟），名牌同步收
     let hide83=false;
     if(av83&&cam83){ const vx=av83.position.x-cam83.position.x,vz=av83.position.z-cam83.position.z;
