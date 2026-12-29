@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Bricolage Grotesque", "Noto Sans TC", sans-serif;
+    --font-body: "Plus Jakarta Sans", "Noto Sans TC", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-body);
+    background-color: #0b1322;
+    color: #f4f7fb;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle warm edge vignette over 3D viewport without blocking events or using backdrop-filter */
+.cinema-vignette {
+  background: radial-gradient(
+    ellipse 78% 72% at 50% 48%,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(8, 14, 28, 0.34) 100%
+  );
+}
+
+.title-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 15, 30, 0.28) 0%,
+    rgba(8, 15, 30, 0.04) 40%,
+    rgba(8, 15, 30, 0.56) 100%
+  );
+}
+
+/* Custom sleek horizontal scrollbar for planet switcher */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

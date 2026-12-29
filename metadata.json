@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "AENO Horizon",
+  "description": "A sunlit 3D planetary civilization and action mini-game built with Three.js.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

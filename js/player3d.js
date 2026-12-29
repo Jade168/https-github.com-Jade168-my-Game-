@@ -38,26 +38,42 @@ async function importVrmLib() {
   throw err;
 }
 async function fetchXuelin() {
-  let done = 0;
-  const parts = await Promise.all(Array.from({length:XUELIN_B64_PARTS}, async (_,i)=>{
-    const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2,"0")}`;
-    let err;
-    for (let a=0;a<3;a++){ try{
-      const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),20000);
-      const r=await fetch(a?`${url}?v=52r${a}`:url,{signal:ctl.signal}); clearTimeout(t);
-      if(!r.ok) throw new Error("雪凛分檔"+i+" HTTP "+r.status);
-      const txt=await r.text(); done++;
-      window.__aenoPlayerProgress=Math.round(done/XUELIN_B64_PARTS*100);
-      window.dispatchEvent(new CustomEvent("aeno:player-progress"));
-      return txt;
-    }catch(e){err=e;} }
-    throw err;
-  }));
-  const bin = atob(parts.join("").replace(/\s/g,""));
-  const bytes = new Uint8Array(bin.length);
-  for (let i=0;i<bin.length;i+=8192){ const end=Math.min(i+8192,bin.length);
-    for(let j=i;j<end;j++) bytes[j]=bin.charCodeAt(j); }
-  return bytes.buffer;
+  if (window.__aenoXuelinBufPromise) return window.__aenoXuelinBufPromise;
+  const p = (async () => {
+    let done = 0;
+    const parts = new Array(XUELIN_B64_PARTS);
+    let next = 0;
+    const loadOne = async (i) => {
+      const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2,"0")}`;
+      let err;
+      for (let a=0;a<3;a++){ try{
+        if (a > 0) await new Promise(res => setTimeout(res, 600 * a));
+        const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),20000);
+        const r=await fetch(a?`${url}?v=52r${a}`:url,{signal:ctl.signal,cache:"force-cache"}); clearTimeout(t);
+        if(!r.ok) throw new Error("雪凛分檔"+i+" HTTP "+r.status);
+        parts[i]=await r.text(); done++;
+        window.__aenoPlayerProgress=Math.round(done/XUELIN_B64_PARTS*100);
+        window.dispatchEvent(new CustomEvent("aeno:player-progress"));
+        return;
+      }catch(e){err=e;} }
+      throw err;
+    };
+    const workers = Array.from({length: 3}, async () => {
+      while (next < XUELIN_B64_PARTS) {
+        const idx = next++;
+        await loadOne(idx);
+      }
+    });
+    await Promise.all(workers);
+    const bin = atob(parts.join("").replace(/\s/g,""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i=0;i<bin.length;i+=8192){ const end=Math.min(i+8192,bin.length);
+      for(let j=i;j<end;j++) bytes[j]=bin.charCodeAt(j); }
+    return bytes.buffer;
+  })();
+  window.__aenoXuelinBufPromise = p;
+  p.catch(() => { if (window.__aenoXuelinBufPromise === p) window.__aenoXuelinBufPromise = null; });
+  return p;
 }
 async function createVrmPlayer() {
   const [{ VRMLoaderPlugin, VRMUtils }, buffer] = await Promise.all([importVrmLib(), fetchXuelin()]);

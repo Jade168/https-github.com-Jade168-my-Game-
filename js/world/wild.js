@@ -118,31 +118,6 @@ export function huntPick108(nodes, revealed, supply, roll, lv){ // v109等級閘
 }
 // v109 後台試玩修復:獸生成離主角最少24,入場5秒安全,戰後6秒喘息,唔再連環圍咬(Peter:差不多都死了)
 export const HUNT109 = Object.freeze({ spawnMinR:24, spawnSpanR:18, mysteryMinR:20, graceMs:5000, cooldownMs:6000, noticeR:12, triggerR:8, biteMs:2800 });
-// v137 守護獸章 staging+引導+追速:低等級獸固定深處、stage3冇引導,玩家行極都唔入鏡觸發。
-// 轉入stage3嗰刻將最近一隻現有roam獸搬到主角左前方鏡頭內(唔額外刷獸),HUD指住佢,短安全期後以較快追速埋身。
-export const HUNT137 = Object.freeze({ stageR:14, dx:-3, dz:-9, safeMs:1500, chaseSpeed:2.6 });
-export function nearestRoam137(hero, roams){
-  if(!hero) return null;
-  let best=null, bestD=Infinity;
-  for(const r of roams||[]){ if(!r||!r.mesh) continue;
-    const d=Math.hypot(r.x-hero.x, r.z-hero.z);
-    if(d<bestD){ bestD=d; best=r; } }
-  return best;
-}
-export function stage3Staging137(hero, roams){
-  const r=nearestRoam137(hero, roams);
-  if(!r) return null;
-  const d=Math.hypot(r.x-hero.x, r.z-hero.z);
-  const inCone137=(hero.z-r.z)>=4 && Math.abs(r.x-hero.x)<=6; // v137手撳實測:東/西面近獸直屏鏡頭外,企定60秒都唔入鏡觸發,要搬入北面錐形先算就位
-  const move=d>HUNT137.stageR || !inCone137; // 太遠/身後/南面/東西方鏡頭外先搬,北面錐形近處唔搬唔伏擊
-  return { roam:r, move, d, x:move?hero.x+HUNT137.dx:r.x, z:move?hero.z+HUNT137.dz:r.z };
-}
-export function chaseStep137(r, hero, dt, speed=HUNT137.chaseSpeed){
-  const dx=hero.x-r.x, dz=hero.z-r.z, d=Math.hypot(dx,dz);
-  if(d<=0.01) return { x:r.x, z:r.z, d };
-  const step=Math.min(d, Math.max(0,speed)*Math.max(0,dt));
-  return { x:r.x+dx/d*step, z:r.z+dz/d*step, d:d-step };
-}
 // 入場即有遊走獸(唔係採集先隨機彈出嚟):數量隨距離升,種類跟地形(海有海獸/飛禽)
 export function huntSpawn108(node, seq){
   const rnd=rng104(hash104(`${node.seed}|hunt|${Math.max(0,Math.floor(seq)||0)}`));

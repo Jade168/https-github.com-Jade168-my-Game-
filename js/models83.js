@@ -43,12 +43,25 @@ function gate83() {
   });
   return _gate;
 }
+let _inflight83 = 0;
+const _queue83 = [];
+function acquire83() {
+  if (_inflight83 < 2) { _inflight83++; return Promise.resolve(); }
+  return new Promise(res => _queue83.push(res));
+}
+function release83() {
+  _inflight83 = Math.max(0, _inflight83 - 1);
+  const next = _queue83.shift();
+  if (next) { _inflight83++; next(); }
+}
 export function loadModel83(name) {
   if (MODELS83_OFF || !FILES83[name]) return Promise.resolve(null);
   if (!_cache.has(name)) {
     _cache.set(name, gate83()
+      .then(acquire83)
       // GLB二進制入唔到倉（connector只收UTF-8），跟雪凛做法用b64文字檔，載入時解碼
-      .then(() => fetch(`./assets/models/bob83/${FILES83[name]}.glb.b64`))
+      .then(() => fetch(`./assets/models/bob83/${FILES83[name]}.glb.b64`, { cache: "force-cache" })
+        .finally(release83))
       .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
       .then(t => {
         const bin = atob(t.trim());
