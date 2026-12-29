@@ -112,6 +112,29 @@ function ball(r, mat, seg = 14) {
   return m;
 }
 
+// v136 狩獵場借主城天空穹頂:同一套漸變shader+太陽光暈+雲帶+遠山剪影,顏色由地形畀
+export function makeSkyColors136(top, bottom) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      topColor: { value: new THREE.Color(top) },
+      bottomColor: { value: new THREE.Color(bottom) },
+      sunDir: { value: SUN_DIR.clone() },
+      sunColor: { value: hex(PALETTE.sun) },
+      horizonWarm: { value: hex(0xffe7bd) },
+      offset: { value: 60 }
+    },
+    vertexShader: SKY_VERT,
+    fragmentShader: SKY_FRAG,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20), mat);
+  dome.renderOrder = -1;
+  dome.frustumCulled = false;
+  return dome;
+}
+
 function makeSky(planet, horizon) {
   const L = planet.seasonDef.light;
   const mat = new THREE.ShaderMaterial({

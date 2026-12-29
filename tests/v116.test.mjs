@@ -6,8 +6,8 @@ test("v116返程即結束戰鬥唔再受傷",()=>{const s=read("js/defense/live9
 test("v116回血chip常駐+野外掣回饋+Esc收面板",()=>{const s=read("js/defense/live94.js");
  assert.match(s,/返城後開始回血/); assert.match(s,/huntToast116/); assert.match(s,/受傷回血中/);
  assert.match(s,/e\.key!=="Escape"/); assert.match(s,/黑空面板自動清理/);
- assert.doesNotMatch(s,/wildActShoot112"\)\.disabled/); assert.match(read("index.html"),/>v135</);
- assert.match(read("sw.js"),/aeno-v3-135/);});
+ assert.doesNotMatch(s,/wildActShoot112"\)\.disabled/); assert.match(read("index.html"),/>v136</);
+ assert.match(read("sw.js"),/aeno-v3-136/);});
 test("v116工人黑條修正",()=>{const s=read("js/core34.js");
  assert.match(s,/barW:0\.28/); assert.match(s,/bw116\/2/); assert.match(s,/barBg\.visible=show116/);});
 test("v116返程後wild狀態null-safe唔throw",()=>{const s=read("js/defense/live94.js");

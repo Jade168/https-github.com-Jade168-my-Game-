@@ -57,6 +57,6 @@ test("v134註解唔藏程式碼", () => {
   }
 });
 test("v134版本", () => {
-  assert.match(read("index.html"), />v135<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-135-king-staging-aim/);
+  assert.match(read("index.html"), />v136<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-136-hunt-lighting/);
 });

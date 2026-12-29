@@ -8,7 +8,8 @@ import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
 import { leafCardTexture, grassCardTexture, beastFurMaterial, painted } from "../paint.js"; // v125狩獵畫面手繪貼片
-import { makeSkinned83, makeInstanced83, whenModels83 } from "../models83.js"; // v131狩獵用返主城Bob狼狐松樹
+import { makeSkinned83, makeInstanced83, whenModels83 } from "../models83.js";
+import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
@@ -1345,12 +1346,33 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;min-width:82px;min-height:50px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
   document.body.appendChild(wrap);
   const renderer=new THREE.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(1.25,devicePixelRatio||1)); renderer.setSize(innerWidth,innerHeight); // v112同主場一致
+  renderer.setPixelRatio(Math.min(1.25,devicePixelRatio||1)); renderer.setSize(innerWidth,innerHeight);
+  // v136光影第一階段:接返主城嗰套ACES電影色調+曝光,唔再入狩獵場跌一級
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.02;
   wrap.prepend(renderer.domElement);
-  const scene=new THREE.Scene(); scene.background=new THREE.Color(T.sky); scene.fog=new THREE.Fog(T.fog,58,150);
+  // v136 CSS暗角:四邊壓暗集中視線,pointer-events none唔擋掣
+  const vig136=document.createElement("div");
+  vig136.style.cssText="position:fixed;inset:0;z-index:71;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(24,12,44,.42) 100%)";
+  wrap.appendChild(vig136);
+  const scene=new THREE.Scene();
+  // v136霧色=地平線色(地形霧混暖奶油),霧拉近25-85真生效造深度,場半徑60遠景溶入地平線
+  const horizon136=new THREE.Color(T.fog).lerp(new THREE.Color(0xffe7bd),0.45);
+  scene.background=horizon136.clone();
+  scene.fog=new THREE.Fog(horizon136.getHex(),25,85);
   const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,300);
-  scene.add(new THREE.HemisphereLight(0xffffff,T.ground,1.05));
-  const sun=new THREE.DirectionalLight(0xfff2d9,1.6); sun.position.set(30,45,20); scene.add(sun);
+  // v136漸變天空穹頂借主城makeSky shader:天頂地形天色加深,底部地平線色
+  const skyTop136=new THREE.Color(T.sky).lerp(new THREE.Color(0x2e6fd8),0.35);
+  scene.add(makeSkyColors136(skyTop136.getHex(),horizon136.getHex()));
+  // v136主城色板光:粉藍天光+地形地面反光,暖斜陽16度側光,粉紅rim補光
+  scene.add(new THREE.HemisphereLight(PALETTE.hemiSky,T.ground,1.55));
+  const sun=new THREE.DirectionalLight(PALETTE.sun,3.2);
+  sun.position.set(SUN_DIR.x*40,SUN_DIR.y*40,SUN_DIR.z*40);
+  scene.add(sun);
+  const rim136=new THREE.DirectionalLight(PALETTE.rim,PALETTE.rimIntensity);
+  rim136.position.set(-14,8,-10);
+  scene.add(rim136);
   const ground=new THREE.Mesh(new THREE.CircleGeometry(60,40),toonMaterial(T.ground));
   ground.rotation.x=-Math.PI/2; scene.add(ground);
   const rnd=rng104(n.seed^0x9e3779b9), dummy=new THREE.Object3D();
