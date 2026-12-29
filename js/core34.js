@@ -9,7 +9,8 @@ import { state as mainState, addTestPts, loadState, issueSimAeno, previewSimAeno
 import { toast as uiToast } from "./ui.js";
 import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedClaimed98, timedCanClaim98 } from "./defense/shared98.js"; // v98
 import { DESTS101, inWild103 } from "./defense/adventure101.js"; // v103野外保護圈
-import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js"; // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
+import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js";
+import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141 } from "./env.js"; // v141射擊場明亮日間 // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
   { id:"house", name:"房屋·高樓", icon:"🏠", desc:"人口上限（升級向高樓發展）", tech:"fire", base:{wood:60,stone:40}, foot:0.8 }, // v61 屋唔使咁大：佔地1.6→1.0，版圖細都起到，靠升級向高樓要人口
@@ -2849,7 +2850,7 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
     label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
     label.scale.set(3.4,0.74,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
   const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:0xffd76a,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
-  ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.3); // v82 狼腳下亮圈+假陰影，降飽和背景入面一眼見到
+  ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.14); // v141真影後假AO減淡
   g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
@@ -2864,22 +2865,24 @@ function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.wi
   c.globalAlpha=1;
   const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; return tex; }
 function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[season];
-  const renderer=new THREE.WebGLRenderer({canvas:wrap.querySelector("#arenaCv63"),antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25)); // v82 封頂pixel ratio保FPS
-  const scene=new THREE.Scene(); scene.background=new THREE.Color(pal.sky);
-  scene.fog=new THREE.Fog(pal.fog,34,78);
+  const soft141=isSoftwareGl141(); const env141=envPreset141("arena");
+  const renderer=new THREE.WebGLRenderer({canvas:wrap.querySelector("#arenaCv63"),antialias:!soft141});
+  applyRenderer141(renderer,env141,soft141); // v141 ACES+pixel1.25+軟件降級關影
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(env141.horizon);
+  scene.fog=new THREE.Fog(pal.fog,40,95); // v141霧減濁
   const camera=new THREE.PerspectiveCamera(50,1,0.1,220);
-  scene.add(new THREE.HemisphereLight(0xdfeeff,0x8a94b8,1.15));
-  const sun=new THREE.DirectionalLight(0xfff1dd,2.1); sun.position.set(-14,26,10); scene.add(sun);
+  const sky141=makeSkyDome141(env141,new THREE.Vector3(0.96,0.28,0),180); scene.add(sky141); // v141明亮天空大白雲（俯視價值低但邊緣入畫）
+  scene.add(new THREE.HemisphereLight(env141.hemiSky,env141.hemiGround,1.25));
+  const sun=makeSun141(env141,new THREE.Vector3(0.96,0.28,0),soft141,1024); scene.add(sun); scene.add(sun.target); // v141真影1024跟主角
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(ARENA_W63*ARENA_SC78+16,ARENA_H63*ARENA_SC78+16),
-    new THREE.MeshLambertMaterial({map:arenaGroundTex78(pal),color:0xb8b8b8})); // v82 射擊環境降飽和，突出狼輪廓
-  ground.rotation.x=-Math.PI/2; scene.add(ground);
+    new THREE.MeshStandardMaterial({map:arenaGroundTex78(pal),color:0xffffff,roughness:0.92})); // v141地面受光受影，唔再降飽和灰
+  ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
   // 3D石牆＋樹籬＋雪頂（冬季）
   const wallMat=aMat78(pal.wall), hedgeMat=aMat78(pal.hedge), capMat=aMat78(pal.cap);
   for(const [x,y,w,h] of MAZE63){ const g=new THREE.Group();
     const ww=Math.max(w*ARENA_SC78,0.6), dd=Math.max(h*ARENA_SC78,0.6);
-    const wall=new THREE.Mesh(new THREE.BoxGeometry(ww,0.9,dd),wallMat); wall.position.y=0.45; g.add(wall);
-    const hedge=new THREE.Mesh(new THREE.BoxGeometry(ww*0.94,0.62,dd*0.94),hedgeMat); hedge.position.y=1.18; g.add(hedge);
+    const wall=new THREE.Mesh(new THREE.BoxGeometry(ww,0.9,dd),wallMat); wall.position.y=0.45; wall.castShadow=true; wall.receiveShadow=true; g.add(wall);
+    const hedge=new THREE.Mesh(new THREE.BoxGeometry(ww*0.94,0.62,dd*0.94),hedgeMat); hedge.position.y=1.18; hedge.castShadow=true; hedge.receiveShadow=true; g.add(hedge);
     if(season==="winter"){ const cap=new THREE.Mesh(new THREE.BoxGeometry(ww*0.7,0.14,dd*0.7),capMat);
       cap.position.y=1.55; g.add(cap); }
     g.position.set(a3x78(x+w/2),0,a3z78(y+h/2)); scene.add(g); }
@@ -2892,7 +2895,7 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
     if(Math.hypot(x-600,y-820)<150) continue;
     treePos82.push({x:a3x78(x),z:a3z78(y),s:0.8+rnd()*0.75,r:rnd()*6.28,alt:treePos82.length%4===0}); }
   const pine83=makeInstanced83("pine",treePos82.map(t=>({x:t.x,y:0,z:t.z,rot:t.r,s:3.9*t.s})),{ctx:"arena"});
-  if(pine83) scene.add(pine83); // v83 Bob雪松52棵一個InstancedMesh一個draw call
+  if(pine83){ pine83.castShadow=true; pine83.receiveShadow=true; scene.add(pine83); } // v141樹真影，位置唔郁
   else { const dummy=new THREE.Object3D(), n=treePos82.length; // v82 實例化樹fallback：幹+3層葉+雪頂各一個draw call
     const trunkI=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13,0.2,1.1,7),trunkMat,n);
     treePos82.forEach((t,i)=>{ dummy.position.set(t.x,0.55*t.s,t.z); dummy.rotation.set(0,t.r,0); dummy.scale.setScalar(t.s); dummy.updateMatrix(); trunkI.setMatrixAt(i,dummy.matrix); });
@@ -2910,8 +2913,8 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   pGeo.setAttribute("position",new THREE.BufferAttribute(pPos,3));
   const snow=new THREE.Points(pGeo,new THREE.PointsMaterial({color:season==="winter"?0xffffff:pal.cap,size:0.16,transparent:true,opacity:0.9}));
   scene.add(snow);
-  const heroObj=buildHero78(); scene.add(heroObj);
-  return {renderer,scene,camera,heroObj,snow,season,pal}; }
+  const heroObj=buildHero78(); heroObj.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(heroObj);
+  return {renderer,scene,camera,heroObj,snow,season,pal,sun,sky141,soft141}; }
 function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return;
   const el=document.createElement("div"); el.id="battlePrep112";
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;background:rgba(10,16,36,.97);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:14px;text-align:center";
@@ -3360,6 +3363,8 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     arena.pGeo.attributes.position.needsUpdate=true; arena.pGeo.attributes.color.needsUpdate=true; }
   // 季節雪/花瓣跟鏡頭漂
   view.snow.position.set(cx,-((now/900)%16),cz);
+  if(view.sun&&view.sun.castShadow){ view.sun.target.position.set(cx,0,cz); view.sun.position.set(cx+32,17,cz); }
+  if(view.sky141){ view.sky141.position.set(cx,0,cz); if(view.sky141.material?.uniforms?.uTime) view.sky141.material.uniforms.uTime.value=now*0.001; } // v141影跟主角+雲郁
   view.renderer.render(view.scene,view.camera);
   // 傷害數字HTML投影（唔疊名牌）
   const fxBox=arena.wrap.querySelector("#arenaFx78");

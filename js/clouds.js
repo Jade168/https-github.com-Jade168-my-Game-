@@ -27,7 +27,7 @@ export function makeClouds(season) {
   // 一塊 2:1 plane（貼圖 512×256），逐朵 scale——一塊 geometry 全場共用
   const geo = new THREE.PlaneGeometry(1, 0.5);
   const mats = TINTS.map(t => new THREE.MeshLambertMaterial({
-    map: tex, color: t, transparent: true, opacity: 0.6, depthWrite: false
+    map: tex, color: t, transparent: true, opacity: 0.52, depthWrite: false // v141雲層校準：唔同天空雲帶雙重疊到洗白
   }));
   // v32 逐季雲染色：基礎 tint 向季節 cloudTint 混 55%（冬偏藍白、秋偏暖橙）
   const applyTint = (seas) => {
@@ -78,7 +78,7 @@ export function makeClouds(season) {
       else if (c.position.z < -WRAP_Z) c.position.z += WRAP_Z * 2;
       c.position.y = c.userData.baseY + Math.sin(t * 0.3 + c.userData.phase) * 1.2;
       const dc = c.position.distanceTo(camera.position);
-      c.material.opacity = Math.max(0.07, Math.min(0.6, (dc - 25) / 90 * 0.6)); // v68 近景雲霧淡出
+      c.material.opacity = Math.max(0.07, Math.min(0.52, (dc - 25) / 90 * 0.52)); // v141 // v68 近景雲霧淡出
       c.quaternion.copy(camera.quaternion);
       c.rotateZ(c.userData.spin * t + c.userData.phase);
     }

@@ -25,10 +25,10 @@ test("v125 paint貼片獸毛紋樹冠草叢",()=>{
  assert.match(paint,/export function beastFurTexture/);
  assert.match(paint,/export function beastFurMaterial/);
  assert.match(s,/beastFurMaterial\(kind,col\)/);
- assert.match(s,/leafCardTexture\(propCol,1\)/);
- assert.match(s,/grassCardTexture\(\)/);
+ assert.match(s,/leafCardTexture\(0x2e7d46,i%3\)/);
+ assert.match(s,/grassCardTexture/);
  assert.doesNotMatch(s,/crownGeo=n\.terrain==="desert"\?new THREE\.CylinderGeometry\(0\.22,0\.3,2\.4,7\):new THREE\.ConeGeometry/);});
 test("v125版本AENO唔改",()=>{
- assert.match(read("index.html"),/>v140<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-140-/);
+ assert.match(read("index.html"),/>v141<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-141-/);
  assert.doesNotMatch(s,/0\.0015|arenaAeno|dailyCap.*10/);});

@@ -12,6 +12,7 @@ import { initUI, showGame, hideLoading, refreshStats, refreshAssistant, renderPl
 import { handlers, startTicking } from "./game.js";
 import { createPostFX } from "./postfx.js";
 import { createDirector } from "./cinematic.js";
+import { mainExposure141, isSoftwareGl141 } from "./env.js"; // v141主城只校曝光，唔換四季
 
 const scene = new THREE.Scene(); scene.background=new THREE.Color(0x9fc7e8); // v112 context/postfx異常都唔好黑底
 scene.fog = new THREE.Fog(0xffe3bb, 60, 240); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
@@ -22,11 +23,11 @@ camera.position.set(4.2, 5.2, 15.4); // v99 出生點(0,7)全身跟隨：距離�
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight); // 第 1 步：手機直屏效能上限 1.5
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isSoftwareGl141(); // v141軟件降級關影，真機照2048
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.62; // v95 降過曝 // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
+renderer.toneMappingExposure = mainExposure141(0.72); // v141明亮日間校準（四季表再套） // 第 5 輪新第 1 步：Forest Stroll 黃金時刻數值（之前 1.15 係正午白光）；第 6 輪微調：0.68→0.72 小幅提亮，暖色唔好焗到暗沉
 renderer.domElement.id="sceneCanvas95"; document.body.appendChild(renderer.domElement);
 renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();window.__aenoCtxLost112=true;console.warn("[aeno] WebGL context lost,等恢復");});
 renderer.domElement.addEventListener("webglcontextrestored",()=>{window.__aenoCtxLost112=false;try{fx.setQuality("off",false);}catch{} onResize(); console.info("[aeno] WebGL context已恢復,重建後期");});
@@ -190,7 +191,7 @@ function applyLighting() {
   key.position.copy(world.sunDir).multiplyScalar(40);
   hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiI;
   rim.color.set(L.rim); rim.intensity = L.rimI;
-  renderer.toneMappingExposure = L.exposure;
+  renderer.toneMappingExposure = mainExposure141(L.exposure); // v141曝光+0.10封頂0.84，保留四季身份
   window.__aenoLighting = world.season ? world.season.id : "";
 }
 function switchPlanet(planet) { if(state.boundPlanet&&planet.id!==state.boundPlanet&&!TEST_MODE) return; // v46 綁定鎖死，switchPlanet 只限測試

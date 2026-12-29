@@ -12,5 +12,5 @@ test("v130撳狩獵先卸貨雙滿即解釋",()=>{
  assert.match(s,/autoDeliver110\("pick125"\)/);
  assert.match(s,/deliverNote125\?`<div/);});
 test("v130版本",()=>{
- assert.match(read("index.html"),/>v140<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-140-hunt-sunset/);});
+ assert.match(read("index.html"),/>v141<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-141-daylight/);});
