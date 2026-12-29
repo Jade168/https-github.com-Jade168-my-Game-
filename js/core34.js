@@ -1305,13 +1305,13 @@ function updateShadow3D(){ const br=bridge(); if(!br||!S) return;
     // v73 Peter：雪地已佔領/未佔領要分清楚，未佔領黑色暗影、已佔領光亮，半徑內未佔領都照樣起得（v65唔卡建造）
     const inR=Math.hypot(gx*4,gz*4)<=S.territory.r;
     // v99 黑影封頂0.35+羽化邊（外圈淡、內圈實），唔再0.55死黑冚雪地；已佔金面+金邊拉開對比
-    x.fillStyle=owned.has(k)?"rgba(255,190,60,0.20)":seen.has(k)?"rgba(8,12,28,0.30)":inR?"rgba(8,12,28,0.22)":"rgba(8,12,28,0.35)";
+    x.fillStyle=owned.has(k)?"rgba(255,190,60,0.07)":seen.has(k)?"rgba(8,12,28,0.16)":inR?"rgba(8,12,28,0.11)":"rgba(8,12,28,0.20)"; // v142領地覆蓋淡啲，地面唔再黃藍大色塊
     // v74 病根修正：舊式(gx+11.5)令黑影格偏移半格(2單位)，同佔領金框永遠對唔上。
     // 格gx邊界x=gx*4±2，平面-46..46映射460px：px=(gx+11)*20，中心正好喺格中間。
     const cs=460/23, px=(gx+11)*cs, py=(gz+11)*cs;
     if(owned.has(k)){ x.fillRect(px,py,cs,cs);
-      x.strokeStyle="rgba(255,190,60,0.85)"; x.lineWidth=2; x.strokeRect(px+1,py+1,cs-2,cs-2); } // v99 已佔金邊常駐，唔使入建造模式先分到
-    else { const baseA=seen.has(k)?0.30:inR?0.22:0.35; // 羽化：外框1.6px用35%濃度，內圈全濃（封頂0.35）
+      x.strokeStyle="rgba(255,190,60,0.45)"; x.lineWidth=1; x.strokeRect(px+1,py+1,cs-2,cs-2); } // v99 已佔金邊常駐，唔使入建造模式先分到
+    else { const baseA=seen.has(k)?0.16:inR?0.11:0.20; // 羽化：外框1.6px用35%濃度，內圈全濃（封頂0.35）
       x.fillStyle=`rgba(8,12,28,${(baseA*0.35).toFixed(3)})`; x.fillRect(px,py,cs,cs);
       x.fillStyle=`rgba(8,12,28,${baseA})`; x.fillRect(px+1.6,py+1.6,cs-3.2,cs-3.2); }
     if(grid87&&!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(0,0,0,0.85)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
@@ -2855,7 +2855,7 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
   let seed=78; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
-  for(let i=0;i<260;i++){ c.fillStyle=pal.patch; c.globalAlpha=0.25+rnd()*0.4;
+  for(let i=0;i<420;i++){ c.fillStyle=pal.patch; c.globalAlpha=0.30+rnd()*0.45; // v142地面色斑加強
     c.beginPath(); c.ellipse(rnd()*1024,rnd()*1024,20+rnd()*90,12+rnd()*50,rnd()*3,0,7); c.fill(); }
   c.globalAlpha=0.85; c.strokeStyle=pal.river; c.lineWidth=54; c.lineCap="round"; // 結冰河斜穿場地
   c.beginPath(); c.moveTo(-40,760); c.bezierCurveTo(300,640,620,860,1064,700); c.stroke();
@@ -2913,6 +2913,19 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   pGeo.setAttribute("position",new THREE.BufferAttribute(pPos,3));
   const snow=new THREE.Points(pGeo,new THREE.PointsMaterial({color:season==="winter"?0xffffff:pal.cap,size:0.16,transparent:true,opacity:0.9}));
   scene.add(snow);
+  // v142射擊場遠景層：場外一圈高低錯落樹線剪影加霧，唔再平地到天
+  { const dummy142=new THREE.Object3D();
+    const ring142=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),
+      new THREE.MeshStandardMaterial({roughness:1}),72);
+    for(let i=0;i<72;i++){ const a=i/72*Math.PI*2+rnd()*0.06, rr=42+rnd()*14;
+      const h142=6+rnd()*8;
+      dummy142.position.set(Math.cos(a)*rr,h142*0.36,Math.sin(a)*rr);
+      dummy142.scale.set(2.4+rnd()*2.2,h142,2.4+rnd()*2.2);
+      dummy142.rotation.set(0,rnd()*6.28,0); dummy142.updateMatrix();
+      ring142.setMatrixAt(i,dummy142.matrix);
+      ring142.setColorAt(i,new THREE.Color(i%3?pal.tree:pal.tree2)); }
+    if(ring142.instanceColor) ring142.instanceColor.needsUpdate=true;
+    scene.add(ring142); }
   const heroObj=buildHero78(); heroObj.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(heroObj);
   return {renderer,scene,camera,heroObj,snow,season,pal,sun,sky141,soft141}; }
 function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return;

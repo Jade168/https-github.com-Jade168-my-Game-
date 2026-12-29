@@ -26,7 +26,7 @@ test("v141軟件渲染唔換走天空水面", () => {
   assert.match(env, /shadowMap\.enabled=!soft/);
 });
 test("v141版本", () => {
-  assert.match(read("index.html"), />v141<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-141-daylight/);
+  assert.match(read("index.html"), />v142<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-142-layers/);
   assert.match(read("sw.js"), /\.\/js\/env\.js/);
 });

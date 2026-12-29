@@ -112,7 +112,7 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const base = new THREE.Color(planet.ground);
   if (planet.season !== "winter") base.lerp(new THREE.Color(0x2e7d32), 0.22); // 冬天保持雪白，唔好染綠
   const winter87 = planet.season === "winter";
-  const deep = winter87 ? base.clone().lerp(new THREE.Color(0x7d9cc8), 0.52) // v87 雪影藍紫，唔再一片白
+  const deep = winter87 ? base.clone().lerp(new THREE.Color(0x7d9cc8), 0.36) // v142雪影收斂，唔黃藍大色塊
     : base.clone().lerp(new THREE.Color(0x000000), 0.25);
   const light = winter87 ? base.clone().lerp(new THREE.Color(0xffffff), 0.25)
     : base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
@@ -170,7 +170,8 @@ function groundTexture87(planet) {
   const x = cv.getContext("2d");
   let seed = 87; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const winter = planet.season === "winter";
-  x.fillStyle = winter ? "#d7e3f0" : "#ffffff"; // v99 雪面貼圖壓暗藍灰 x.fillRect(0, 0, S, S);
+  x.fillStyle = winter ? "#c3d2e6" : "#ffffff";
+  x.fillRect(0, 0, S, S); // v142修註解吞fillRect，雪面唔再洗白大色塊
   const blobCols = winter
     ? ["rgba(122,150,205,.20)", "rgba(155,140,205,.16)", "rgba(190,214,240,.28)", "rgba(255,255,255,.35)"]
     : ["rgba(120,90,40,.10)", "rgba(255,255,230,.16)", "rgba(70,110,60,.10)", "rgba(255,240,200,.14)"];

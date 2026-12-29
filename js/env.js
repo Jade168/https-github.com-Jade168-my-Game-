@@ -5,9 +5,9 @@ import * as THREE from "three";
 
 export const ENV141 = Object.freeze({
   sea:     { top:0x1c7be3, mid:0x5cb8fa, horizon:0xd6f0ff, fog:0xd6f0ff, fogDensity:0.0048, ground:0xf2d492, hemiSky:0xaad6ff, hemiGround:0xe8cf8a, sun:0xfff3df, exposure:1.08, rim:0xffd6ec },
-  river:   { top:0x2282e8, mid:0x66bffa, horizon:0xdcf3ff, fog:0xd8f0e8, fogDensity:0.0052, ground:0x6fbf73, hemiSky:0xaad6ff, hemiGround:0x5f9e6e, sun:0xfff3df, exposure:1.08, rim:0xc8ffe8 },
-  forest:  { top:0x1e6fd9, mid:0x5fb2f2, horizon:0xd8f3e2, fog:0xcfead8, fogDensity:0.0062, ground:0x3f9e4d, hemiSky:0xbfe3ff, hemiGround:0x2e6b3e, sun:0xfff7e0, exposure:1.10, rim:0xbfffd0 },
-  mountain:{ top:0x1b62c4, mid:0x5aa7ea, horizon:0xe2eef8, fog:0xdceaf4, fogDensity:0.0055, ground:0x7d9b7a, hemiSky:0xbfe3ff, hemiGround:0x6b7a6e, sun:0xfff3df, exposure:1.08, rim:0xd6ecff },
+  river:   { top:0x2282e8, mid:0x66bffa, horizon:0xdcf3ff, fog:0xd8f0e8, fogDensity:0.0065, ground:0x6fbf73, hemiSky:0xaad6ff, hemiGround:0x5f9e6e, sun:0xfff3df, exposure:1.08, rim:0xc8ffe8 },
+  forest:  { top:0x1e6fd9, mid:0x5fb2f2, horizon:0xd8f3e2, fog:0xcfead8, fogDensity:0.0078, ground:0x3f9e4d, hemiSky:0xbfe3ff, hemiGround:0x2e6b3e, sun:0xfff7e0, exposure:1.10, rim:0xbfffd0 },
+  mountain:{ top:0x1b62c4, mid:0x5aa7ea, horizon:0xe2eef8, fog:0xdceaf4, fogDensity:0.0068, ground:0x7d9b7a, hemiSky:0xbfe3ff, hemiGround:0x6b7a6e, sun:0xfff3df, exposure:1.08, rim:0xd6ecff },
   desert:  { top:0x1f7fe0, mid:0x74c4f7, horizon:0xfff0cf, fog:0xf7e3b8, fogDensity:0.0050, ground:0xe8c47a, hemiSky:0xaad6ff, hemiGround:0xe8c47a, sun:0xfff7e0, exposure:1.06, rim:0xffe4b8 },
   volcano: { top:0x2a5fb8, mid:0x7aa8dd, horizon:0xf2d9c4, fog:0xe8d2c0, fogDensity:0.0060, ground:0x6b5a52, hemiSky:0xaac8ee, hemiGround:0x7a5a4a, sun:0xffe8cc, exposure:1.08, rim:0xffc8a8 },
   snow:    { top:0x2b7de0, mid:0x7fc4f5, horizon:0xeaf6ff, fog:0xe2f0fa, fogDensity:0.0052, ground:0xeaf4ff, hemiSky:0xcfe8ff, hemiGround:0xbdd2e8, sun:0xfff3df, exposure:1.04, rim:0xd6ecff },
@@ -83,14 +83,14 @@ export function makeSkyDome141(preset, sunDir, radius=240){
         col+=uSunCol*(pow(sunDot,12.0)*0.22+pow(sunDot,72.0)*0.40);
         col+=vec3(1.15,1.12,1.02)*smoothstep(0.9962,0.9990,sunDot)*1.1;
         if(d.y>0.015){
-          vec2 cuv=d.xz/(d.y+0.24)*1.15+vec2(uTime*0.008,-uTime*0.003);
+          vec2 cuv=d.xz/(d.y+0.24)*2.75+vec2(uTime*0.008,-uTime*0.003); // v142細雲多朵，唔一嚿遮天
           float cl=fbm141(cuv); float det=fbm141(cuv*2.35-vec2(uTime*0.012,1.7));
           float density=cl*0.72+det*0.28;
-          float horizonMask=smoothstep(0.015,0.095,y)*(1.0-smoothstep(0.58,0.92,y));
-          float mask=smoothstep(0.43,0.60,density)*horizonMask; // v141大白雲
+          float horizonMask=smoothstep(0.015,0.095,y)*(1.0-smoothstep(0.40,0.72,y));
+          float mask=smoothstep(0.54,0.70,density)*horizonMask; // v142雲覆蓋收細，留藍天
           float lit=smoothstep(-0.08,0.14,fbm141(cuv+vec2(0.06,0.08))-cl+0.08);
           vec3 cloudCol=mix(vec3(0.78,0.90,1.04),vec3(1.20,1.20,1.22),clamp(lit*0.75+0.25,0.0,1.0));
-          col=mix(col,cloudCol,mask*0.9);
+          col=mix(col,cloudCol,mask*0.85);
         }
         col=mix(col,uHorizon*1.04,(1.0-smoothstep(0.0,0.075,abs(d.y)))*0.45);
         gl_FragColor=vec4(col,1.0);

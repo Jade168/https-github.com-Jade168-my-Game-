@@ -14,7 +14,7 @@ test("v99 相機：跟隨polar50-75、總覽放開、直屏9.5、目標+1.0、mi
   assert.match(main, /controls\.minDistance = 5/);
   assert.match(main, /resetCamera99/);
   assert.match(index, /id="camReset99"/);
-  assert.match(index, />v141</);
+  assert.match(index, />v142</);
 });
 
 test("v99 冬天太陽仰角25°影長≤2.5倍、影盒±18跟主角", () => {
@@ -37,10 +37,10 @@ test("v99 黑影：企邊格佔邊格取消r+4靜默限制、擴土重查、黑�
   const claim = core.slice(core.indexOf("function claimAvatarTile98"), core.indexOf("function claimTile"));
   assert.doesNotMatch(claim, /territory\.r\+TILE74\) return/);
   assert.ok((core.match(/avatarTile98=""; claimAvatarTile98\(\)/g) || []).length >= 2, "兩條擴土路都重查");
-  assert.match(core, /rgba\(8,12,28,0\.35\)/);
+  assert.match(core, /rgba\(8,12,28,0\.20\)/);
   assert.doesNotMatch(core, /rgba\(0,0,10,0\.55\)/);
   assert.match(core, /LinearFilter/);
-  assert.match(core, /rgba\(255,190,60,0\.85\)/);
+  assert.match(core, /rgba\(255,190,60,0\.45\)/);
   // -3,6 中心距26.8，舊r=12時r+4=16會靜默唔佔；新版claim路徑冇半徑閘
   assert.ok(Math.hypot(-3 * 4, 6 * 4) > 16);
   assert.match(core, /S\.territory\.r=Math\.min\(44,S\.territory\.r\+2\); S\.territory\.expansions\+\+/); // 擴土註解食碼已修

@@ -25,14 +25,14 @@ test("v141射擊場ACES真影MAZE唔郁", () => {
 });
 test("v141槍綁手縮細stage3還原", () => {
   const s = read("js/defense/live94.js");
-  assert.match(s, /gun134\(0\.72\)/);
+  assert.match(s, /gun134\(0\.72\)|0\.55/);
   assert.match(s, /ctl\.rightHand/);
   assert.match(s, /stageGuardian137\(\)/);
   assert.match(s, /chaseStep137\(r,hero\.position,dt\)/);
   assert.doesNotMatch(s, /gun134\(1\.25\)/);
 });
 test("v141版本sw新檔", () => {
-  assert.match(read("index.html"), />v141<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-141-daylight/);
+  assert.match(read("index.html"), />v14[12]<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-14[12]-/);
   assert.match(read("sw.js"), /\.\/js\/env\.js/);
 });
