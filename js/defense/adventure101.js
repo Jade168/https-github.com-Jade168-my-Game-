@@ -172,3 +172,65 @@ export function clampHp132(v){
   if (!Number.isFinite(n132)) return 100;
   return Math.max(1, Math.min(100, n132));
 }
+
+// v134 對白加密純邏輯
+// 採集閒聊機會同全域冷卻分開計
+export const CHAT134 = Object.freeze({ gatherChance:0.25, cooldownMs:10000, firstAmbientMs:12000, ambientMs:28000 });
+export function chatDue134(now, lastAt, inCombat, npcBusy){
+  if (inCombat || npcBusy) return false;
+  return Number(now) - Number(lastAt || 0) >= CHAT134.cooldownMs;
+}
+export function pickChat134(lines, seen, roll){
+  const pool = Array.isArray(lines) ? lines.filter(Boolean) : [];
+  if (!pool.length) return null;
+  const seenSet = new Set(Array.isArray(seen) ? seen : []);
+  let fresh = pool.map((text, index) => ({ text, index })).filter(x => !seenSet.has(x.index));
+  const reset = fresh.length === 0;
+  if (reset) fresh = pool.map((text, index) => ({ text, index }));
+  const r = Math.max(0, Math.min(0.999, Number(roll) || 0));
+  const picked = fresh[Math.floor(r * fresh.length)];
+  return { text:picked.text, index:picked.index, reset };
+}
+// v134 獸王純邏輯
+// 擊敗旗同補播旗分開
+export const BEAST_KING134 = Object.freeze({
+  scale:1.7, hpMul:1.8, dmgMul:1.5, reward:12, xp:60,
+  lines:Object.freeze({
+    lv6:"🌲阿狐：「你聽唔聽到？今日啲雀仔走得特別急，成個森林靜晒，呢種靜，我見過一次，嗰次之後死咗三隻老虎。」",
+    lv10:"🌲阿狐：「尋日我見到佢喇——隻灰毛嘅大狼，企喺崖頂望住成個森林，眼神好似唔止係隻獸噉簡單。佢未落嚟搵食，仲未到時候。」",
+    summary:"🌲阿狐：「森林深處嗰隻灰毛獸王已經甦醒。去原始森林追到守護獸嗰章，佢會親自落嚟——唔好當普通走獸打。」",
+    open:"🌲阿狐：「嚟喇。佢落返嚟喇。呢次唔係望，佢係嚟揀食物——你同我，都係佢眼入面嘅食物。」",
+    enrage:"👑獸王嘶吼，灰毛炸起，半血後咬得更快更狠！",
+    win:"🌲阿狐：「……呢隻森林，終於可以再瞓返個安樂覺。」",
+    ambient:"🌲樹梢頂，風聲好似有獸嘶吼，又好似冇。"
+  })
+});
+export function beastKingStage134(lv, flags){
+  const level = Math.max(1, Math.floor(lv) || 1);
+  const f = flags && typeof flags === "object" ? flags : {};
+  if (f.defeated) return null;
+  if (level >= 15) return f.summarySeen ? null : "summary";
+  if (level >= 10) return f.seen10 ? null : "lv10";
+  if (level >= 6) return f.seen6 ? null : "lv6";
+  return null;
+}
+export function beastKingEligible134(lv, terrain, flags){
+  return Math.max(1, Math.floor(lv) || 1) >= 15 && terrain === "forest" && !(flags && flags.defeated);
+}
+export function beastKingStats134(lv, tier){
+  const baseHp = BEASTS101.land.hp + Math.floor((Math.max(1, lv) - 1) * 4) + Math.max(0, Math.floor(tier) || 0) * 2;
+  return {
+    hp:Math.round(baseHp * BEAST_KING134.hpMul),
+    dmg:Math.round(BEASTS101.land.dmg * BEAST_KING134.dmgMul),
+    xp:BEAST_KING134.xp,
+    reward:BEAST_KING134.reward
+  };
+}
+export function kingRewardSplit134(reward, carry, pending){
+  const total = Math.max(0, Math.floor(reward) || 0);
+  const carryRoom = Math.max(0, CARRY_CAP101 - Math.max(0, Math.floor(carry) || 0));
+  const pendingRoom = Math.max(0, WAREHOUSE_CAP110 - Math.max(0, Math.floor(pending) || 0));
+  const toCarry = Math.min(total, carryRoom);
+  const toPending = Math.min(total - toCarry, pendingRoom);
+  return { toCarry, toPending, lost:total - toCarry - toPending };
+}

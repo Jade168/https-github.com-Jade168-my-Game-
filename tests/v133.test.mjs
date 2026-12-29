@@ -2,8 +2,8 @@ import test from "node:test"; import assert from "node:assert/strict"; import {r
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const s=read("js/defense/live94.js");
 test("v133對白獨立通道唔俾任務訊息覆寫",()=>{
- assert.match(s,/npc133:"", npcQueue133:\[\]/);
- assert.match(s,/function setNpc133\(text\)/);
+ assert.match(s,/npc133:"", npcKind133:"story", npcQueue133:\[\]/);
+ assert.match(s,/function setNpc133\(text,kind134="story"\)/);
  assert.match(s,/id="wildNpc133"/);
  assert.match(s,/setNpc133\(npc117\)/);
  assert.doesNotMatch(s,/wild104\.msg=\(wild104\.deliverMsg110\|\|""\)\+\(npc117/);
@@ -19,5 +19,5 @@ test("v133註解唔藏程式碼",()=>{
   if(line.includes("// v133")) assert.doesNotMatch(line,/\/\/ v133[^"]*[;{}]/,line);
  }});
 test("v133版本",()=>{
- assert.match(read("index.html"),/>v133<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-133-npc-seabird/);});
+ assert.match(read("index.html"),/>v134<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-134-gun-chat-king/);});

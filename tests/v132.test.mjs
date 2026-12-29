@@ -25,7 +25,7 @@ test("v132入鏡判定唔係距離判定",()=>{
 test("v132觸發同咬人都要入鏡",()=>{
  assert.match(s,/rd<HUNT109\.triggerR && frameCheck132\(r\.mesh,camera\)/);
  assert.match(s,/md<7 && Date\.now\(\)>=\(wild104\.huntSafeUntil109\|\|0\) && frameCheck132\(mm,camera\)/);
- assert.match(s,/bd<5\.4 && frameCheck132\(bm,camera\)/);
+ assert.match(s,/bd<\(wild104\.beast\.king134\?6\.0:5\.4\) && frameCheck132\(bm,camera\)/);
  assert.doesNotMatch(s,/!adv\.mesh \|\| Math\.hypot\(av\.position\.x-adv\.mesh/);});
 test("v132 HP單一來源adv.hp即存檔值",()=>{
  assert.equal(clampHp132(0),1); assert.equal(clampHp132(137),100); assert.equal(clampHp132("x"),100);
@@ -38,5 +38,5 @@ test("v132註解唔藏程式碼",()=>{
   if(line.includes("// v132")) assert.doesNotMatch(line,/\/\/ v132[^"]*[;{}]/,line);
  }});
 test("v132版本",()=>{
- assert.match(read("index.html"),/>v133<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-133-npc-seabird/);});
+ assert.match(read("index.html"),/>v134<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-134-gun-chat-king/);});

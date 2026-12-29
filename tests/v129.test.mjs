@@ -7,8 +7,8 @@ test("v129撳開槍鎖最近遊走獸即射",()=>{
  assert.match(s,/nearRoam129/);});
 test("v129獸唔貼身遮主角",()=>{
  assert.match(s,/if\(rd<3\.8&&rd>0\.01\)/);
- assert.match(s,/hero\.position\.x-2\.0,tz117=hero\.position\.z-3\.4/);
+ assert.match(s,/tz117=hero\.position\.z-\(wild104\.beast\.king134\?-0\.5:3\.4\)/);
  assert.match(s,/plate131\.scale\.set\(2\.0,0\.5,1\)/);});
 test("v129版本",()=>{
- assert.match(read("index.html"),/>v133<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-133-npc-seabird/);});
+ assert.match(read("index.html"),/>v134<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-134-gun-chat-king/);});
