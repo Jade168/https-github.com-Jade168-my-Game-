@@ -13,7 +13,7 @@ import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩�
 import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
-import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSupply123, supplySpend123, supplyCityRefill123, supplyMinutes123, SUPPLY123, huntQuest123, questAdvance123, questObjective123, treasureYield123, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109, toastMs120, SUPPLY120 } from "../world/wild.js"; // v104隨機野外 v123劇情補給
+import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSupply123, supplySpend123, supplyCityRefill123, supplyMinutes123, SUPPLY123, huntQuest123, questAdvance123, questObjective123, treasureYield123, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109, HUNT137, nearestRoam137, stage3Staging137, chaseStep137, toastMs120, SUPPLY120 } from "../world/wild.js"; // v104隨機野外 v123劇情補給
 
 const KEY = "aeno_defense94";
 const dayKey = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
@@ -949,7 +949,7 @@ function questAdvanceLive123(event,msg){ if(!wild104.quest123) return; const bef
   if(wild104.quest123.stage!==before){ try{window.AenoFX121?.pop(document.getElementById("wildHud104"));}catch{} }
   if(msg) wild104.msg=msg;
   refreshQuestPoints123();
-  if(before<3&&wild104.quest123.stage===3) spawnBeastKing134();
+  if(before<3&&wild104.quest123.stage===3 && !spawnBeastKing134()) stageGuardian137(); // v137獸王唔出場先staging守護獸,唔疊兩隻
   wildHud104(); }
 function spawnBeastKing134(){
   if(!wild104.open||wild104.beast||!wild104.hero) return false;
@@ -964,6 +964,19 @@ function spawnBeastKing134(){
   wild104.msg="👑獸王落場！血"+stats134.hp+"，半血嘶吼加速。";
   return true;
 }
+function stageGuardian137(){ // v137守護獸staging:仿獸王企左前方鏡頭內,只搬現有最近roam獸一次,唔額外刷獸
+  if(!wild104.open||wild104.beast||!wild104.hero) return false;
+  const plan137=stage3Staging137({x:wild104.hero.position.x,z:wild104.hero.position.z},wild104.roam108||[]);
+  if(!plan137) return false;
+  const r137=plan137.roam;
+  if(plan137.move){ r137.x=plan137.x; r137.z=plan137.z; }
+  r137.mesh.visible=true;
+  r137.mesh.traverse(o137=>{ o137.frustumCulled=false; }); // v137獸真render:骨骼/程序獸都唔俾frustum剔走,座標同mesh同步
+  r137.mesh.position.set(r137.x,r137.mesh.userData.ctl83?0:r137.mesh.position.y,r137.z);
+  wild104.huntSafeUntil109=Date.now()+HUNT137.safeMs; // v137短安全期畀玩家睇清獸同HUD方向,唔即刻伏擊
+  wild104.msg=plan137.move?"🐺守護獸聞到採集味，喺左前方現身！跟🎯方向，開槍、跑甩或者捱到佢退都得，唔使硬打。":"🐺守護獸就喺前方！跟🎯方向，開槍、跑甩或者捱到佢退都得，唔使硬打。";
+  return true;
+}
 function refreshQuestPoints123(){ const stg=questStage123();
   for(const pt of wild104.points||[]){ const show=(stg===0&&pt.kind==="clue1")||(stg===1&&pt.kind==="clue2")||
     (stg===2&&pt.kind==="res"&&!pt.done)||(stg===5&&pt.kind==="treasure")||(pt.kind==="camp"&&!pt.done);
@@ -976,7 +989,10 @@ function questTarget123(){ const stg=questStage123(), pts=wild104.quest123?.poin
   if(stg===0)return pts.clue1; if(stg===1)return pts.clue2;
   if(stg===2){ const open=(wild104.points||[]).filter(x=>x.kind==="res"&&!x.done);
     if(open.length&&wild104.hero) return open.sort((a,b)=>Math.hypot(a.x-wild104.hero.position.x,a.z-wild104.hero.position.z)-Math.hypot(b.x-wild104.hero.position.x,b.z-wild104.hero.position.z))[0]; return null; }
-  if(stg===3)return null; if(stg===4)return pts.person; if(stg===5)return pts.treasure; return null; }
+  if(stg===3){ if(wild104.beast&&wild104.beastMesh) return {x:wild104.beastMesh.position.x,z:wild104.beastMesh.position.z}; // v137戰鬥中指住交戰獸,唔指去另一隻roam
+    const r137=wild104.hero?nearestRoam137({x:wild104.hero.position.x,z:wild104.hero.position.z},wild104.roam108||[]):null;
+    return r137?{x:r137.x,z:r137.z}:null; } // v137守護獸章HUD有方向步數,唔再叫玩家跟獸叫聲盲行
+  if(stg===4)return pts.person; if(stg===5)return pts.treasure; return null; }
 function wildMapHtml104(){
   const nodes = wildNodesNow104(), slot = wildSlot104(Date.now());
   const revealed = st.wild104.scoutSlot===slot ? nodes.length : WILD_VISIBLE104;
@@ -1560,7 +1576,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       r.x+=Math.sin(now/1700+r.phase)*1.1*dt; r.z+=Math.cos(now/2100+r.phase)*1.1*dt;
       const rd=Math.hypot(hero.position.x-r.x,hero.position.z-r.z);
       const safe109=Date.now()<(wild104.huntSafeUntil109||0);
-      if(!wild104.beast && !safe109 && questStage123()===3 && rd<HUNT109.noticeR && rd>0.01){ r.x+=(hero.position.x-r.x)/rd*1.6*dt; r.z+=(hero.position.z-r.z)/rd*1.6*dt; } // v123獸只喺守護獸章追人
+      if(!wild104.beast && !safe109 && questStage123()===3 && rd<HUNT109.noticeR && rd>0.01){ const cs137=chaseStep137(r,hero.position,dt); r.x=cs137.x; r.z=cs137.z; } // v137守護獸章追速1.6→2.6,noticeR/triggerR不變,未入鏡照樣唔觸發唔可隔空打
       if(rd<3.8&&rd>0.01){ r.x=hero.position.x+(r.x-hero.position.x)/rd*3.8; r.z=hero.position.z+(r.z-hero.position.z)/rd*3.8; }
       r.mesh.position.set(r.x,r.mesh.userData.ctl83?0:Math.abs(Math.sin(now/260+r.phase))*0.15,r.z); animateBeast112(r.mesh,now,r.phase,true);
       if(r.mesh.userData.ctl83){ r.mesh.userData.ctl83.play(questStage123()===3?"run":"walk"); r.mesh.userData.ctl83.update(dt); }

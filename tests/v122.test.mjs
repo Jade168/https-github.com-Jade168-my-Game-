@@ -2,7 +2,7 @@ import test from "node:test"; import assert from "node:assert/strict"; import {r
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 test("v122 boot watchdog大字重試唔清存檔",()=>{
  const h=read("index.html");
- assert.match(h,/>v136<\/span>/);
+ assert.match(h,/>v137<\/span>/);
  assert.match(h,/loadingHint122/); assert.match(h,/loadingRetry122/);
  assert.match(h,/唔好清網站資料，存檔喺度/);
  assert.match(h,/setTimeout\(function\(\)\{ if\(document\.getElementById\("loading"\)\) show\(\); \},12000\)/);
@@ -14,7 +14,7 @@ test("v122 GSAP defer唔阻塞boot",()=>{
  assert.match(h,/<script defer src="\.\/js\/fx121\.js"><\/script>/);});
 test("v122 SW network-first timeout用快取",()=>{
  const s=read("sw.js");
- assert.match(s,/aeno-v3-136-hunt-lighting/);
+ assert.match(s,/aeno-v3-137-guardian-staging/);
  assert.match(s,/Promise\.race/); assert.match(s,/4500/);
  assert.match(s,/Promise\.allSettled\(ASSETS\.map/);
  assert.match(s,/\.\/js\/postfx\.js/); assert.match(s,/\.\/js\/cinematic\.js/);});

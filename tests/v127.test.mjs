@@ -15,7 +15,7 @@ test("v127山雪帽岩層礦洞地面獸對比名牌",()=>{
  assert.match(s,/mountain:0xb06a35/); assert.match(s,/Fog\(horizon136\.getHex\(\),25,85\)/);});
 test("v127 HUD瘦身掣短名版本",()=>{
  assert.doesNotMatch(s,/開槍\(行近獸\)|捕捉\(等神秘人\)|招攬\(等神秘人\)/);
- assert.match(read("index.html"),/>v136<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-136-hunt-lighting/);});
+ assert.match(read("index.html"),/>v137<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-137-guardian-staging/);});
 
-test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v136<\/span>/); });
+test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v137<\/span>/); });

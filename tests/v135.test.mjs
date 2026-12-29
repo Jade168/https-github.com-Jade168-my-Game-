@@ -16,6 +16,6 @@ test("v135戰鬥瞄準鎖槍口彈道", () => {
   assert.match(s, /muzzle134\.getWorldPosition/);
 });
 test("v135版本", () => {
-  assert.match(read("index.html"), />v136<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-136-hunt-lighting/);
+  assert.match(read("index.html"), />v137<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-137-guardian-staging/);
 });

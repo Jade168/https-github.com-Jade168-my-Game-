@@ -14,6 +14,6 @@ test("v111 old save auto-unload on boot/panel, not only hunt press (Peter v110 s
     assert.ok(i>0,src);
   }
   assert.ok(s.indexOf('autoDeliver110("hunt110")') < s.indexOf("waitS109=advRecoverCheck"));
-  assert.match(read("index.html"),/>v136</);
-  assert.match(read("sw.js"),/aeno-v3-136-hunt-lighting/);
+  assert.match(read("index.html"),/>v137</);
+  assert.match(read("sw.js"),/aeno-v3-137-guardian-staging/);
 });

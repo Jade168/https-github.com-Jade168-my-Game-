@@ -29,6 +29,6 @@ test("v125 paint貼片獸毛紋樹冠草叢",()=>{
  assert.match(s,/grassCardTexture\(\)/);
  assert.doesNotMatch(s,/crownGeo=n\.terrain==="desert"\?new THREE\.CylinderGeometry\(0\.22,0\.3,2\.4,7\):new THREE\.ConeGeometry/);});
 test("v125版本AENO唔改",()=>{
- assert.match(read("index.html"),/>v136<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-136-/);
+ assert.match(read("index.html"),/>v137<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-137-/);
  assert.doesNotMatch(s,/0\.0015|arenaAeno|dailyCap.*10/);});
