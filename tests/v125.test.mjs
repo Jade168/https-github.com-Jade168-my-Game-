@@ -1,6 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict"; import {readFileSync} from "node:fs";
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
-const s=read("js/defense/live94.js"), paint=read("js/paint.js");
+const s=read("js/defense/live94.js")+read("js/defense/adventure101.js"), paint=read("js/paint.js");
 test("v125撳狩獵先揀目的地四卡兩撳入場",()=>{
  assert.match(s,/btnHunt108\.onclick=huntPick125/);
  assert.match(s,/on\("#advHunt118", \(\)=>huntPick125\(\)\)/);
@@ -18,7 +18,7 @@ test("v125駐守人物對白照用輪換",()=>{
   assert.ok(s.includes(t),t);
  assert.match(s,/function destLine125/); assert.match(s,/destLine125\(n\.terrain\)/);});
 test("v125神秘人物分地點身份幫手台詞事件里程碑",()=>{
- for(const t of ["逃犯「黑衣人」","尋寶客「老何」","走私客「水客」","遇難水手「阿水」","跟你有仗打，夠爽快","我條劍，開始手順喇","前面個方向，我見過有獸出沒","呢度係我哋地頭","城外四個方向嘅路，你都行熟咗"])
+ for(const t of ["逃犯","黑衣人","尋寶客","老何","走私客","水客","遇難水手","阿水","跟你有仗打，夠爽快","我條劍，開始手順喇","前面個方向，我見過有獸出沒","呢度係我哋地頭","城外四個方向嘅路，你都行熟咗"])
   assert.ok(s.includes(t),t);
  assert.match(s,/\[5,10,15,20\]/);});
 test("v125 paint貼片獸毛紋樹冠草叢",()=>{
@@ -29,6 +29,6 @@ test("v125 paint貼片獸毛紋樹冠草叢",()=>{
  assert.match(s,/grassCardTexture\(\)/);
  assert.doesNotMatch(s,/crownGeo=n\.terrain==="desert"\?new THREE\.CylinderGeometry\(0\.22,0\.3,2\.4,7\):new THREE\.ConeGeometry/);});
 test("v125版本AENO唔改",()=>{
- assert.match(read("index.html"),/>v131<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-131-/);
+ assert.match(read("index.html"),/>v132<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-132-/);
  assert.doesNotMatch(s,/0\.0015|arenaAeno|dailyCap.*10/);});

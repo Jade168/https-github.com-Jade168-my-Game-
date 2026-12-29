@@ -6,7 +6,7 @@ test("v106 viewport locks browser page zoom so menu cannot be pushed away", () =
   const html = read("index.html");
   assert.match(html, /maximum-scale=1/);
   assert.match(html, /user-scalable=no/);
-  assert.match(html, />v131</);
+  assert.match(html, />v132</);
 });
 test("v106 touch-action none and hud always visible", () => {
   const css = read("style.css");
@@ -15,5 +15,5 @@ test("v106 touch-action none and hud always visible", () => {
 });
 test("v106 gesture zoom prevented, cache bumped", () => {
   assert.match(read("js/main.js"), /gesturestart/);
-  assert.match(read("sw.js"), /aeno-v3-131-hunt-models/);
+  assert.match(read("sw.js"), /aeno-v3-132-inframe/);
 });

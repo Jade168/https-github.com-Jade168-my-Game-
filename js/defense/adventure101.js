@@ -135,3 +135,40 @@ export function autoDeliverPlan110(carry, pending, poolRoom){
   return { granted:grantedFromPending+grantedFromCarry, grantedFromPending, grantedFromCarry,
     movedToWarehouse, carry:c, pending:w };
 }
+
+// v132 單一來源：神秘人物身份喺初遇定死，劇情/招攬/幫手清單共用同一個名，稱號唔取代人名
+export const MYSTERY_PERSON132 = Object.freeze({
+  forest:{ name:"黑衣人", title:"逃犯", line:"「……多謝唔殺之恩，我識開鎖，日後幫得上手。」" },
+  mountain:{ name:"老何", title:"尋寶客", line:"「好嘢，跟你有肉食，我識睇礦脈，帶埋我啦。」" },
+  river:{ name:"水客", title:"走私客", line:"「算你贏，我識游水摸魚，日後聽你支笛。」" },
+  sea:{ name:"阿水", title:"遇難水手", line:"「多謝救命之恩！我識睇風向，跟你出海冇有怕。」" },
+  desert:{ name:"阿沙", title:"綠洲嚮導", line:"「多謝你，我識搵水源，沙漠入面跟住我。」" },
+  volcano:{ name:"阿燼", title:"熔岩採集者", line:"「多謝你，我識睇熔岩流向，唔會帶錯路。」" },
+  snow:{ name:"阿雪", title:"雪原信使", line:"「多謝你，我識雪原小路，送信搵人包喺我身上。」" },
+  grass:{ name:"阿青", title:"草原牧者", line:"「多謝你，我識睇獸群腳印，草原邊度安全我最熟。」" },
+});
+export function person132(terrain, usedNames){
+  const base = MYSTERY_PERSON132[terrain] || MYSTERY_PERSON132.forest;
+  const used = new Set(Array.isArray(usedNames) ? usedNames : []);
+  let name = base.name;
+  const suffix132 = ["二","三","四","五","六","七"];
+  for (let i = 0; used.has(name) && i < suffix132.length; i++) name = base.name + suffix132[i];
+  return Object.freeze({ name, title:base.title, line:base.line, who:base.title + "「" + name + "」" });
+}
+// v132 入鏡判定純邏輯：NDC 喺安全範圍內先算入鏡，距離夠但鏡頭外唔算
+export function inFrame132(ndc){
+  if (!ndc || !Number.isFinite(ndc.x) || !Number.isFinite(ndc.y) || !Number.isFinite(ndc.z)) return false;
+  return ndc.z > -1 && ndc.z < 1 && Math.abs(ndc.x) <= 0.88 && ndc.y >= -0.66 && ndc.y <= 0.62;
+}
+export function dirHint132(dx, dz){
+  const dirs132 = ["北↑","東北↗","東→","東南↘","南↓","西南↙","西←","西北↖"];
+  const dist132 = Math.round(Math.hypot(dx, dz));
+  const dir132 = dirs132[Math.round(((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) / 45) % 8];
+  return dir132 + " 約" + dist132 + "步";
+}
+// v132 HP 單一來源純邏輯：所有顯示同存檔都經呢個夾值，唔再各計各
+export function clampHp132(v){
+  const n132 = Math.round(Number(v));
+  if (!Number.isFinite(n132)) return 100;
+  return Math.max(1, Math.min(100, n132));
+}

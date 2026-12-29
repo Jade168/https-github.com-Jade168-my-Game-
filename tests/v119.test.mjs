@@ -20,5 +20,5 @@ test("v119城防面板可拖拉render唔重置高度",()=>{
  assert.match(s,/panelDrag119/); assert.match(s,/aeno_sheet_h_panel94/);
  assert.doesNotMatch(s,/panel\.style\.height = panel\.style\.maxHeight = "min\(25dvh/);});
 test("v119教學彈窗唔遮面板手柄",()=>{ assert.match(s,/tutorial47","offline47/); });
-test("v119版本",()=>{ assert.match(read("index.html"),/>v131</);
- assert.match(read("sw.js"),/aeno-v3-131-hunt-models/);});
+test("v119版本",()=>{ assert.match(read("index.html"),/>v132</);
+ assert.match(read("sw.js"),/aeno-v3-132-inframe/);});

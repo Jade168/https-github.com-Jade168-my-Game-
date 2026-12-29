@@ -1,7 +1,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
 const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
 test("v114 audit batch",()=>{
- assert.match(read("index.html"),/>v131</); assert.match(read("sw.js"),/aeno-v3-131/);
+ assert.match(read("index.html"),/>v132</); assert.match(read("sw.js"),/aeno-v3-132/);
  const live=read("js/defense/live94.js"),core=read("js/core34.js"),main=read("js/main.js"),css=read("style.css");
  assert.match(live,/from "\.\.\/world\/wild\.js"/); assert.match(live,/outlined112/); assert.match(live,/animateBeast112/);
  assert.match(live,/wildActShoot112/); assert.match(live,/wildActCapture112/); assert.match(live,/wildActRecruit112/);
