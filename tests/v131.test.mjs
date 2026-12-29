@@ -29,5 +29,5 @@ test("v131 mixer逐幀update唔靠300ms",()=>{
 test("v131唔入Quaternius新資產",()=>{
  assert.doesNotMatch(s,/quaternius/i);});
 test("v131版本",()=>{
- assert.match(read("index.html"),/>v134<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-134-gun-chat-king/);});
+ assert.match(read("index.html"),/>v135<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-135-king-staging-aim/);});

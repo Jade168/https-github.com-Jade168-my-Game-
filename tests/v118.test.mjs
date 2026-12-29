@@ -8,4 +8,4 @@ test("v118入狩獵先收近郊冒險唔疊狀態",()=>{
  assert.match(s,/adv\.phase!=="idle"\)\{ adv\.phase="idle"; adv\.beast=null; advClearBeast\(\); advClearPoints107\(\);/);});
 test("v118雙滿負重有解釋照入狩獵+版本",()=>{
  assert.match(s,/今日材料池同倉庫待交都滿/); assert.match(s,/照入狩獵打獸遇人/);
- assert.match(read("index.html"),/>v134</); assert.match(read("sw.js"),/aeno-v3-134-gun-chat-king/);});
+ assert.match(read("index.html"),/>v135</); assert.match(read("sw.js"),/aeno-v3-135-king-staging-aim/);});

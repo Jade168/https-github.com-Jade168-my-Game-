@@ -12,7 +12,7 @@ test("v134槍五處共用builder槍口向前", () => {
   assert.doesNotMatch(s, /BoxGeometry\(0\.75,0\.08,0\.08\)/);
   assert.match(s, /muzzleFlash134/);
   assert.match(s, /tracer134\(wild104\.scene/);
-  assert.match(s, /0\.3-\(pose\.type==="recoil"\?0\.2\*k:0\)/);
+  assert.match(s, /0\.42-\(pose\.type==="recoil"\?0\.2\*k:0\)/);
 });
 test("v134對白加密未見優先冷卻戰鬥停閒聊", () => {
   assert.equal(CHAT134.gatherChance, 0.25);
@@ -57,6 +57,6 @@ test("v134註解唔藏程式碼", () => {
   }
 });
 test("v134版本", () => {
-  assert.match(read("index.html"), />v134<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-134-gun-chat-king/);
+  assert.match(read("index.html"), />v135<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-135-king-staging-aim/);
 });

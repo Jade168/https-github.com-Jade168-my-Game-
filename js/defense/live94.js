@@ -404,6 +404,7 @@ function gun134(scale134=1){
   flash134.visible=false;
   root134.add(flash134);
   root134.userData.flash134=flash134;
+  root134.userData.muzzle134=flash134;
   root134.scale.setScalar(scale134);
   return root134;
 }
@@ -957,7 +958,7 @@ function spawnBeastKing134(){
   wild104.beast={kind:"land",label:"👑獸王·灰毛大狼",hp:stats134.hp,xp:stats134.xp,dmg:stats134.dmg,king134:true,enraged134:false};
   wild104.beastHp=wild104.beastMax=stats134.hp;
   wild104.lastBite=Date.now()+2500;
-  wildBeastMesh104("land",{x:wild104.hero.position.x-3.2,z:wild104.hero.position.z+0.5},{king134:true});
+  wildBeastMesh104("land",{x:wild104.hero.position.x-4.2,z:wild104.hero.position.z-1.8},{king134:true});
   setNpc133(BEAST_KING134.lines.open,"story");
   wild104.msg="👑獸王落場！血"+stats134.hp+"，半血嘶吼加速。";
   return true;
@@ -1111,7 +1112,11 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
         g.scale.setScalar(BEAST_KING134.scale);
         if(ctl131.material) ctl131.material.color.setHex(0xcfd6e4);
         const plate134=g.children.find(x134=>x134.isSprite);
-        if(plate134){ plate134.position.y=1.62; plate134.scale.set(1.35,0.34,1); }
+        if(plate134){ plate134.position.y=1.55; plate134.scale.set(1.15,0.29,1); }
+      { const crown135=new THREE.Group(); const gold135=toonMaterial(0xffd166);
+        const band135=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.14,10,1,true),gold135); crown135.add(band135);
+        for(let ci135=0;ci135<5;ci135++){ const spike135=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),gold135); const ang135=ci135/5*Math.PI*2; spike135.position.set(Math.cos(ang135)*0.2,0.16,Math.sin(ang135)*0.2); crown135.add(spike135); }
+        crown135.scale.setScalar(0.55); crown135.position.set(0,1.38,0.4); crown135.name="kingCrown135"; g.add(crown135); }
       }
       g.userData.ctl83=ctl131; g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
       g.userData.baseScale117=opt134?.king134?BEAST_KING134.scale:1; g.userData.spawn117=Date.now();
@@ -1156,7 +1161,11 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
       }
     });
     const plate134=g.children.find(x134=>x134.isSprite);
-    if(plate134){ plate134.position.y=1.62; plate134.scale.set(1.35,0.34,1); }
+    if(plate134){ plate134.position.y=1.55; plate134.scale.set(1.15,0.29,1); }
+      { const crown135=new THREE.Group(); const gold135=toonMaterial(0xffd166);
+        const band135=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.14,10,1,true),gold135); crown135.add(band135);
+        for(let ci135=0;ci135<5;ci135++){ const spike135=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),gold135); const ang135=ci135/5*Math.PI*2; spike135.position.set(Math.cos(ang135)*0.2,0.16,Math.sin(ang135)*0.2); crown135.add(spike135); }
+        crown135.scale.setScalar(0.55); crown135.position.set(0,1.38,0.4); crown135.name="kingCrown135"; g.add(crown135); }
   }
   g.userData.parts112=parts;
   g.scale.setScalar((kind==="bird"?0.58:kind==="sea"?0.95:0.9)*(opt134?.king134?BEAST_KING134.scale:1));
@@ -1192,10 +1201,12 @@ function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，�
   }
   if(!frameCheck132(wild104.beastMesh,wild104.camera)){wild104.msg=frameHint132(wild104.hero,wild104.beastMesh?.position,wild104.beast?.label||"目標");wildHud104();return;}
   if(Date.now()-wild104.lastShot<GUN101.cooldownMs) return;
-  wild104.lastShot=Date.now(); heroPose117("recoil",160);
+  wild104.lastShot=Date.now();
+  if(wild104.beastMesh&&wild104.hero) wild104.hero.rotation.y=Math.atan2(wild104.beastMesh.position.x-wild104.hero.position.x,wild104.beastMesh.position.z-wild104.hero.position.z);
+  heroPose117("recoil",160);
   flashGun134(wild104.hero?.userData?.gun117);
   if(wild104.beastMesh&&wild104.hero){
-    const from134=wild104.hero.position.clone(); from134.y+=1.35;
+    const from134=wild104.hero.userData.gun117?.userData?.muzzle134?wild104.hero.userData.gun117.userData.muzzle134.getWorldPosition(new THREE.Vector3()):wild104.hero.position.clone(); if(!wild104.hero.userData.gun117?.userData?.muzzle134) from134.y+=1.35;
     const to134=wild104.beastMesh.position.clone(); to134.y+=1.2;
     tracer134(wild104.scene,from134,to134);
   }
@@ -1449,7 +1460,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   hair.scale.set(1,1,0.55); hair.position.set(0,1.62,-0.24); hero.add(outlined112(hair,1.04));
   const fringe126=new THREE.Mesh(new THREE.SphereGeometry(0.35,14,10),toonMaterial(0xf4f6ff));
   fringe126.scale.set(0.92,0.55,0.92); fringe126.position.set(0,2.08,-0.04); hero.add(fringe126);
-  const gun=gun134(1.05); gun.position.set(0.62,1.32,0.3); gun.rotation.y=-0.3; hero.add(gun); hero.userData.gun117=gun;
+  const gun=gun134(1.35); gun.position.set(0.72,1.35,0.42); hero.add(gun); hero.userData.gun117=gun;
   hero.position.set(0,0,14); scene.add(hero);
   const helpers=st.helpers101.map((h,i)=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
     const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.8,4,10),toonMaterial(k.color));
@@ -1511,8 +1522,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     { const pose=hero.userData.pose117; // v117後座/受傷/逃走姿態,到期回正,受傷優先
       if(pose&&Date.now()<pose.until){ const k=(pose.until-Date.now())/Math.max(1,pose.until-(pose.start117||pose.until-160));
         hero.rotation.x=pose.type==="hurt"?-0.28*k:pose.type==="flee"?0.3*k:0;
-        if(hero.userData.gun117)hero.userData.gun117.position.set(0.62,1.32+(pose.type==="recoil"?0.05*k:0),0.3-(pose.type==="recoil"?0.2*k:0)); }
-      else { hero.rotation.x=0; if(hero.userData.gun117)hero.userData.gun117.position.set(0.62,1.32,0.3); hero.userData.pose117=null; } }
+        if(hero.userData.gun117)hero.userData.gun117.position.set(0.72,1.35+(pose.type==="recoil"?0.05*k:0),0.42-(pose.type==="recoil"?0.2*k:0)); }
+      else { hero.rotation.x=0; if(hero.userData.gun117)hero.userData.gun117.position.set(0.72,1.35,0.42); hero.userData.pose117=null; } }
     if(hero.userData.coat126)hero.userData.coat126.scale.y=1+Math.sin(now/520)*0.025;
     if(hero.userData.head112)hero.userData.head112.position.y=1.85+Math.sin(now/520)*0.025;
     helpers.forEach((g,i)=>{ const tx=hero.position.x-2+i*1.4, tz=hero.position.z+2.4;
@@ -1551,11 +1562,12 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         clearChat134();
         setNpc133(mysteryLine117()); wild104.msg=wild104.person132.who+"入鏡出現，射到殘血俘虜認主，或者請食招攬做幫手"; wildHud104(); } }
     if(wild104.beast && wild104.beastMesh){ const bm=wild104.beastMesh;
+      if(L<=0.08) hero.rotation.y=Math.atan2(bm.position.x-hero.position.x,bm.position.z-hero.position.z);
       const bdx=hero.position.x-bm.position.x, bdz=hero.position.z-bm.position.z, bd=Math.hypot(bdx,bdz);
       if(bd>16){ const isPerson123=wild104.beast.kind==="mystery"; const wasKing134=!!wild104.beast.king134; const drop=isPerson123?0:fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
         wildClearBeast105(); questAdvanceLive123(isPerson123?"personRelease":"beastEscape",wasKing134?"🏃跑甩獸王，未算擊敗，下次入原始森林再戰":drop?`🏃跑甩咗，跌負重${drop}，劇情照推進`:"🏃跑甩咗，劇情照推進"); }
-      else { const tx117=hero.position.x-(wild104.beast.king134?3.2:2.0),tz117=hero.position.z-(wild104.beast.king134?-0.5:3.4),td117=Math.hypot(tx117-bm.position.x,tz117-bm.position.z);
-        if(td117>0.35){ const speed134=wild104.beast.enraged134?3.6:2.8; bm.position.x+=(tx117-bm.position.x)/td117*speed134*dt; bm.position.z+=(tz117-bm.position.z)/td117*speed134*dt; } // v117戰鬥獸企主角左前方鏡頭內,唔俾主角身體遮住睇唔到
+      else { const tx117=hero.position.x-(wild104.beast.king134?4.2:2.0),tz117=hero.position.z-(wild104.beast.king134?1.8:3.4),td117=Math.hypot(tx117-bm.position.x,tz117-bm.position.z);
+        if(wild104.beast.king134){ bm.position.x+=(tx117-bm.position.x)*0.22; bm.position.z+=(tz117-bm.position.z)*0.22; } else if(td117>0.35){ const speed134=wild104.beast.enraged134?3.6:2.8; bm.position.x+=(tx117-bm.position.x)/td117*speed134*dt; bm.position.z+=(tz117-bm.position.z)/td117*speed134*dt; } // v117戰鬥獸企主角左前方鏡頭內,唔俾主角身體遮住睇唔到
       bm.position.y=bm.userData.ctl83?0:Math.abs(Math.sin(now/260))*0.15; bm.lookAt(hero.position.x,bm.position.y,hero.position.z); animateBeast112(bm,now,0,bd>2.4);
         if(bm.userData.ctl83){ bm.userData.ctl83.play(bd>2.4?"run":"idle"); bm.userData.ctl83.update(dt); }
       if(Date.now()>=wild104.lastBite && bd<(wild104.beast.king134?6.0:5.4) && frameCheck132(bm,camera)){ wild104.lastBite=Date.now()+(wild104.beast.king134?(wild104.beast.enraged134?2800:3600):HUNT109.biteMs); // v134獸王咬間隔長啲,畀玩家反應
@@ -1565,7 +1577,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
           recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
         heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
-    if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.2,8.5,hero.position.z+11.5); camera.lookAt(hero.position.x-1.2,1.1,hero.position.z-2.8); } // v134獸王戰鏡頭拉遠,大狼唔俾HUD遮
+    if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.6,8.5,hero.position.z+11.5); camera.lookAt(hero.position.x-1.6,1.1,hero.position.z-3.4); } // v134獸王戰鏡頭拉遠,大狼唔俾HUD遮
     else { camera.position.set(hero.position.x,6.4,hero.position.z+8.6); camera.lookAt(hero.position.x,1.1,hero.position.z-2); }
     (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
     renderer.render(scene,camera); };
