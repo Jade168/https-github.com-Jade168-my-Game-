@@ -51,6 +51,6 @@ test("v137接線:stage2採滿先入stage3,獸王唔出場先staging,追速用真
 });
 
 test("v137版本", () => {
-  assert.match(read("index.html"), />v142<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-142-layers/);
+  assert.match(read("index.html"), />v143<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-143-recruit/);
 });

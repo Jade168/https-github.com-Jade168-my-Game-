@@ -32,7 +32,7 @@ test("v141槍綁手縮細stage3還原", () => {
   assert.doesNotMatch(s, /gun134\(1\.25\)/);
 });
 test("v141版本sw新檔", () => {
-  assert.match(read("index.html"), />v14[12]<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-14[12]-/);
+  assert.match(read("index.html"), />v143<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-143-/);
   assert.match(read("sw.js"), /\.\/js\/env\.js/);
 });

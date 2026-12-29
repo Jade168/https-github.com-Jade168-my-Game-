@@ -12,7 +12,7 @@ import { makeSkinned83, makeInstanced83, whenModels83 } from "../models83.js";
 import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { createPlayer } from "../player3d.js";
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, markSharedEnv141 } from "../env.js"; // v141共用明亮日間環境
-import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134 } from "./adventure101.js"; // v101真城外冒險
+import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134, recruitPay143, recruitLabel143 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
 import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSupply123, supplySpend123, supplyCityRefill123, supplyMinutes123, SUPPLY123, huntQuest123, questAdvance123, questObjective123, treasureYield123, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109, HUNT137, nearestRoam137, stage3Staging137, chaseStep137, toastMs120, SUPPLY120 } from "../world/wild.js"; // v104隨機野外 v123劇情補給
@@ -300,7 +300,7 @@ function advHudRender(){
     <button id="advHunt118">🏹直接去野外狩獵</button><button class="alt101" id="advHome101">🏠行返城交貨</button>`;
   else if (adv.phase==="fight" && adv.beast) html += adv.beast.kind==="mystery"
     ? `🥷神秘人物出現！血${adv.beastHp}/${adv.beastMax}（射到殘血俘虜認主，唔打死）<br>
-    <button id="advShoot101">🔫射傷制服</button><button class="alt101" id="advRecruit101">🍖請食招攬（材料-8）</button><button class="alt101" id="advFlee101">放佢走</button>`
+    <button id="advShoot101">🔫射傷制服</button><button class="alt101" id="advRecruit101">🍖請食${recruitLabel143(st.advCarry101,st.materials).slice(2)}</button><button class="alt101" id="advFlee101">放佢走</button>`
     : adv.beast.kind==="rival"
     ? `🎯其他玩家追殺你！只射傷唔打死，邊個血跌到10%自動回城。對手血${adv.beastHp}/${adv.beastMax}<br>
     <button id="advShoot101">🔫開槍還擊</button><button class="alt101" id="advFlee101">🏃逃走（跌一半負重）</button>`
@@ -1319,18 +1319,20 @@ function advPersonMesh101(color,hooded){ advClearBeast(); const sc=window.__aeno
   const w=sc.getWorld?.(); g.position.set(bx,(w?.heightAt?w.heightAt(bx,bz):av.position.y),bz);
   g.lookAt(av.position.x,g.position.y,av.position.z); g.traverse(o=>{o.castShadow=true;});
   adv.mesh=g; sc.scene.add(g); }
-function advCapture101(how){ const kind=HELPER_KINDS101[Math.floor(Math.random()*HELPER_KINDS101.length)];
+function advCapture101(how,note143=""){ const kind=HELPER_KINDS101[Math.floor(Math.random()*HELPER_KINDS101.length)];
   const personNow132=adv.person132||person132(adv.dest?.id,st.helpers101.map(h=>h.name));
   const name=personNow132.name;
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94(); spawnHelpers101();
-  adv.msg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家有${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
+  adv.msg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家有${st.helpers101.length}個幫手${note143} · ${advXp(15,"神秘人物認主")}`;
   adv.person132=null; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); }
 function advRecruit(){ if(adv.phase!=="fight"||adv.beast?.kind!=="mystery") return;
   if(!frameCheck132(adv.mesh,window.__aenoScene?.camera)){ adv.msg=frameHint132(avatar101(),adv.mesh?.position,adv.person132?.who||"神秘人物"); advHudRender(); return; }
-  if(st.materials<8){ adv.msg="材料唔夠請食招攬（要8），射到殘血俘虜啦"; advHudRender(); return; }
-  st.materials-=8; save94();
-  if(Math.random()<0.75) advCapture101("招攬");
-  else { adv.msg=(adv.person132?.who||"神秘人物")+"：「……我仲未信你。下次帶啲誠意嚟。」食完走咗，冇認主"; adv.person132=null; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); } }
+  const pay143=recruitPay143(st.advCarry101,st.materials);
+  if(!pay143.ok){ adv.msg=`🍖招攬要8份食物，而家🎒負重${st.advCarry101}+材料${st.materials}合計${pay143.total}，仲差${pay143.short}份——採多啲先，或者射到殘血俘虜`; advHudRender(); return; }
+  st.advCarry101=pay143.carry; st.materials=pay143.materials; save94();
+  const note143=`（請食扣🎒${pay143.fromCarry}${pay143.fromMaterials?"+材料"+pay143.fromMaterials:""}）`;
+  if(Math.random()<0.75) advCapture101("招攬",note143);
+  else { adv.msg=(adv.person132?.who||"神秘人物")+"：「……我仲未信你。下次帶啲誠意嚟。」食完走咗，冇認主"+note143; adv.person132=null; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); } }
 function spawnHelpers101(){ const sc=window.__aenoScene; if(!sc) return;
   for(const m of adv.helperMeshes) m.parent?.remove(m);
   adv.helperMeshes=st.helpers101.map(h=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
@@ -1572,7 +1574,12 @@ function wildHud104(){
    const beastInFrame132=b?frameCheck132(wild104.beastMesh,wild104.camera):false;
    if(q("wildActShoot112")){q("wildActShoot112").style.opacity=(beastInFrame132||nearRoam129)?"1":".45";q("wildActShoot112").textContent="🔫開槍";q("wildActShoot112").title=(beastInFrame132||nearRoam129)?"":"目標未入鏡，行近啲先開到槍";}
    if(q("wildActCapture112")){q("wildActCapture112").style.opacity=(b?.kind==="mystery"&&beastInFrame132)?"1":".45";q("wildActCapture112").textContent="🤝捕捉";q("wildActCapture112").title="神秘人物入鏡先捕捉到";}
-   if(q("wildActRecruit112")){q("wildActRecruit112").style.opacity=(b?.kind==="mystery"&&beastInFrame132&&st.materials>=8)?"1":".45";q("wildActRecruit112").textContent="🍖招攬";}}
+   if(q("wildActRecruit112")){const person143=b?.kind==="mystery"||!!wild104.mystery108;
+     const inFrame143=b?.kind==="mystery"?beastInFrame132:(wild104.mystery108?frameCheck132(wild104.mystery108.mesh,wild104.camera):false);
+     const pay143=recruitPay143(st.advCarry101,st.materials);
+     q("wildActRecruit112").style.opacity=(person143&&inFrame143&&pay143.ok)?"1":".45";
+     q("wildActRecruit112").textContent=recruitLabel143(st.advCarry101,st.materials);
+     q("wildActRecruit112").title=!person143?"等特別人物出現":!inFrame143?"特別人物已出現，行近入鏡先招攬到":!pay143.ok?`食物唔夠，仲差${pay143.short}份`:"請食招攬，先扣負重";}}
   // v109開槍掣常駐DOM:咬傷/開槍只更新文字,唔成個HUD innerHTML重繪換走掣食撳
   if(el.dataset.state109===state109 && el.querySelector("#wildHudTop109")){
     el.querySelector("#wildHudTop109").innerHTML=top109;
@@ -1586,7 +1593,7 @@ function wildHud104(){
     `<span id="wildHudMsg109" style="color:#ffd166">${wild104.msg||""}</span><br>`+
     `<div id="wildNpc133" style="display:${wild104.npc133?"block":"none"};background:rgba(255,248,230,.96);color:#26324a;border:2px solid #ffd166;border-radius:12px;padding:7px 10px;margin:4px 0;font-size:16px;line-height:1.45;font-weight:700;text-align:left">${wild104.npc133?wild104.npc133+"  ▶":""}</div>`+
     (wild104.beast?`<span id="wildHudBeast109">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104">🔫開槍</button>`+
-      (wild104.beast.kind==="mystery"?`<button id="wildRecruit108">🍖請食招攬(材料-8)</button><button id="wildFlee104">放佢走</button>`:`<button id="wildFlee104">🏃逃走(跌一半負重)</button>`)
+      (wild104.beast.kind==="mystery"?`<button id="wildRecruit108">🍖請食${recruitLabel143(st.advCarry101,st.materials).slice(2)}</button><button id="wildFlee104">放佢走</button>`:`<button id="wildFlee104">🏃逃走(跌一半負重)</button>`)
       : near?`行到目標點自動處理緊… 返程撳右下🏠`
       : `搖桿跟🎯目標行，隨時可返城唔卡死`);
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onpointerdown=ev=>{ev.preventDefault();fn();};};
@@ -1782,18 +1789,25 @@ function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，�
     wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return; }
   else wild104.msg=`射中-${r.dmg+help}，獸血${wild104.beastHp}`;
   wildHud104(); }
-function wildCapture108(how){ const kind=HELPER_KINDS101[Math.floor(Math.random()*HELPER_KINDS101.length)];
+function wildCapture108(how,note143=""){ const kind=HELPER_KINDS101[Math.floor(Math.random()*HELPER_KINDS101.length)];
   const personNow132=wild104.person132||person132(wild104.node?.terrain,st.helpers101.map(h=>h.name));
   const name=personNow132.name;
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94();
-  const doneMsg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手 · ${advXp(15,"神秘人物認主")}`;
+  const doneMsg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手${note143} · ${advXp(15,"神秘人物認主")}`;
   wildClearBeast105(); questAdvanceLive123(how==="招攬"?"personRecruit":"personCapture",doneMsg); }
-function wildRecruit108(){ if(wild104.beast?.kind!=="mystery"){wild104.msg="🍖等特別人物出現先招攬到";wildHud104();return;}
+function wildRecruit108(){
+  if(wild104.beast?.kind!=="mystery"){
+    if(wild104.mystery108){ // v143人物已出現但未觸發戰鬥：俾方向，唔好誤導講「等出現」
+      wild104.msg=frameHint132(wild104.hero,wild104.mystery108.mesh?.position,wild104.person132?.who||"特別人物");
+    } else wild104.msg="🍖等特別人物出現先招攬到";
+    wildHud104(); return; }
   if(!frameCheck132(wild104.beastMesh,wild104.camera)){wild104.msg=frameHint132(wild104.hero,wild104.beastMesh?.position,wild104.person132?.who||"特別人物");wildHud104();return;} if((st.helpers101||[]).length>=HELPER_CAP101){ wildClearBeast105(); questAdvanceLive123("personFull","幫手已滿，特別人物畀咗情報先走，劇情照完成唔卡死。"); return; }
-  if(st.materials<8){ wild104.msg="材料唔夠請食招攬（要8），射到殘血俘虜啦"; wildHud104(); return; }
-  st.materials-=8; save94();
-  if(Math.random()<0.75) wildCapture108("招攬");
-  else { wildClearBeast105(); questAdvanceLive123("personRelease","特別人物：「……我仲未信你。」佢留低深處記號先走，劇情照推進。"); } }
+  const pay143=recruitPay143(st.advCarry101,st.materials); // v143先扣負重唔夠先扣材料
+  if(!pay143.ok){ wild104.msg=`🍖招攬要8份食物，而家🎒負重${st.advCarry101}+材料${st.materials}合計${pay143.total}，仲差${pay143.short}份——採多啲先，或者射到殘血俘虜`; wildHud104(); return; }
+  st.advCarry101=pay143.carry; st.materials=pay143.materials; save94();
+  const note143=`（請食扣🎒${pay143.fromCarry}${pay143.fromMaterials?"+材料"+pay143.fromMaterials:""}，🎒剩${st.advCarry101}）`;
+  if(Math.random()<0.75) wildCapture108("招攬",note143);
+  else { wildClearBeast105(); questAdvanceLive123("personRelease","特別人物：「……我仲未信你。」佢留低深處記號先走，劇情照推進。"+note143); } }
 function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫離戰鬥，唔會再受傷"; wildHud104(); return; }
   wild104.busy=true; wild104.returning116=true; wildClearBeast105(); wild104.roam108=[]; wild104.mystery108=null; // v116撳返程即結束戰鬥,淡出期間唔再咬/觸發
   wild104.msg="🏠返程中，已脫離戰鬥，唔會再受傷"; wildHud104(); const n=wild104.node; const questDone123=questStage123()>=6;
@@ -2288,12 +2302,12 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     flat(new THREE.CircleGeometry(6,24),0x2ec8d8,18,-14); }
   if(n.terrain==="volcano"){ for(let i=0;i<10;i++){ const a=rnd()*6.28,r=12+rnd()*40;
       flat(new THREE.CircleGeometry(1.6+rnd()*2.6,16),i%2?0xff5a1f:0xffb020,Math.cos(a)*r,Math.sin(a)*r,0.08); }
-    const peak=new THREE.Mesh(new THREE.ConeGeometry(13,17,9),toonMaterial(0x4a3535)); peak.position.set(-34,8.5,-36); scene.add(peak);
-    flat(new THREE.CircleGeometry(4.5,18),0xff6a22,-34,-36,17.05); }
+    const peak=new THREE.Mesh(new THREE.ConeGeometry(11,20,9),toonMaterial(0x4a3535)); peak.position.set(-50,10,-60); scene.add(peak); // v143火山峰推遠，唔俾主角行入山體
+    flat(new THREE.CircleGeometry(4,18),0xff6a22,-50,-60,20.05); }
   if(n.terrain==="mountain"){
     // v142雪山群：北面弧形高低錯落，逐座 jitter 唔同形，霧化遠景
-    for(let i=0;i<10;i++){ const t=i/9, px=-56+t*112+(rnd()-0.5)*6, pz=-50-Math.abs(t-0.5)*18-rnd()*8;
-      const h=8+rnd()*9+(i%3===1?3.5:0), w=6+rnd()*5; // v142山群推遠縮細高低錯落
+    for(let i=0;i<10;i++){ const t=i/9, px=-64+t*128+(rnd()-0.5)*6, pz=-68-Math.abs(t-0.5)*16-rnd()*8;
+      const h=11+rnd()*7+(i%3===1?3:0), w=6+rnd()*4; // v143山群再推遠：錐底南緣≤-54，主角北界-48/鏡頭-40.6永遠入唔到山體遮全屏（v141環山r33-42、v142 pz-50都入得到）
       const peak=new THREE.Mesh(jitterCone142(new THREE.ConeGeometry(w,h,8),1.5,rnd),
         toonMaterial([0x7d97ad,0x8aa3b8,0x6f8aa3,0x93a8b5][i%4]));
       peak.position.set(px,h/2-1.2,pz); peak.rotation.y=rnd()*3; peak.scale.z=0.72+rnd()*0.4; scene.add(peak);
@@ -2305,7 +2319,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.16+rnd()*0.17),toonMaterial(0xb07fe8));
       cry.position.set(sd*(4.5+rnd()*15),0.14,-9+rnd()*20); cry.rotation.y=rnd()*3; scene.add(cry); } // v142紫礦細粒嵌入地面
     const cave126=new THREE.Mesh(new THREE.CircleGeometry(3.2,20),new THREE.MeshBasicMaterial({color:0x120d0a}));
-    cave126.position.set(-10,2.6,-19); scene.add(cave126);
+    cave126.position.set(-28,2.4,-14); cave126.scale.setScalar(0.8); scene.add(cave126); // v143洞口移離任務路，唔好企喺鏡頭同主角之間成塊黑牆
     const arch126=new THREE.Mesh(new THREE.TorusGeometry(3.3,0.45,8,20,Math.PI),toonMaterial(0x7a4a2b));
     arch126.position.copy(cave126.position); scene.add(outlined112(arch126,1.04));
   }
@@ -2439,8 +2453,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     if(wild104.keys.KeyA||wild104.keys.ArrowLeft)fx-=1; if(wild104.keys.KeyD||wild104.keys.ArrowRight)fx+=1;
     const L=Math.hypot(fx,fz);
     if(L>0.08){ const sp=6.5*dt/Math.max(1,L);
-      hero.position.x=Math.max(-56,Math.min(56,hero.position.x+fx*sp));
-      hero.position.z=Math.max(-56,Math.min(56,hero.position.z+fz*sp));
+      hero.position.x=Math.max(-44,Math.min(44,hero.position.x+fx*sp)); // v143活動界收窄：任務點最遠|x|=20/寶藏z=-45，界外只有遠景山群，行入去會成屏灰牆盲打
+      hero.position.z=Math.max(-48,Math.min(56,hero.position.z+fz*sp));
       hero.rotation.y=Math.atan2(fx,fz);
       hero.position.y=wild104.vrmCtl?0:Math.abs(Math.sin(now/140))*0.07; }
     if(wild104.vrmCtl){

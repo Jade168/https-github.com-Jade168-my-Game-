@@ -136,6 +136,25 @@ export function autoDeliverPlan110(carry, pending, poolRoom){
     movedToWarehouse, carry:c, pending:w };
 }
 
+// v143 招攬費用：先扣負重🎒(advCarry101)，唔夠先扣已入帳材料(st.materials)，合計>=8先招到。
+// 新玩家首獵 materials=0 但負重40/40，舊版只扣材料令招攬永遠灰住兼被咬。扣負重只係少交8份貨，
+// 唔派材料、唔入120池、pending唔郁，autoDeliverPlan110照舊封頂，唔會超發。
+export const RECRUIT_COST143 = 8;
+export function recruitPay143(carry, materials, cost=RECRUIT_COST143){
+  const c=Math.max(0,Math.floor(carry)||0), m=Math.max(0,Math.floor(materials)||0);
+  const need=Math.max(0,Math.floor(cost)||0);
+  const fromCarry=Math.min(c,need), fromMaterials=Math.min(m,need-fromCarry);
+  const paid=fromCarry+fromMaterials;
+  return { ok:paid>=need, cost:need, fromCarry, fromMaterials, short:need-paid,
+    carry:c-fromCarry, materials:m-fromMaterials, total:c+m };
+}
+export function recruitLabel143(carry, materials){
+  const p=recruitPay143(carry,materials);
+  if(p.fromMaterials===0) return "🍖招攬-8🎒";
+  if(p.fromCarry===0) return "🍖招攬-8材料";
+  return `🍖招攬-8🎒${p.fromCarry}+材料${p.fromMaterials}`;
+}
+
 // v132 單一來源：神秘人物身份喺初遇定死，劇情/招攬/幫手清單共用同一個名，稱號唔取代人名
 export const MYSTERY_PERSON132 = Object.freeze({
   forest:{ name:"黑衣人", title:"逃犯", line:"「……多謝唔殺之恩，我識開鎖，日後幫得上手。」" },

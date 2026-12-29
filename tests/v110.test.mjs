@@ -22,6 +22,6 @@ test("v110 full carry auto-deliver: Peter case carry40 pool120/120 unloads to wa
   assert.match(s,/flushPending110\(\)/); // 開面板倉庫待交自動入池
   assert.doesNotMatch(s,/負重滿，先交貨先再去野外狩獵/); // 入口唔再跳出卡死
   assert.doesNotMatch(s,/負重滿，先返城交貨/);
-  assert.match(read("index.html"),/>v142</);
-  assert.match(read("sw.js"),/aeno-v3-142-layers/);
+  assert.match(read("index.html"),/>v143</);
+  assert.match(read("sw.js"),/aeno-v3-143-recruit/);
 });

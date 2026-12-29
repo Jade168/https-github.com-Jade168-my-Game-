@@ -901,3 +901,16 @@ body:not(.arena-open82) #actionBar{display:flex!important}
 
 /* 橫屏/矮屏:縮放掣唔俾右側掣柱(密鑰/城防/狩獵 top316-476)遮住 */
 @media (max-height:800px){#zoomBtns{bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
+
+/* v143 系統面板被浮掣遮：#menuPanel喺#hud(z40)入面，浮掣係body層z59-66，面板內加z-index都贏唔到。
+   開面板時收起右邊浮掣柱+縮放+搖桿，關閉自動回復（:has跟hidden class，唔使改JS）。 */
+body:has(#menuPanel:not(.hidden)) #claimAll73,
+body:has(#menuPanel:not(.hidden)) #voiceBtn74,
+body:has(#menuPanel:not(.hidden)) #btnByok99,
+body:has(#menuPanel:not(.hidden)) #btnDefense94,
+body:has(#menuPanel:not(.hidden)) #btnHunt108,
+body:has(#menuPanel:not(.hidden)) #zoomBtns,
+body:has(#menuPanel:not(.hidden)) #joy,
+body:has(#menuPanel:not(.hidden)) #expandBar50,
+body:has(#menuPanel:not(.hidden)) #edgeHint47{visibility:hidden!important;pointer-events:none!important}
+#menuPanel{z-index:90}
