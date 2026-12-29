@@ -21,6 +21,6 @@ test("v136霧拉近生效+地平線色+天空穹頂+暗角", () => {
   assert.match(s, /pointer-events:none;background:radial-gradient/);
 });
 test("v136版本", () => {
-  assert.match(read("index.html"), />v137<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-137-guardian-staging/);
+  assert.match(read("index.html"), />v138<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-138-hunt-visual/);
 });

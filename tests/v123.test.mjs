@@ -19,4 +19,4 @@ test("v123地形人物線索+寶藏遞減",()=>{ const q=huntQuest123({terrain:"
 test("v123入場唔限次獸章先追人物保證",()=>{ const s=read("js/defense/live94.js");
  assert.match(s,/supplyRefillCity123/); assert.match(s,/questStage123\(\)===3 && rd<HUNT109\.triggerR/);
  assert.match(s,/特別人物保證出現/); assert.doesNotMatch(s,/補給唔夠出野外狩獵/);
- assert.match(read("index.html"),/>v137</); assert.match(read("sw.js"),/aeno-v3-137-guardian-staging/); });
+ assert.match(read("index.html"),/>v138</); assert.match(read("sw.js"),/aeno-v3-138-hunt-visual/); });
