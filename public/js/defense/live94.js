@@ -833,129 +833,262 @@ function animateBeast112(g,now,phase=0,moving=true){ if(!g?.userData.parts112)re
   if(g.userData.spawn117){ const e=(Date.now()-g.userData.spawn117)/380;
     if(e>=1){g.scale.setScalar(g.userData.baseScale117||g.scale.x);g.userData.spawn117=0;}
     else g.scale.setScalar((g.userData.baseScale117||1)*(0.55+0.45*e+Math.sin(e*Math.PI)*0.12)); }
-  if(p.body)p.body.scale.y=p.baseY*(1+Math.sin(t*2.2)*0.035);
-  (p.legs||[]).forEach((leg,i)=>{leg.rotation.z=moving?Math.sin(t*7+i*Math.PI)*0.45:0;});
-  (p.wings||[]).forEach((w,i)=>{const sd=w.userData.side133||(i?1:-1);w.rotation.x=sd*(0.15+Math.sin(t*9)*0.55);});
-  if(p.tail)p.tail.rotation.y=Math.sin(t*3.4)*0.35; if(p.head)p.head.rotation.z=Math.sin(t*1.7)*0.06;
-  if(p.ripple){ const rs=1+((t*0.65)%1)*0.65; p.ripple.scale.setScalar(rs); p.ripple.material.opacity=Math.max(0,(1-((t*0.65)%1))*0.42); } }
+  if(p.kind137==="sea"){
+    if(p.body){ p.body.scale.y=p.baseY*(1+Math.sin(t*2.4)*0.028); p.body.rotation.z=Math.sin(t*2.6)*0.065; }
+    if(p.tail){ p.tail.rotation.z=Math.sin(t*4.6)*0.28; p.tail.rotation.y=Math.sin(t*1.8)*0.07; }
+    if(p.head) p.head.rotation.z=Math.sin(t*2.6+0.4)*0.04;
+    (p.fins||[]).forEach((f,i)=>{ const sd=f.userData.side133||(i?1:-1); f.rotation.z=sd*-0.08+Math.sin(t*2.6+0.8)*0.12; });
+    if(p.bobGroup) p.bobGroup.position.y=Math.sin(t*2.6)*0.09;
+    if(p.ripple){ const cyc=(t*0.62)%1; p.ripple.scale.setScalar(1+cyc*0.72); p.ripple.material.opacity=Math.max(0,(1-cyc)*0.48); }
+  } else {
+    if(p.body) p.body.scale.y=p.baseY*(1+Math.sin(t*2.2)*0.032);
+    if(p.bobGroup) p.bobGroup.position.y=Math.sin(t*4.2)*0.12;
+    (p.legs||[]).forEach((leg,i)=>{leg.rotation.z=p.kind137==="bird"?0.82+Math.sin(t*2.1+i)*0.06:(moving?Math.sin(t*7+i*Math.PI)*0.45:0);});
+    (p.wings||[]).forEach((w,i)=>{const sd=w.userData.side133||(i?1:-1);w.rotation.x=sd*(0.12+Math.sin(t*7.2)*0.56);});
+    if(p.tail) p.tail.rotation.z=Math.sin(t*3.2)*0.12, p.tail.rotation.y=Math.sin(t*2.1)*0.16;
+    if(p.head) p.head.rotation.z=Math.sin(t*2.0)*0.07;
+    if(p.ripple){ const rs=1+((t*0.65)%1)*0.65; p.ripple.scale.setScalar(rs); p.ripple.material.opacity=Math.max(0,(1-((t*0.65)%1))*0.42); }
+  } }
 
+let _animalBump137={};
+function animalBumpTex137(kind){
+  if(_animalBump137[kind]) return _animalBump137[kind];
+  const c=document.createElement("canvas"); c.width=128; c.height=128;
+  const ctx=c.getContext("2d");
+  ctx.fillStyle="#808080"; ctx.fillRect(0,0,128,128);
+  if(kind==="sea"){
+    for(let i=0;i<240;i++){
+      const x=(i*53)%128, y=(i*97)%128, r=2+(i%5)*1.6;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      const v=116+(i%3)*12;
+      g.addColorStop(0,`rgba(${v},${v},${v},0.35)`);
+      g.addColorStop(1,"rgba(128,128,128,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    }
+  } else {
+    for(let row=0;row<16;row++){
+      for(let col=0;col<12;col++){
+        const x=col*12+(row%2)*6, y=row*8;
+        ctx.strokeStyle="rgba(165,165,165,0.42)"; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.arc(x,y,6,0.15*Math.PI,0.85*Math.PI); ctx.stroke();
+      }
+    }
+  }
+  const tex=new THREE.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(kind==="sea"?2:3,kind==="sea"?2:3);
+  _animalBump137[kind]=tex;
+  return tex;
+}
+function paintCountershade137(geo,topHex,midHex,botHex,midBias=0.05){
+  const pos=geo.attributes.position;
+  geo.computeBoundingBox();
+  const bb=geo.boundingBox;
+  const minY=bb.min.y, spanY=Math.max(0.001,bb.max.y-minY);
+  const cTop=new THREE.Color(topHex), cMid=new THREE.Color(midHex), cBot=new THREE.Color(botHex), tmp=new THREE.Color();
+  const cols=new Float32Array(pos.count*3);
+  for(let i=0;i<pos.count;i++){
+    const t=Math.max(0,Math.min(1,(pos.getY(i)-minY)/spanY));
+    const u=Math.max(0,Math.min(1,t+midBias));
+    if(u<0.44) tmp.lerpColors(cBot,cMid,u/0.44);
+    else tmp.lerpColors(cMid,cTop,(u-0.44)/0.56);
+    cols[i*3]=tmp.r; cols[i*3+1]=tmp.g; cols[i*3+2]=tmp.b;
+  }
+  geo.setAttribute("color",new THREE.BufferAttribute(cols,3));
+  return geo;
+}
 function seaBird133(kind,col){
   const g=new THREE.Group();
+  const bob=new THREE.Group(); g.add(bob);
   const baseC=new THREE.Color(col);
-  const mat=kind==="sea"
-    ? new THREE.MeshPhysicalMaterial({color:baseC,roughness:0.24,metalness:0.08,clearcoat:0.78,clearcoatRoughness:0.16,envMapIntensity:1.15})
-    : new THREE.MeshPhysicalMaterial({color:baseC,roughness:0.44,metalness:0.04,sheen:0.48,sheenColor:baseC.clone().lerp(new THREE.Color(0xffffff),0.45),sheenRoughness:0.55});
-  const light=new THREE.MeshStandardMaterial({color:kind==="sea"?0xe8f6ff:0xfff6e5,roughness:0.76,metalness:0.0});
-  const accent=new THREE.MeshStandardMaterial({color:kind==="sea"?0x245c8a:0xf5b841,roughness:0.35,metalness:kind==="sea"?0.12:0.22});
-  const dark=new THREE.MeshStandardMaterial({color:0x1b2230,roughness:0.15,metalness:0.15});
+  const bump=animalBumpTex137(kind);
+  const vMat=kind==="sea"
+    ? new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:0.18,metalness:0.06,clearcoat:0.92,clearcoatRoughness:0.12,envMapIntensity:1.25,bumpMap:bump,bumpScale:0.012})
+    : new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:0.42,metalness:0.03,sheen:0.55,sheenColor:baseC.clone().lerp(new THREE.Color(0xffffff),0.55),sheenRoughness:0.5,bumpMap:bump,bumpScale:0.025});
+  const finMat=kind==="sea"
+    ? new THREE.MeshPhysicalMaterial({color:0x1f5c9e,roughness:0.22,metalness:0.08,clearcoat:0.86,clearcoatRoughness:0.16,envMapIntensity:1.15})
+    : new THREE.MeshStandardMaterial({color:0xf7b93c,roughness:0.32,metalness:0.18});
+  const featherTipMat=new THREE.MeshPhysicalMaterial({color:0x52318c,roughness:0.46,metalness:0.06,sheen:0.42,sheenColor:new THREE.Color(0xd2b8ff)});
+  const featherAccentMat=new THREE.MeshPhysicalMaterial({color:0xffcf6e,roughness:0.36,metalness:0.14,sheen:0.35,sheenColor:new THREE.Color(0xfff1c4)});
+  const light=new THREE.MeshStandardMaterial({color:kind==="sea"?0xf0f9ff:0xfff9ec,roughness:0.62,metalness:0.0});
+  const dark=new THREE.MeshStandardMaterial({color:0x141b29,roughness:0.1,metalness:0.18});
   const glint=new THREE.MeshBasicMaterial({color:0xffffff});
-  const parts={body:null,head:null,baseY:1.0,legs:[],wings:[],tail:null,ripple:null};
-  const add=(mesh,x,y,z)=>{mesh.position.set(x,y,z);mesh.castShadow=true;g.add(mesh);return mesh;};
-  const eye=(x,y,z)=>{for(const sd of[-1,1]){
-    const w=new THREE.Mesh(new THREE.SphereGeometry(0.105,12,10),light);
-    add(w,x,y,sd*z);
-    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),dark);
-    add(pu,x+0.06,y+0.015,sd*(z+0.048));
-    const sp=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,6),glint);
-    sp.position.set(x+0.095,y+0.045,sd*(z+0.075)); g.add(sp);}};
+  const glSoft=new THREE.MeshBasicMaterial({color:kind==="sea"?0x8fe3ff:0xffe4f7});
+  const parts={body:null,head:null,bobGroup:bob,kind137:kind,baseY:1.0,legs:[],wings:[],fins:[],tail:null,ripple:null};
+  const add=(parent,mesh,x,y,z)=>{mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;};
+  const eye=(parent,x,y,z,rad=0.105)=>{for(const sd of[-1,1]){
+    const ring=new THREE.Mesh(new THREE.SphereGeometry(rad*1.08,10,8),dark);
+    ring.scale.set(1.0,1.0,0.45); ring.position.set(x-0.01,y,sd*(z-0.012)); parent.add(ring);
+    const w=new THREE.Mesh(new THREE.SphereGeometry(rad,12,10),light);
+    add(parent,w,x,y,sd*z);
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(rad*0.62,10,8),dark);
+    add(parent,pu,x+rad*0.52,y+rad*0.08,sd*(z+rad*0.42));
+    const sp=new THREE.Mesh(new THREE.SphereGeometry(rad*0.24,6,6),glint);
+    sp.position.set(x+rad*0.85,y+rad*0.38,sd*(z+rad*0.72)); parent.add(sp);
+    const sp2=new THREE.Mesh(new THREE.SphereGeometry(rad*0.14,6,6),glSoft);
+    sp2.position.set(x+rad*0.78,y-rad*0.24,sd*(z+rad*0.68)); parent.add(sp2);}};
   if(kind==="sea"){
+    // Sleek continuous dolphin silhouette: tail peduncle -> arched back -> rounded melon -> tapered rostrum
     const hullPts=[
-      new THREE.Vector2(0.0,-1.55),new THREE.Vector2(0.16,-1.22),new THREE.Vector2(0.36,-0.78),
-      new THREE.Vector2(0.62,-0.12),new THREE.Vector2(0.7,0.45),new THREE.Vector2(0.58,1.02),
-      new THREE.Vector2(0.32,1.48),new THREE.Vector2(0.1,1.76),new THREE.Vector2(0.0,1.82)
+      new THREE.Vector2(0.0,-1.72),new THREE.Vector2(0.11,-1.48),new THREE.Vector2(0.20,-1.18),
+      new THREE.Vector2(0.36,-0.74),new THREE.Vector2(0.58,-0.16),new THREE.Vector2(0.68,0.42),
+      new THREE.Vector2(0.64,0.92),new THREE.Vector2(0.50,1.28),new THREE.Vector2(0.28,1.52),
+      new THREE.Vector2(0.17,1.68),new THREE.Vector2(0.13,1.98),new THREE.Vector2(0.075,2.14),
+      new THREE.Vector2(0.0,2.18)
     ];
-    const bodyGeo=new THREE.LatheGeometry(hullPts,22); bodyGeo.rotateZ(-Math.PI/2);
-    const body=new THREE.Mesh(bodyGeo,mat);
-    body.scale.set(1.0,0.88,0.72);
-    add(body,0,0.92,0);
-    parts.body=body; parts.baseY=0.88;
-    const belly=new THREE.Mesh(new THREE.SphereGeometry(0.76,18,12),light);
-    belly.scale.set(1.65,0.44,0.5);
-    belly.position.set(0.12,0.62,0); g.add(belly);
-    const snout=new THREE.Mesh(new THREE.CapsuleGeometry(0.2,0.48,8,12),mat);
-    snout.rotation.z=Math.PI/2; snout.scale.set(0.78,1,0.85);
-    add(snout,1.82,0.86,0);
-    eye(1.18,1.12,0.34);
+    const bodyGeo=new THREE.LatheGeometry(hullPts,26);
+    bodyGeo.rotateZ(-Math.PI/2);
+    // Subtle natural dolphin arch & chin taper so silhouette feels fluid instead of a rigid cylinder
+    const bp=bodyGeo.attributes.position;
+    for(let i=0;i<bp.count;i++){
+      const bx=bp.getX(i), by=bp.getY(i), bz=bp.getZ(i);
+      const arch=Math.cos(Math.max(-1.6,Math.min(1.6,bx*0.78)))*0.14;
+      const bellyFlat=by<0?0.78:1.0;
+      const snoutPinch=bx>1.52?0.72:1.0;
+      bp.setXYZ(i,bx,by*bellyFlat+arch-(bx>1.52?(bx-1.52)*0.12:0),bz*0.76*snoutPinch);
+    }
+    bodyGeo.computeVertexNormals();
+    paintCountershade137(bodyGeo,0x1d5ca8,0x499be3,0xeef8ff,0.02);
+    const body=new THREE.Mesh(bodyGeo,vMat);
+    add(bob,body,0,0.94,0);
+    parts.body=body; parts.baseY=1.0;
+    // Soft smile seam & subtle brow highlight
+    const smileMat=new THREE.MeshBasicMaterial({color:0x234c78});
+    for(const sd of[-1,1]){
+      const smile=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.014,6,14,Math.PI*0.42),smileMat);
+      smile.position.set(1.72,0.88,sd*0.10); smile.rotation.set(0.1,sd*0.35,-0.25);
+      bob.add(smile);
+    }
+    eye(bob,1.18,1.08,0.34,0.095);
+    // Swept falcate dorsal fin sunk deeply into back so there is zero seam gap
     const finShape=new THREE.Shape();
-    finShape.moveTo(0,0); finShape.quadraticCurveTo(0.22,0.62,-0.25,0.92);
-    finShape.quadraticCurveTo(-0.32,0.38,-0.62,0); finShape.closePath();
-    const dGeo=new THREE.ExtrudeGeometry(finShape,{depth:0.08,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.03,bevelSegments:2});
-    dGeo.center();
-    const dorsal=new THREE.Mesh(dGeo,accent);
-    add(dorsal,-0.1,1.68,0);
+    finShape.moveTo(0.42,-0.16);
+    finShape.quadraticCurveTo(0.14,0.62,-0.32,0.94);
+    finShape.quadraticCurveTo(-0.26,0.38,-0.52,-0.16);
+    finShape.closePath();
+    const dGeo=new THREE.ExtrudeGeometry(finShape,{depth:0.06,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.025,bevelSegments:3});
+    dGeo.translate(0,0,-0.03);
+    const dorsal=new THREE.Mesh(dGeo,finMat);
+    add(bob,dorsal,-0.08,1.50,0);
+    // Graceful swept pectoral flippers
     for(const sd of[-1,1]){
       const pfShape=new THREE.Shape();
-      pfShape.moveTo(0,0); pfShape.quadraticCurveTo(0.35,-0.55,-0.12,-0.88);
-      pfShape.quadraticCurveTo(-0.32,-0.36,-0.45,0); pfShape.closePath();
-      const pfGeo=new THREE.ExtrudeGeometry(pfShape,{depth:0.06,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.02,bevelSegments:2});
-      const fin=new THREE.Mesh(pfGeo,accent);
-      fin.rotation.x=sd*1.25; fin.rotation.y=sd*-0.22;
-      add(fin,0.52,0.68,sd*0.42);
+      pfShape.moveTo(0.22,0.06);
+      pfShape.quadraticCurveTo(0.18,-0.46,-0.36,-0.96);
+      pfShape.quadraticCurveTo(-0.42,-0.42,-0.26,0.08);
+      pfShape.closePath();
+      const pfGeo=new THREE.ExtrudeGeometry(pfShape,{depth:0.045,bevelEnabled:true,bevelThickness:0.022,bevelSize:0.02,bevelSegments:2});
+      pfGeo.translate(0,0,-0.0225);
+      const fin=new THREE.Mesh(pfGeo,finMat);
+      fin.rotation.set(sd*1.12,sd*-0.28,-0.08);
+      fin.userData.side133=sd;
+      add(bob,fin,0.52,0.68,sd*0.36);
+      parts.fins.push(fin);
     }
-    const tailPivot=new THREE.Group(); tailPivot.position.set(-1.38,0.92,0); g.add(tailPivot);
+    // Crescent dolphin flukes connected cleanly to tail peduncle
+    const tailPivot=new THREE.Group(); tailPivot.position.set(-1.38,0.88,0); bob.add(tailPivot);
     const flukeShape=new THREE.Shape();
-    flukeShape.moveTo(0,0); flukeShape.quadraticCurveTo(-0.28,0.68,-0.68,0.78);
-    flukeShape.quadraticCurveTo(-0.34,0.22,-0.2,0);
-    flukeShape.quadraticCurveTo(-0.34,-0.22,-0.68,-0.78);
-    flukeShape.quadraticCurveTo(-0.28,-0.68,0,0);
-    const flGeo=new THREE.ExtrudeGeometry(flukeShape,{depth:0.05,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.02,bevelSegments:2});
+    flukeShape.moveTo(0.12,0);
+    flukeShape.quadraticCurveTo(-0.18,0.72,-0.68,0.86);
+    flukeShape.quadraticCurveTo(-0.36,0.28,-0.24,0);
+    flukeShape.quadraticCurveTo(-0.36,-0.28,-0.68,-0.86);
+    flukeShape.quadraticCurveTo(-0.18,-0.72,0.12,0);
+    const flGeo=new THREE.ExtrudeGeometry(flukeShape,{depth:0.04,bevelEnabled:true,bevelThickness:0.022,bevelSize:0.018,bevelSegments:2});
+    flGeo.translate(0,0,-0.02);
     flGeo.rotateX(Math.PI/2);
-    const flukes=new THREE.Mesh(flGeo,mat); flukes.castShadow=true; tailPivot.add(flukes);
+    const flukes=new THREE.Mesh(flGeo,finMat); flukes.castShadow=true; tailPivot.add(flukes);
     parts.tail=tailPivot;
-    const ripple=new THREE.Mesh(new THREE.RingGeometry(0.95,1.18,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false}));
-    ripple.rotation.x=-Math.PI/2; ripple.position.y=0.05; g.add(ripple);
+    // Soft expanding surface ring + tiny inner foam halo
+    const ripple=new THREE.Mesh(new THREE.RingGeometry(0.92,1.16,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false}));
+    ripple.rotation.x=-Math.PI/2; ripple.position.y=0.06; g.add(ripple);
     parts.ripple=ripple;
   }else{
+    // Graceful sculpted tropical seabird with seamless lilac-pearl plumage & tapered layered wings
     const bodyPts=[
-      new THREE.Vector2(0.0,-0.95),new THREE.Vector2(0.32,-0.62),new THREE.Vector2(0.62,-0.12),
-      new THREE.Vector2(0.66,0.34),new THREE.Vector2(0.45,0.72),new THREE.Vector2(0.18,0.96),new THREE.Vector2(0.0,1.02)
+      new THREE.Vector2(0.0,-0.98),new THREE.Vector2(0.28,-0.68),new THREE.Vector2(0.56,-0.18),
+      new THREE.Vector2(0.64,0.28),new THREE.Vector2(0.50,0.68),new THREE.Vector2(0.24,0.96),new THREE.Vector2(0.0,1.02)
     ];
-    const bodyGeo=new THREE.LatheGeometry(bodyPts,20); bodyGeo.rotateZ(-Math.PI/2);
-    const body=new THREE.Mesh(bodyGeo,mat);
-    body.scale.set(1.12,0.88,0.84);
-    add(body,0,2.52,0);
+    const bodyGeo=new THREE.LatheGeometry(bodyPts,24); bodyGeo.rotateZ(-Math.PI/2);
+    paintCountershade137(bodyGeo,0x7d45ba,0xb17de8,0xfff6fb,0.0);
+    const body=new THREE.Mesh(bodyGeo,vMat);
+    body.scale.set(1.16,0.88,0.84);
+    add(bob,body,0,2.52,0);
     parts.body=body; parts.baseY=0.88;
-    const belly=new THREE.Mesh(new THREE.SphereGeometry(0.56,16,12),light);
-    belly.scale.set(1.18,0.62,0.66); belly.position.set(0.18,2.28,0); g.add(belly);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.42,18,14),mat);
-    add(head,0.96,2.94,0);
+    const headGeo=new THREE.SphereGeometry(0.42,20,16);
+    paintCountershade137(headGeo,0x7d45ba,0xb17de8,0xfff6fb,0.08);
+    const head=new THREE.Mesh(headGeo,vMat);
+    add(bob,head,0.94,2.94,0);
     parts.head=head;
-    eye(1.18,3.04,0.28);
-    const beak=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.72,10),accent);
-    beak.scale.set(1,1,0.65); beak.rotation.z=-Math.PI/2-0.08;
-    add(beak,1.56,2.91,0);
+    eye(bob,1.16,3.04,0.28,0.095);
+    // Sleek sculpted two-part beak
+    const upperBeak=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.72,10),finMat);
+    upperBeak.scale.set(0.95,1,0.68); upperBeak.rotation.z=-Math.PI/2-0.12;
+    add(bob,upperBeak,1.54,2.96,0);
+    const lowerBeak=new THREE.Mesh(new THREE.ConeGeometry(0.095,0.52,8),finMat);
+    lowerBeak.scale.set(0.9,1,0.62); lowerBeak.rotation.z=-Math.PI/2+0.06;
+    add(bob,lowerBeak,1.44,2.85,0);
+    // Curved crest plumes
     for(let i=0;i<3;i++){
-      const crest=new THREE.Mesh(new THREE.ConeGeometry(0.085,0.52-i*0.06,8),accent);
-      crest.rotation.z=0.62+i*0.28;
-      add(crest,0.78-i*0.14,3.4,0);
+      const cShape=new THREE.Shape();
+      cShape.moveTo(0,0); cShape.quadraticCurveTo(0.08,0.28,-0.24,0.52-i*0.08);
+      cShape.quadraticCurveTo(-0.18,0.18,-0.06,0); cShape.closePath();
+      const cGeo=new THREE.ExtrudeGeometry(cShape,{depth:0.035,bevelEnabled:true,bevelThickness:0.014,bevelSize:0.012,bevelSegments:2});
+      cGeo.translate(0,0,-0.0175);
+      const crest=new THREE.Mesh(cGeo,i===1?featherAccentMat:featherTipMat);
+      crest.rotation.z=0.18+i*0.24;
+      add(bob,crest,0.78-i*0.12,3.26,0);
     }
+    // Swept aerodynamic wings with individual tapered primary feathers (no flat boxes!)
     for(const sd of[-1,1]){
       const pivot=new THREE.Group();
-      pivot.position.set(0.08,2.78,sd*0.36);
+      pivot.position.set(0.10,2.78,sd*0.34);
       pivot.userData.side133=sd;
-      g.add(pivot);
+      bob.add(pivot);
       const wShape=new THREE.Shape();
-      wShape.moveTo(0,0);
-      wShape.quadraticCurveTo(0.42,0.78,-0.12,1.65);
-      wShape.quadraticCurveTo(-0.48,1.2,-0.52,0.45);
-      wShape.quadraticCurveTo(-0.34,0.12,0,0);
-      const wGeo=new THREE.ExtrudeGeometry(wShape,{depth:0.06,bevelEnabled:true,bevelThickness:0.025,bevelSize:0.02,bevelSegments:2});
+      wShape.moveTo(0.28,0);
+      wShape.quadraticCurveTo(0.46,0.72,0.06,1.52);
+      wShape.quadraticCurveTo(-0.28,1.58,-0.44,1.02);
+      wShape.quadraticCurveTo(-0.46,0.42,-0.28,0);
+      wShape.closePath();
+      const wGeo=new THREE.ExtrudeGeometry(wShape,{depth:0.05,bevelEnabled:true,bevelThickness:0.024,bevelSize:0.02,bevelSegments:2});
+      wGeo.translate(0,0,-0.025);
       wGeo.rotateX(sd*Math.PI/2);
-      const wingMain=new THREE.Mesh(wGeo,mat); wingMain.castShadow=true; pivot.add(wingMain);
-      const wingTip=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.06,0.75),accent);
-      wingTip.position.set(-0.22,-0.02,sd*1.22); wingTip.rotation.y=sd*-0.22; pivot.add(wingTip);
+      paintCountershade137(wGeo,0x8b52c9,0xb98ae8,0xfff2fb,0.1);
+      const wingMain=new THREE.Mesh(wGeo,vMat); wingMain.castShadow=true; pivot.add(wingMain);
+      // 4 sculpted primary feathers fanning cleanly at the wingtip
+      for(let f=0;f<4;f++){
+        const fShape=new THREE.Shape();
+        fShape.moveTo(0.08,0); fShape.quadraticCurveTo(0.12,0.34,0.0,0.62-f*0.06);
+        fShape.quadraticCurveTo(-0.10,0.32,-0.06,0); fShape.closePath();
+        const fGeo=new THREE.ExtrudeGeometry(fShape,{depth:0.026,bevelEnabled:true,bevelThickness:0.01,bevelSize:0.01,bevelSegments:1});
+        fGeo.translate(0,0,-0.013);
+        fGeo.rotateX(sd*Math.PI/2);
+        const pf=new THREE.Mesh(fGeo,f===0?featherAccentMat:featherTipMat);
+        pf.position.set(0.06-f*0.14,0.01,sd*(1.32-f*0.10));
+        pf.rotation.y=sd*(-0.18-f*0.20);
+        pf.castShadow=true; pivot.add(pf);
+      }
       parts.wings.push(pivot);
     }
-    const tailPivot=new THREE.Group(); tailPivot.position.set(-0.92,2.52,0); g.add(tailPivot);
+    // Teardrop fanned tail feathers (no flat boxes!)
+    const tailPivot=new THREE.Group(); tailPivot.position.set(-0.92,2.52,0); bob.add(tailPivot);
+    const tfShape=new THREE.Shape();
+    tfShape.moveTo(0,0); tfShape.quadraticCurveTo(-0.56,0.18,-1.18,0.05);
+    tfShape.quadraticCurveTo(-1.26,0,-1.18,-0.05); tfShape.quadraticCurveTo(-0.56,-0.18,0,0);
+    const tfGeo=new THREE.ExtrudeGeometry(tfShape,{depth:0.028,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.01,bevelSegments:1});
+    tfGeo.translate(0,0,-0.014); tfGeo.rotateX(Math.PI/2);
+    paintCountershade137(tfGeo,0x8b52c9,0xb17de8,0xf2e4ff,0.2);
     for(let f=-2;f<=2;f++){
-      const tf=new THREE.Mesh(new THREE.BoxGeometry(1.05,0.05,0.22),f===0?accent:mat);
-      tf.rotation.y=f*0.26; tf.position.set(-0.48,-Math.abs(f)*0.02,f*0.18);
+      const tf=new THREE.Mesh(tfGeo,f===0?featherAccentMat:(Math.abs(f)===2?featherTipMat:vMat));
+      tf.rotation.y=f*0.22; tf.position.set(0.02,-Math.abs(f)*0.018,f*0.08);
+      tf.scale.set(1.0-Math.abs(f)*0.08,1,1);
       tf.castShadow=true; tailPivot.add(tf);
     }
     parts.tail=tailPivot;
+    // Tucked flying legs
     for(const sd of[-1,1]){
-      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.04,0.52,8),accent);
-      leg.rotation.z=0.65; add(leg,-0.22,1.94,sd*0.22); parts.legs.push(leg);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.032,0.44,8),finMat);
+      leg.rotation.z=0.82; add(bob,leg,-0.24,2.04,sd*0.20); parts.legs.push(leg);
     }
   }
   return {g,parts};
@@ -1724,6 +1857,222 @@ function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩�
   el.querySelector("#pickRandom125").onclick=()=>{ el.remove(); huntDirect119(); };
   el.querySelector("#pickCancel113").onclick=()=>el.remove(); }
 function wildPick113(){ huntPick125(); } // 舊入口名保留,統一四卡選擇
+let _floraCache137=null;
+function getFloraAssets137(){
+  if(_floraCache137) return _floraCache137;
+  // Palm bark ringed CanvasTexture
+  const pb=document.createElement("canvas"); pb.width=128; pb.height=128;
+  const pbx=pb.getContext("2d");
+  pbx.fillStyle="#9b734c"; pbx.fillRect(0,0,128,128);
+  for(let y=0;y<128;y+=8){
+    pbx.fillStyle=(y/8)%2?"rgba(74,48,26,0.42)":"rgba(196,158,112,0.28)";
+    pbx.fillRect(0,y,128,3);
+    pbx.fillStyle="rgba(62,40,22,0.18)";
+    pbx.fillRect(0,y+4,128,1);
+  }
+  const palmBarkTex=new THREE.CanvasTexture(pb);
+  palmBarkTex.colorSpace=THREE.SRGBColorSpace;
+  palmBarkTex.wrapS=palmBarkTex.wrapT=THREE.RepeatWrapping;
+  palmBarkTex.repeat.set(1,5);
+  // Palm frond feathered leaflet alpha CanvasTexture (y=256 base -> y=0 tip)
+  const fc=document.createElement("canvas"); fc.width=256; fc.height=256;
+  const fx=fc.getContext("2d");
+  fx.clearRect(0,0,256,256);
+  const pairs=18;
+  for(let i=0;i<pairs;i++){
+    const t=i/(pairs-1);
+    const by=246-t*222;
+    const len=(1-Math.pow(Math.abs(t-0.38)/0.68,1.5))*112;
+    if(len<8) continue;
+    const gCol=t<0.35?"#2a7a3e":t<0.7?"#3fa04d":"#68bc52";
+    const gTip=t<0.35?"#489f4e":"#88cf5b";
+    for(const sd of[-1,1]){
+      const gr=fx.createLinearGradient(128,by,128+sd*len,by-26);
+      gr.addColorStop(0,gCol); gr.addColorStop(1,gTip);
+      fx.fillStyle=gr;
+      fx.beginPath();
+      fx.moveTo(128,by+4);
+      fx.quadraticCurveTo(128+sd*len*0.52,by-10,128+sd*len,by-28+t*8);
+      fx.quadraticCurveTo(128+sd*len*0.5,by+4,128,by-3);
+      fx.closePath(); fx.fill();
+    }
+  }
+  const ribGrad=fx.createLinearGradient(128,256,128,8);
+  ribGrad.addColorStop(0,"#5f7f32"); ribGrad.addColorStop(1,"#96c852");
+  fx.strokeStyle=ribGrad; fx.lineWidth=6;
+  fx.beginPath(); fx.moveTo(128,256); fx.lineTo(128,12); fx.stroke();
+  const palmFrondTex=new THREE.CanvasTexture(fc);
+  palmFrondTex.colorSpace=THREE.SRGBColorSpace;
+  // Curved arching frond geometry with natural V-crease along midrib
+  const frondGeo=new THREE.PlaneGeometry(1.18,3.6,2,8);
+  const fp=frondGeo.attributes.position;
+  for(let i=0;i<fp.count;i++){
+    const x=fp.getX(i), y=fp.getY(i)+1.8;
+    const t=Math.max(0,Math.min(1,y/3.6));
+    const z=t*3.35;
+    const archY=Math.sin(t*Math.PI*0.72)*0.92-t*t*1.12-Math.abs(x)*0.24*(1-0.3*t);
+    fp.setXYZ(i,x*(1-0.25*t*t),archY,z);
+  }
+  frondGeo.computeVertexNormals();
+  // Organic vertex-shaded foliage puff geometry
+  const makePuff=(topHex,botHex,r=1.0)=>{
+    const geo=new THREE.IcosahedronGeometry(r,1);
+    const p=geo.attributes.position;
+    const cT=new THREE.Color(topHex), cB=new THREE.Color(botHex), tmp=new THREE.Color();
+    const cols=new Float32Array(p.count*3);
+    for(let i=0;i<p.count;i++){
+      const vx=p.getX(i), vy=p.getY(i), vz=p.getZ(i);
+      const bump=1+0.12*Math.sin(vx*3.7+vy*2.9)*Math.cos(vz*3.3);
+      p.setXYZ(i,vx*bump,vy*bump*0.86,vz*bump);
+      const u=Math.max(0,Math.min(1,(vy/r+0.85)/1.7));
+      tmp.lerpColors(cB,cT,u);
+      cols[i*3]=tmp.r; cols[i*3+1]=tmp.g; cols[i*3+2]=tmp.b;
+    }
+    geo.computeVertexNormals();
+    geo.setAttribute("color",new THREE.BufferAttribute(cols,3));
+    return geo;
+  };
+  // Curved tapering grass blade geometry
+  const bladeGeo=new THREE.PlaneGeometry(0.16,1.15,1,5);
+  const bp=bladeGeo.attributes.position;
+  for(let i=0;i<bp.count;i++){
+    const x=bp.getX(i), y=bp.getY(i)+0.575;
+    const t=Math.max(0,Math.min(1,y/1.15));
+    bp.setXYZ(i,x*(1-t*0.92),y,t*t*0.38);
+  }
+  bladeGeo.computeVertexNormals();
+  _floraCache137={
+    palmBarkMat:new THREE.MeshStandardMaterial({map:palmBarkTex,roughness:0.86,metalness:0.0}),
+    woodBarkMat:new THREE.MeshStandardMaterial({color:0x6e4b30,roughness:0.9,metalness:0.0}),
+    frondMat:new THREE.MeshStandardMaterial({map:palmFrondTex,alphaTest:0.32,side:THREE.DoubleSide,roughness:0.56,metalness:0.02}),
+    coconutMat:new THREE.MeshStandardMaterial({color:0x5f3d20,roughness:0.62,metalness:0.04}),
+    leafSeaMat:new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.68,metalness:0.0}),
+    bladeSeaMat:new THREE.MeshStandardMaterial({color:0x4b9e56,side:THREE.DoubleSide,roughness:0.72,metalness:0.0}),
+    bladeDryMat:new THREE.MeshStandardMaterial({color:0xc4ad63,side:THREE.DoubleSide,roughness:0.78,metalness:0.0}),
+    bladeSnowMat:new THREE.MeshStandardMaterial({color:0xb5d6e8,side:THREE.DoubleSide,roughness:0.75,metalness:0.0}),
+    flowerPinkMat:new THREE.MeshStandardMaterial({color:0xff718f,roughness:0.5,metalness:0.0}),
+    flowerGoldMat:new THREE.MeshStandardMaterial({color:0xffe169,roughness:0.48,metalness:0.0}),
+    frondGeo,
+    bladeGeo,
+    coconutGeo:new THREE.SphereGeometry(0.18,10,8),
+    flowerGeo:new THREE.SphereGeometry(0.11,7,6),
+    puffGreen:makePuff(0x74c652,0x1f6434,0.92),
+    puffCoast:makePuff(0x69bf5b,0x1e5c3e,0.88),
+    puffSnow:makePuff(0xeef7ff,0x8fb5cc,0.92)
+  };
+  return _floraCache137;
+}
+function buildPalmTree137(scale,lean,leanAngle,seed){
+  const A=getFloraAssets137();
+  const g=new THREE.Group();
+  const h=5.6*scale;
+  const dx=Math.cos(leanAngle)*lean*scale, dz=Math.sin(leanAngle)*lean*scale;
+  const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,-0.08,0),
+    new THREE.Vector3(dx*0.22,h*0.34,dz*0.22),
+    new THREE.Vector3(dx*0.62,h*0.68,dz*0.62),
+    new THREE.Vector3(dx,h,dz)
+  ]);
+  const tGeo=new THREE.TubeGeometry(curve,12,0.22*scale,8,false);
+  // Subtle flare at root base and slender neck toward crown
+  const tp=tGeo.attributes.position;
+  for(let i=0;i<tp.count;i++){
+    const vy=tp.getY(i);
+    const t=Math.max(0,Math.min(1,vy/h));
+    const center=curve.getPoint(t);
+    const k=1.42*(1-t)+0.66*t;
+    tp.setXYZ(i,center.x+(tp.getX(i)-center.x)*k,vy,center.z+(tp.getZ(i)-center.z)*k);
+  }
+  tGeo.computeVertexNormals();
+  const trunk=new THREE.Mesh(tGeo,A.palmBarkMat);
+  trunk.castShadow=true; trunk.receiveShadow=true; g.add(trunk);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.2*scale,3.2*scale),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.52}));
+  sh.rotation.x=-Math.PI/2; sh.position.y=0.03; g.add(sh);
+  const crown=new THREE.Group(); crown.position.set(dx,h-0.06*scale,dz); g.add(crown);
+  for(let c=0;c<4;c++){
+    const a=c*1.57+seed*0.7;
+    const nut=new THREE.Mesh(A.coconutGeo,A.coconutMat);
+    nut.scale.setScalar(scale*0.95);
+    nut.position.set(Math.cos(a)*0.22*scale,-0.16*scale,Math.sin(a)*0.22*scale);
+    nut.castShadow=true; crown.add(nut);
+  }
+  const nFronds=9;
+  for(let i=0;i<nFronds;i++){
+    const a=i/nFronds*Math.PI*2+seed*0.4;
+    const tier=i%3===0?0.34:(i%3===1?0.06:-0.18);
+    const f=new THREE.Mesh(A.frondGeo,A.frondMat);
+    f.rotation.order="YXZ";
+    f.rotation.set(-tier,a,((i%2)?1:-1)*0.08);
+    f.scale.setScalar(scale*(0.82+(i%3)*0.12));
+    f.castShadow=true; crown.add(f);
+  }
+  return {group:g,sway:crown,amp:0.055};
+}
+function buildBroadleafTree137(terrain,scale,seed){
+  const A=getFloraAssets137();
+  const g=new THREE.Group();
+  const h=3.1*scale;
+  const curve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,-0.06,0),
+    new THREE.Vector3(Math.sin(seed)*0.18*scale,h*0.52,Math.cos(seed)*0.14*scale),
+    new THREE.Vector3(Math.sin(seed)*0.28*scale,h,Math.cos(seed)*0.2*scale)
+  ]);
+  const trunk=new THREE.Mesh(new THREE.TubeGeometry(curve,8,0.24*scale,7,false),A.woodBarkMat);
+  trunk.castShadow=true; trunk.receiveShadow=true; g.add(trunk);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.8*scale,2.8*scale),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.5}));
+  sh.rotation.x=-Math.PI/2; sh.position.y=0.03; g.add(sh);
+  const crown=new THREE.Group(); crown.position.set(Math.sin(seed)*0.28*scale,h,Math.cos(seed)*0.2*scale); g.add(crown);
+  const pg=terrain==="snow"?A.puffSnow:A.puffGreen;
+  const offsets=[[0,0.45,0,1.25],[0.82,0.05,0.25,0.88],[-0.76,0.12,-0.22,0.92],[0.15,0.15,-0.78,0.85],[-0.22,-0.05,0.72,0.82],[0.08,1.02,0.06,0.78]];
+  for(const [ox,oy,oz,os] of offsets){
+    const puff=new THREE.Mesh(pg,A.leafSeaMat);
+    puff.position.set(ox*scale,oy*scale,oz*scale);
+    puff.scale.setScalar(os*scale);
+    puff.rotation.set(seed*0.3+ox,seed+oz,0);
+    puff.castShadow=true; puff.receiveShadow=true; crown.add(puff);
+  }
+  return {group:g,sway:crown,amp:0.032};
+}
+function buildCoastalBush137(terrain,scale,seed){
+  const A=getFloraAssets137();
+  const g=new THREE.Group();
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(2.2*scale,2.2*scale),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.46}));
+  sh.rotation.x=-Math.PI/2; sh.position.y=0.028; g.add(sh);
+  const bush=new THREE.Group(); g.add(bush);
+  const pg=terrain==="snow"?A.puffSnow:A.puffCoast;
+  const lobes=[[0,0.46,0,0.82],[0.58,0.34,0.18,0.58],[-0.55,0.32,-0.14,0.56],[0.12,0.36,-0.52,0.52],[-0.18,0.32,0.48,0.52]];
+  for(const [ox,oy,oz,os] of lobes){
+    const m=new THREE.Mesh(pg,A.leafSeaMat);
+    m.position.set(ox*scale,oy*scale,oz*scale);
+    m.scale.set(os*scale*1.08,os*scale*0.76,os*scale);
+    m.rotation.y=seed+ox*2; m.castShadow=true; m.receiveShadow=true; bush.add(m);
+  }
+  if(terrain==="sea"||terrain==="grass"||terrain==="river"){
+    const fMat=Math.floor(seed*10)%2?A.flowerPinkMat:A.flowerGoldMat;
+    for(let f=0;f<5;f++){
+      const fa=f*1.26+seed, fr=(0.35+(f%2)*0.28)*scale;
+      const fl=new THREE.Mesh(A.flowerGeo,fMat);
+      fl.position.set(Math.cos(fa)*fr,(0.62+(f%3)*0.12)*scale,Math.sin(fa)*fr);
+      fl.scale.setScalar(scale*0.95); bush.add(fl);
+    }
+  }
+  return {group:g,sway:bush,amp:0.022};
+}
+function buildGrassTuft137(terrain,scale,seed){
+  const A=getFloraAssets137();
+  const g=new THREE.Group();
+  const mat=terrain==="snow"?A.bladeSnowMat:terrain==="desert"?A.bladeDryMat:A.bladeSeaMat;
+  for(let i=0;i<6;i++){
+    const a=i/6*Math.PI*2+seed;
+    const b=new THREE.Mesh(A.bladeGeo,mat);
+    b.rotation.order="YXZ";
+    b.rotation.set(0.18+(i%2)*0.22,a,0);
+    b.scale.setScalar(scale*(0.75+(i%3)*0.18));
+    b.position.set(Math.cos(a)*0.08*scale,0,Math.sin(a)*0.08*scale);
+    b.castShadow=true; g.add(b);
+  }
+  return {group:g,sway:g,amp:0.095};
+}
 btnHunt108.onclick=huntPick125; // v125撳狩獵先揀目的地四卡
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
@@ -1793,29 +2142,30 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const TREE_N={forest:80,river:40,sea:26,desert:10,volcano:6,mountain:20,snow:48,grass:34}[n.terrain]??40;
   const ROCK_N={forest:20,river:22,sea:24,desert:22,volcano:44,mountain:48,snow:24,grass:16}[n.terrain]??20;
   const propCol={forest:0x1e5c33,mountain:0x5b7a5e,river:0x4da653,sea:0x2e9e6b,desert:0x3f9e4d,volcano:0x2b2b2b,snow:0xdff2ff,grass:0x5da244}[n.terrain];
+  const swayProps137=[];
+  const addSway137=(item,phase)=>{ item.sway.userData.bRz137=item.sway.rotation.z; item.sway.userData.bRx137=item.sway.rotation.x; swayProps137.push({obj:item.sway,phase,amp:item.amp}); };
   if(TREE_N>0){
-    const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18,0.26,1.3,6),toonMaterial(n.terrain==="desert"?0x8a6a3b:0x7a4a2b),TREE_N);
-    const crownGeo=n.terrain==="desert"?new THREE.CylinderGeometry(0.22,0.3,2.4,7):new THREE.PlaneGeometry(3.2,3.2); // v125葉團貼片
-    const crownMat125=n.terrain==="desert"?toonMaterial(propCol):new THREE.MeshBasicMaterial({map:leafCardTexture(propCol,1),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false});
-    const crown=new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N);
-    const crown2_125=n.terrain==="desert"?null:new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N); // 交叉第二張,任何角度讀得出
-    const tf131=[];
-    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=Math.cos(a)*r, z=n.terrain==="sea"?Math.max(7,6+Math.sin(a)*r*0.8):n.terrain==="river"?Math.max(6+Math.sin(a)*r*0.8,5+Math.abs(x)*0.37):6+Math.sin(a)*r*0.8, sc=0.45+rnd()*0.4;
-      const rot131=rnd()*6.28; tf131.push({x,z,rot:rot131,sc});
-      dummy.position.set(x,0.65*sc,z); dummy.scale.setScalar(sc); dummy.rotation.set(0,rot131,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
-      dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix);
-      if(crown2_125){ dummy.rotation.y+=Math.PI/2; dummy.updateMatrix(); crown2_125.setMatrixAt(i,dummy.matrix); } }
-    let modelTrees131=null;
-    if(n.terrain!=="desert"&&n.terrain!=="volcano"){
-      const pineTf131=tf131.filter((t,i)=>!(["grass","sea"].includes(n.terrain)&&i%2)).map(t=>({x:t.x,y:0,z:t.z,rot:t.rot,s:4.6*t.sc}));
-      const pine131=makeInstanced83("pine",pineTf131,{ctx:"wild"});
-      if(pine131){ modelTrees131=[pine131];
-        if(["grass","sea"].includes(n.terrain)){ const shrub131=makeInstanced83("shrub",tf131.filter((t,i)=>i%2).map(t=>({x:t.x,y:0,z:t.z,rot:t.rot,s:2.3*t.sc})),{ctx:"wild"});
-          if(shrub131) modelTrees131.push(shrub131); } } }
-    if(modelTrees131){ modelTrees131.forEach(m=>{ m.traverse(o=>{o.frustumCulled=false;}); scene.add(m); });
-      trunk.geometry.dispose(); trunk.material.dispose(); crown.geometry.dispose(); crown.material.dispose();
-      if(crown2_125){ crown2_125.geometry.dispose(); }
-    } else { scene.add(trunk,crown); if(crown2_125)scene.add(crown2_125); }
+    const treeCount137=n.terrain==="sea"?14:n.terrain==="desert"?10:n.terrain==="volcano"?6:Math.min(TREE_N,26);
+    for(let i=0;i<treeCount137;i++){
+      const a=rnd()*Math.PI*2, r=14+rnd()*26;
+      let x=Math.cos(a)*r, z=6+Math.sin(a)*r*0.8;
+      if(n.terrain==="sea"){ z=Math.max(8.5,z); if(Math.abs(x)<4.8&&z<20) x=(x<0?-1:1)*(5.2+rnd()*4); }
+      if(n.terrain==="river") z=Math.max(z,5.5+Math.abs(x)*0.37);
+      const sc=0.78+rnd()*0.42;
+      if(n.terrain==="sea"||n.terrain==="desert"){
+        const palm=buildPalmTree137(sc,1.1+rnd()*0.9,a+Math.PI*0.85,rnd()*10);
+        palm.group.position.set(x,0,z); scene.add(palm.group); addSway137(palm,rnd()*6.28);
+      } else {
+        const tree=buildBroadleafTree137(n.terrain,sc,rnd()*10);
+        tree.group.position.set(x,0,z); scene.add(tree.group); addSway137(tree,rnd()*6.28);
+      }
+      if(["sea","grass","river","forest"].includes(n.terrain)&&i%2===0){
+        const ba=rnd()*6.28, br=1.4+rnd()*1.6;
+        const bush=buildCoastalBush137(n.terrain,0.85+rnd()*0.45,rnd()*10);
+        bush.group.position.set(x+Math.cos(ba)*br,0,Math.max(n.terrain==="sea"?6.2:-40,z+Math.sin(ba)*br));
+        scene.add(bush.group); addSway137(bush,rnd()*6.28);
+      }
+    }
   }
   const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),toonMaterial(n.ore?0xb07fe8:0x9aa3ad),ROCK_N);
   for(let i=0;i<ROCK_N;i++){ const a=rnd()*Math.PI*2, r=13+rnd()*26;
@@ -1858,29 +2208,39 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   }
   if(n.terrain==="snow"){ for(let i=0;i<18;i++){ const a=rnd()*6.28,r=10+rnd()*44;
       flat(new THREE.CircleGeometry(1+rnd()*2.4,14),0xbfe4ff,Math.cos(a)*r,Math.sin(a)*r,0.07); } }
-  if(n.terrain==="forest"){ for(let i=0;i<20;i++){ const a=rnd()*6.28,r=8+rnd()*46,bs=1.4+rnd()*1.4;
-      for(const off of [0,Math.PI/2]){ const bush=new THREE.Mesh(new THREE.PlaneGeometry(bs,bs),
-        new THREE.MeshBasicMaterial({map:leafCardTexture(0x2e8b57,i%3),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
-        bush.position.set(Math.cos(a)*r,bs*0.42,Math.sin(a)*r); bush.rotation.y=off+rnd()*3; scene.add(bush); } } } // v125灌木葉團貼片唔再波波
-  // v113 近景保證入鏡:主角(0,14)望北,前方-14..12必有黑邊地貌/草/礁石/晶石,唔再藍黃兩色空場
+  if(n.terrain==="forest"){ for(let i=0;i<16;i++){ const a=rnd()*Math.PI*2,r=9+rnd()*40;
+      const bush=buildCoastalBush137(n.terrain,0.9+rnd()*0.6,rnd()*10);
+      bush.group.position.set(Math.cos(a)*r,0,Math.sin(a)*r); scene.add(bush.group); addSway137(bush,rnd()*6.28); } }
+  // v113 近景保證入鏡:主角(0,14)望北,前方-14..12必有地貌/草/礁石/晶石
   const waves113=[];
-  // 跳過扁平多邊形 patch 貼紙，免蓋住水岸同地面質感（植物／草叢貼片／岩石維持原版）
-  for(let i=0;i<18;i++){ const x=(i%2?1:-1)*(4+rnd()*15),z=-12+rnd()*23;
-    for(const off of [0,Math.PI/2]){ const tuft=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
-      new THREE.MeshBasicMaterial({map:grassCardTexture(),color:n.terrain==="snow"?0xbfe4ff:n.terrain==="desert"?0xe8cf8a:0xffffff,alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
-      tuft.position.set(x,0.55,z); tuft.rotation.y=off+rnd()*3; scene.add(tuft); } } // v125草叢貼片唔再錐體
+  for(let i=0;i<18;i++){
+    const x=(i%2?1:-1)*(4.2+rnd()*15);
+    let z=-12+rnd()*23;
+    if(n.terrain==="sea") z=5.0+rnd()*15; // Keep dune grass strictly on beach sand, never floating in ocean!
+    if(n.terrain==="river") z=Math.max(z,5.2+Math.abs(x)*0.37);
+    const tuft=buildGrassTuft137(n.terrain,0.75+rnd()*0.5,rnd()*10);
+    tuft.group.position.set(x,0,z); scene.add(tuft.group); addSway137(tuft,rnd()*6.28);
+  }
   for(let i=0;i<10;i++){ const x=(i%2?1:-1)*(5+rnd()*14),z=-13+rnd()*22;
     const reef=new THREE.Mesh(new THREE.OctahedronGeometry(0.8+rnd()*0.9),toonMaterial(n.terrain==="sea"?0x6b7f8c:0x8d99a6));
     reef.position.set(x,0.55,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
   if((n.terrain==="sea"||n.terrain==="river")&&!waterMats137.length) for(let i=0;i<7;i++){ const w=new THREE.Mesh(new THREE.TorusGeometry(2.2+rnd()*2,0.13,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0xffffff}));
     w.rotation.x=Math.PI/2; w.position.set(-16+i*5.2,0.16,(n.terrain==="sea"?1.5:-3)-rnd()*7); scene.add(w); waves113.push(w); }
-  for(let i=0;i<8;i++){ const x=(i%2?1:-1)*(6.5+rnd()*6); let z=-14+rnd()*20;
-    if(n.terrain==="sea") z=Math.max(7,z); if(n.terrain==="river") z=Math.max(z,5+Math.abs(x)*0.37);
-    const trunk2=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.32,2.6,7),toonMaterial(0x7a4a2b));
-    trunk2.position.set(x,1.3,z); trunk2.rotation.z=(rnd()-0.5)*0.35; scene.add(outlined112(trunk2,1.05));
-    for(const off of [0,Math.PI/2]){ const crown2=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),
-      new THREE.MeshBasicMaterial({map:leafCardTexture(n.terrain==="snow"?0xdff2ff:0x1e7a43,2),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
-      crown2.position.set(x,3.0,z); crown2.rotation.y=off+rnd()*3; scene.add(crown2); } } // v125近景樹冠葉團貼片
+  for(let i=0;i<6;i++){
+    const sd=i%2?1:-1;
+    const x=sd*(5.6+rnd()*6.2);
+    let z=n.terrain==="sea"?(7.2+rnd()*9.5):(-12+rnd()*20);
+    if(n.terrain==="river") z=Math.max(z,5.4+Math.abs(x)*0.37);
+    if(n.terrain==="sea"||n.terrain==="desert"){
+      const palm=buildPalmTree137(0.88+rnd()*0.32,1.25+rnd()*0.65,sd>0?Math.PI+0.4:-0.4,rnd()*10);
+      palm.group.position.set(x,0,z); scene.add(palm.group); addSway137(palm,rnd()*6.28);
+      const bush=buildCoastalBush137(n.terrain,0.82+rnd()*0.35,rnd()*10);
+      bush.group.position.set(x-sd*1.15,0,z+0.8); scene.add(bush.group); addSway137(bush,rnd()*6.28);
+    } else {
+      const tree=buildBroadleafTree137(n.terrain,0.88+rnd()*0.32,rnd()*10);
+      tree.group.position.set(x,0,z); scene.add(tree.group); addSway137(tree,rnd()*6.28);
+    }
+  }
   wild104.waves113=waves113;
   const hero=buildSculptedHero137();
   hero.position.set(0,0,14); scene.add(hero);
@@ -2030,6 +2390,11 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const t137=now*0.001;
     if(skyDome137.material?.uniforms?.uTime) skyDome137.material.uniforms.uTime.value=t137;
     for(const wm of waterMats137) wm.uniforms.uTime.value=t137;
+    for(let i=0;i<swayProps137.length;i++){
+      const sp=swayProps137[i];
+      sp.obj.rotation.z=sp.obj.userData.bRz137+Math.sin(t137*1.35+sp.phase)*sp.amp;
+      sp.obj.rotation.x=sp.obj.userData.bRx137+Math.cos(t137*1.02+sp.phase*1.3)*sp.amp*0.52;
+    }
     if(sun.castShadow){
       sun.target.position.set(hero.position.x,0,hero.position.z-4);
       sun.position.set(hero.position.x+SUN_DIR.x*34,SUN_DIR.y*34+8,hero.position.z-4+SUN_DIR.z*34);
