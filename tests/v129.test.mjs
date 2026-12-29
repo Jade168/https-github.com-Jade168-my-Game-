@@ -10,5 +10,5 @@ test("v129獸唔貼身遮主角",()=>{
  assert.match(s,/hero\.position\.x-2\.0,tz117=hero\.position\.z-3\.4/);
  assert.match(s,/plate131\.scale\.set\(2\.0,0\.5,1\)/);});
 test("v129版本",()=>{
- assert.match(read("index.html"),/>v132<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-132-inframe/);});
+ assert.match(read("index.html"),/>v133<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-133-npc-seabird/);});
