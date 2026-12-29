@@ -2,7 +2,7 @@ import test from "node:test"; import assert from "node:assert/strict"; import {r
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 test("v121 GSAP core本地載入唔靠CDN",()=>{
  const h=read("index.html");
- assert.match(h,/>v139<\/span>/);
+ assert.match(h,/>v140<\/span>/);
  assert.match(h,/vendor\/gsap\.min\.js/); assert.match(h,/js\/fx121\.js/);
  assert.doesNotMatch(h,/cdn.*gsap|gsap.*cdn/i);
  assert.ok(statSync(new URL("../vendor/gsap.min.js",import.meta.url)).size<80000);});
@@ -16,5 +16,5 @@ test("v121只接事件級彈跳唔改AENO",()=>{
  assert.match(s,/AenoFX121\?\.celebrate\(box\.querySelector\("\.arenaSettleCard78"\)\)/);
  assert.match(s,/普通0\.0015\/精英0\.015\/獸王0\.075/);});
 test("v121快取包含GSAP同封裝",()=>{
- const s=read("sw.js"); assert.match(s,/aeno-v3-139-hunt-visual/);
+ const s=read("sw.js"); assert.match(s,/aeno-v3-140-hunt-sunset/);
  assert.match(s,/vendor\/gsap\.min\.js/); assert.match(s,/js\/fx121\.js/);});

@@ -8,21 +8,21 @@ test("v139轉發v137函數齊全且真接駁狩獵場", () => {
   for (const fn of ["softShadowTex137","isSoftwareGl137","makeSkyEnv137","makeEnhancedSky137","makeTerrainGroundMat137","makeWaterMat137","buildSculptedHero137"]) {
     assert.match(s, new RegExp("function " + fn + "\\("), fn + "定義");
   }
-  assert.match(s, /makeEnhancedSky137\(skyTop136\.getHex\(\),skyMid137\.getHex\(\),horizon136\.getHex\(\),SUN_DIR,PALETTE\.sun\)/);
+  assert.match(s, /makeEnhancedSky137\(skyTop136\.getHex\(\),skyMid137\.getHex\(\),horizon136\.getHex\(\),SUN140,SUN_COL140\)/);
   assert.match(s, /makeSkyEnv137\(renderer,skyTop136\.getHex\(\)/);
   assert.match(s, /scene\.environment=env137\.texture/);
   assert.match(s, /makeTerrainGroundMat137\(n\.terrain,T\.ground/);
   assert.match(s, /const r0=\(baseHex>>16\)&255/);
-  assert.match(s, /water137\(120,17,0,-3.5,true,0\.35\)/);
-  assert.match(s, /water137\(120,58,0,-19,false\)/);
+  assert.match(s, /water137\(140,19,0,-3.5,true,0\.35\)/);
+  assert.match(s, /water137\(160,84,0,-32,false\)/);
   assert.match(s, /const hero=buildSculptedHero137\(\)/);
 });
 
 test("v139軟件渲染降級唔誤判真機", () => {
   assert.match(s, /SwiftShader\|llvmpipe/);
   assert.match(s, /renderer\.setPixelRatio\(soft137\?1:Math\.min\(1\.25/);
-  assert.match(s, /if\(soft137\)\{\s*scene\.add\(makeSkyColors136/);
-  assert.match(s, /soft137\?toonMaterial\(T\.ground\)/);
+  assert.doesNotMatch(s, /if\(soft137\)\{\s*scene\.add\(makeSkyColors136/);
+  assert.doesNotMatch(s, /soft137\?toonMaterial\(T\.ground\)/);
 });
 
 test("v139天空水uTime每幀更新兼返程唔凍結", () => {
@@ -70,6 +70,6 @@ test("v139新碼註解唔藏程式", () => {
 });
 
 test("v139版本", () => {
-  assert.match(read("index.html"), />v139<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-139-hunt-visual/);
+  assert.match(read("index.html"), />v140<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-140-hunt-sunset/);
 });

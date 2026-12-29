@@ -500,6 +500,21 @@ function makeSkyEnv137(renderer,topHex,midHex,botHex,sunHex){
     return rt;
   }catch{ return null; }
 }
+// v140狩獵專用夕陽方向:鏡頭望北,太陽要喺畫面內右上先有圓盤光暈同水面反光路
+// 方位北偏東10度仰角7度,主城SUN_DIR正東唔郁
+const SUN140=new THREE.Vector3(0.172,0.122,-0.978).normalize();
+const SUN_COL140=0xffb066;
+// v140各地形夕陽色板:深藍天頂暖橙地平線,霧同地平線同色造深度唔洗白
+const ENV140={
+  sea:{top:0x16306e,mid:0xd94f63,horizon:0xffb36b,fog:0xf0a268},
+  river:{top:0x1a3870,mid:0xd95f63,horizon:0xffc07a,fog:0xe8a06e},
+  forest:{top:0x142c5e,mid:0xc74f5e,horizon:0xffa95e,fog:0xd98a5e},
+  mountain:{top:0x22386e,mid:0xcf6a68,horizon:0xffb877,fog:0xe09a6c},
+  desert:{top:0x2a3f7d,mid:0xe07a52,horizon:0xffc478,fog:0xeda96a},
+  volcano:{top:0x2a2450,mid:0xb84a4a,horizon:0xff8a4a,fog:0xc06a4e},
+  snow:{top:0x2c4a86,mid:0xd98a8a,horizon:0xffcf9a,fog:0xeab088},
+  grass:{top:0x1f4076,mid:0xd96a63,horizon:0xffb96e,fog:0xe29a64}
+};
 function makeEnhancedSky137(topHex,midHex,horizonHex,sunDir,sunCol){
   const mat=new THREE.ShaderMaterial({
     uniforms:{
@@ -532,22 +547,30 @@ function makeEnhancedSky137(topHex,midHex,horizonHex,sunDir,sunCol){
       void main(){
         vec3 d=normalize(vDir);
         float y=clamp(d.y,0.0,1.0);
-        vec3 col=mix(uHorizon,uMid,smoothstep(0.0,0.12,y));
-        col=mix(col,uTop,smoothstep(0.08,0.45,y));
+        vec3 col=mix(uHorizon,uMid,smoothstep(0.0,0.025,y));
+        col=mix(col,uTop,smoothstep(0.015,0.075,y));
         float sunDot=max(dot(d,normalize(uSunDir)),0.0);
-        float halo=pow(sunDot,10.0)*0.24+pow(sunDot,64.0)*0.38;
-        float disc=smoothstep(0.9965,0.9992,sunDot);
-        col+=uSunCol*halo+vec3(1.0,0.98,0.92)*disc*1.15;
+        float halo=pow(sunDot,8.0)*0.20+pow(sunDot,48.0)*0.55;
+        float disc=smoothstep(0.9982,0.9993,sunDot);
+        col+=uSunCol*halo+vec3(1.0,0.94,0.82)*disc*1.25;
         if(d.y>0.03){
           vec2 cuv=d.xz/(d.y+0.19)*1.35+vec2(uTime*0.012,-uTime*0.005);
           float cl=fbm137(cuv);
           float cl2=fbm137(cuv*1.9-vec2(uTime*0.018,2.1));
-          float mask=smoothstep(0.46,0.78,cl*0.7+cl2*0.3)*smoothstep(0.03,0.18,y)*(1.0-smoothstep(0.75,0.98,y));
-          vec3 cloudLight=mix(vec3(0.84,0.89,0.98),vec3(1.0,0.96,0.88),0.45+0.55*sunDot);
-          col=mix(col,cloudLight,mask*0.58);
+          float mask=smoothstep(0.55,0.85,cl*0.7+cl2*0.3)*smoothstep(0.03,0.18,y)*(1.0-smoothstep(0.75,0.98,y));
+          vec3 cloudLight=mix(vec3(0.42,0.36,0.62),vec3(1.0,0.85,0.72),0.25+0.75*sunDot);
+          col=mix(col,cloudLight,mask*0.32);
         }
-        float band=1.0-smoothstep(0.0,0.11,abs(d.y));
-        col=mix(col,uHorizon,band*0.42);
+        float band=1.0-smoothstep(0.0,0.05,abs(d.y));
+        col=mix(col,uHorizon,band*0.30);
+        float az140=atan(d.x,-d.z);
+        float north140=smoothstep(1.35,0.55,abs(az140));
+        float ridgeFar140=0.052+0.026*abs(sin(az140*4.0+1.3))+0.014*abs(sin(az140*9.0));
+        float mtnFar140=smoothstep(ridgeFar140,ridgeFar140-0.010,d.y)*smoothstep(-0.02,0.008,d.y)*north140;
+        col=mix(col,vec3(0.29,0.31,0.49),mtnFar140*0.82);
+        float ridgeNear140=0.026+0.018*abs(sin(az140*6.0+4.0))+0.009*abs(sin(az140*13.0+2.0));
+        float mtnNear140=smoothstep(ridgeNear140,ridgeNear140-0.008,d.y)*smoothstep(-0.02,0.006,d.y)*north140;
+        col=mix(col,vec3(0.16,0.18,0.34),mtnNear140*0.92);
         gl_FragColor=vec4(col,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -635,8 +658,8 @@ function makeWaterMat137(isRiver,horizonHex,sunDir,sunCol){
   return new THREE.ShaderMaterial({
     uniforms:{
       uTime:{value:0},
-      uShallow:{value:new THREE.Color(isRiver?0x35b6c9:0x2fb9d8)},
-      uDeep:{value:new THREE.Color(isRiver?0x166b96:0x0f5f9e)},
+      uShallow:{value:new THREE.Color(isRiver?0x0e5a6e:0x0e6a84)},
+      uDeep:{value:new THREE.Color(isRiver?0x0a2c4a:0x082f52)},
       uSky:{value:new THREE.Color(horizonHex)},
       uSunDir:{value:sunDir.clone().normalize()},
       uSunCol:{value:new THREE.Color(sunCol)}
@@ -668,13 +691,16 @@ function makeWaterMat137(isRiver,horizonHex,sunDir,sunCol){
         float rip=r1*0.55+r2*0.45;
         vec3 base=mix(uShallow,uDeep,smoothstep(0.06,0.72,depthT));
         base=mix(base,uShallow*1.2,smoothstep(0.58,0.88,rip)*0.22);
-        vec3 n=normalize(vec3((r1-0.5)*0.22,1.0,(r2-0.5)*0.22));
+        vec3 n=normalize(vec3((r1-0.5)*0.38,1.0,(r2-0.5)*0.38));
         vec3 viewDir=normalize(cameraPosition-vWorld);
         float fres=pow(1.0-max(dot(viewDir,n),0.0),3.2);
-        vec3 col=mix(base,uSky*1.02,clamp(fres*0.45,0.0,0.45));
+        vec3 col=mix(base,uSky,clamp(fres*0.08,0.0,0.08));
         vec3 halfV=normalize(normalize(uSunDir)+viewDir);
-        float spec=pow(max(dot(n,halfV),0.0),96.0);
-        col+=uSunCol*spec*0.8;
+        float glint140=max(dot(n,halfV),0.0);
+        float spec=pow(glint140,180.0)*3.2+pow(glint140,24.0)*0.22;
+        float path140=exp(-pow((vWorld.x-2.0)/7.0,2.0));
+        spec+=path140*smoothstep(0.62,0.95,rip)*0.38;
+        col+=vec3(1.0,0.52,0.18)*spec;
         float shoreWave=sin(vWorld.x*0.22+uTime*1.2)*0.02+sin(vWorld.x*0.53-uTime*1.7)*0.012;
         float nearEdge=1.0-vUv.y+shoreWave;
         float foamBand=smoothstep(0.84,0.96,nearEdge)*(0.55+0.45*noiseW(vec2(vWorld.x*0.55,uTime*0.6)));
@@ -682,8 +708,8 @@ function makeWaterMat137(isRiver,horizonHex,sunDir,sunCol){
         float shoreAlpha=smoothstep(0.0,0.08,vUv.y);
         col=mix(col,vec3(0.95,0.99,1.0),clamp(foamBand*0.62+crest,0.0,0.9));
         float distFade=1.0-smoothstep(28.0,78.0,length(vWorld.xz-cameraPosition.xz));
-        col=mix(uSky,col,mix(0.18,1.0,distFade));
-        gl_FragColor=vec4(col,clamp(mix(0.78,0.96,shoreAlpha),0.0,0.98)*smoothstep(0.0,0.045,vUv.y));
+        col=mix(uSky,col,mix(0.82,1.0,distFade));
+        gl_FragColor=vec4(col,clamp(mix(0.94,0.99,shoreAlpha),0.0,0.99)*smoothstep(0.0,0.045,vUv.y));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -1707,13 +1733,13 @@ function wildPick113(){ huntPick125(); } // 舊入口名保留,統一四卡選�
 btnHunt108.onclick=huntPick125; // v125撳狩獵先揀目的地四卡
 function camera139(hero139,camera139obj,king139){
   const tx139=hero139.position.x+(king139?-1.2:0.55);
-  const ty139=king139?6.2:4.6;
+  const ty139=king139?6.2:4.0;
   const tz139=hero139.position.z+(king139?12.8:9.8);
   if(!wild104.cam139) wild104.cam139={x:tx139,y:ty139,z:tz139};
   const c139=wild104.cam139;
   c139.x+=(tx139-c139.x)*0.18; c139.y+=(ty139-c139.y)*0.18; c139.z+=(tz139-c139.z)*0.18;
   camera139obj.position.set(c139.x,c139.y,c139.z);
-  camera139obj.lookAt(tx139,king139?1.2:1.35,hero139.position.z-(king139?4.2:3.2));
+  camera139obj.lookAt(tx139,king139?1.2:1.45,hero139.position.z-(king139?4.2:4.0));
 }
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
@@ -1732,45 +1758,44 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   // v136光影第一階段:接返主城嗰套ACES電影色調+曝光,唔再入狩獵場跌一級
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=0.88;
+  renderer.toneMappingExposure=1.0;
   if(!soft137){ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; }
   wrap.prepend(renderer.domElement);
   // v136 CSS暗角:四邊壓暗集中視線,pointer-events none唔擋掣
   const vig136=document.createElement("div");
-  vig136.style.cssText="position:fixed;inset:0;z-index:71;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(24,12,44,.42) 100%)";
+  vig136.style.cssText="position:fixed;inset:0;z-index:71;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(24,12,44,.24) 100%)";
   wrap.appendChild(vig136);
   const scene=new THREE.Scene();
   // v136霧色=地平線色(地形霧混暖奶油),霧拉近25-85真生效造深度,場半徑60遠景溶入地平線
-  const horizon136=new THREE.Color(T.fog).lerp(new THREE.Color(0xffe7bd),0.15);
+  const env140=ENV140[n.terrain]||ENV140.grass;
+  const horizon136=new THREE.Color(env140.horizon);
   scene.background=horizon136.clone();
-  scene.fog=new THREE.Fog(horizon136.getHex(),30,95);
+  scene.fog=new THREE.Fog(env140.fog,38,110);
   const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,300);
   // v136漸變天空穹頂借主城makeSky shader:天頂地形天色加深,底部地平線色
-  const skyTop136=new THREE.Color(T.sky).lerp(new THREE.Color(0x1f63d8),0.55);
-  const skyMid137=new THREE.Color(T.sky).lerp(horizon136,0.10);
+  const skyTop136=new THREE.Color(env140.top);
+  const skyMid137=new THREE.Color(env140.mid);
   const fx137={skyMat:null,waterMats:[],envRT:null,groundMat:null,start:performance.now()};
-  if(soft137){
-    scene.add(makeSkyColors136(skyTop136.getHex(),horizon136.getHex()));
-  }else{
-    const sky137=makeEnhancedSky137(skyTop136.getHex(),skyMid137.getHex(),horizon136.getHex(),SUN_DIR,PALETTE.sun);
-    fx137.skyMat=sky137.material;
-    scene.add(sky137);
-    const env137=makeSkyEnv137(renderer,skyTop136.getHex(),skyMid137.getHex(),horizon136.getHex(),PALETTE.sun);
+  const sky137=makeEnhancedSky137(skyTop136.getHex(),skyMid137.getHex(),horizon136.getHex(),SUN140,SUN_COL140);
+  fx137.skyMat=sky137.material;
+  scene.add(sky137);
+  if(!soft137){
+    const env137=makeSkyEnv137(renderer,skyTop136.getHex(),skyMid137.getHex(),horizon136.getHex(),SUN_COL140);
     if(env137){ scene.environment=env137.texture; fx137.envRT=env137; }
   }
   wild104.fx137=fx137;
   // v136主城色板光:粉藍天光+地形地面反光,暖斜陽16度側光,粉紅rim補光
-  scene.add(new THREE.HemisphereLight(PALETTE.hemiSky,T.ground,1.25));
-  const sun=new THREE.DirectionalLight(PALETTE.sun,3.0);
-  sun.position.set(SUN_DIR.x*40,SUN_DIR.y*40,SUN_DIR.z*40);
+  scene.add(new THREE.HemisphereLight(0x8fa3d8,0x6a4a3a,0.78));
+  const sun=new THREE.DirectionalLight(SUN_COL140,3.2);
+  sun.position.set(SUN140.x*40,SUN140.y*40,SUN140.z*40);
   if(!soft137){ sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
-    sun.shadow.camera.left=-17; sun.shadow.camera.right=17; sun.shadow.camera.top=17; sun.shadow.camera.bottom=-17;
+    sun.shadow.camera.left=-15; sun.shadow.camera.right=15; sun.shadow.camera.top=15; sun.shadow.camera.bottom=-15;
     sun.shadow.camera.near=5; sun.shadow.camera.far=90; sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03; }
   scene.add(sun); scene.add(sun.target); fx137.sun139=sun;
-  const rim136=new THREE.DirectionalLight(PALETTE.rim,PALETTE.rimIntensity);
-  rim136.position.set(-14,8,-10);
+  const rim136=new THREE.DirectionalLight(0xffd9b8,0.35);
+  rim136.position.set(-6,7,18);
   scene.add(rim136);
-  const groundMat137=soft137?toonMaterial(T.ground):makeTerrainGroundMat137(n.terrain,T.ground,Math.min(4,renderer.capabilities.getMaxAnisotropy()));
+  const groundMat137=makeTerrainGroundMat137(n.terrain,T.ground,Math.min(4,renderer.capabilities.getMaxAnisotropy()));
   fx137.groundMat=groundMat137;
   const ground=new THREE.Mesh(new THREE.CircleGeometry(60,40),groundMat137);
   ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
@@ -1803,27 +1828,33 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       if(crown2_125){ crown2_125.geometry.dispose(); }
     } else { trunk.castShadow=true; scene.add(trunk,crown); if(crown2_125)scene.add(crown2_125); }
   }
-  const rockCol139={forest:0x6f7d6a,river:0x7d8a7c,sea:0x8a9494,mountain:0x8d99a6,desert:0xc4a06a,volcano:0x5a4a44,snow:0xaec6d8,grass:0x7d8a6a}[n.terrain]||0x8d99a6;
+  const rockCol139={forest:0x55634f,river:0x5c6658,sea:0x4a4250,mountain:0x5d6a78,desert:0xa07c4e,volcano:0x453632,snow:0x8aa4ba,grass:0x5f6c50}[n.terrain]||0x5d6a78;
   const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),toonMaterial(n.ore?0xb07fe8:rockCol139),ROCK_N);
-  rocks.castShadow=true;
+  rocks.castShadow=true; rocks.receiveShadow=true;
   for(let i=0;i<ROCK_N;i++){ const a=rnd()*Math.PI*2, r=13+rnd()*26;
     const rs139=0.55+rnd()*(n.terrain==="mountain"?1.6:0.8);
-    dummy.position.set(Math.cos(a)*r,0.32,8-Math.abs(Math.sin(a))*r*0.85); dummy.scale.set(rs139,rs139*0.62,rs139); dummy.rotation.set(rnd(),rnd()*6.28,0);
+    const rz140=8-Math.abs(Math.sin(a))*r*0.85;
+    const ry140=(n.terrain==="sea"&&rz140<10)?0.02:0.30*rs139;
+    dummy.position.set(Math.cos(a)*r,ry140,rz140); dummy.scale.set(rs139,rs139*0.62,rs139); dummy.rotation.set(rnd(),rnd()*6.28,0);
     dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix); }
   scene.add(rocks);
   const flat=(geo,col,x,z,y=0.06)=>{ const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.88})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); scene.add(m); return m; };
   const water137=(w137,h137,x137,z137,isRiver137,rotZ137=0)=>{
-    if(soft137){ const m137=flat(new THREE.PlaneGeometry(w137,h137),isRiver137?0x2e9be6:0x1e9bd8,x137,z137); m137.rotation.z=rotZ137; return m137; }
-    const mat137=makeWaterMat137(isRiver137,skyMid137.getHex(),SUN_DIR,PALETTE.sun);
+    const mat137=makeWaterMat137(isRiver137,horizon136.getHex(),SUN140,SUN_COL140);
     fx137.waterMats.push(mat137);
     const m137=new THREE.Mesh(new THREE.PlaneGeometry(w137,h137,48,12),mat137);
     m137.rotation.x=-Math.PI/2; m137.rotation.z=rotZ137; m137.position.set(x137,0.06,z137); m137.renderOrder=1;
     scene.add(m137); return m137;
   };
-  if(n.terrain==="river"){ water137(120,17,0,-3.5,true,0.35);
-    for(let i=0;i<24;i++){ const fc139=flat(new THREE.CircleGeometry(0.5+rnd()*0.7,10),0x9be7ff,-50+rnd()*100,-10+rnd()*8,0.09); fc139.material.opacity=0.35; } }
-  if(n.terrain==="sea"){ water137(120,58,0,-19,false);
-    for(let i=0;i<20;i++){ const fc139=flat(new THREE.CircleGeometry(0.6+rnd(),10),0xffffff,-50+rnd()*100,-16-rnd()*34,0.09); fc139.material.opacity=0.3; } }
+  if(n.terrain==="river"){ water137(140,19,0,-3.5,true,0.35);
+    for(let i=0;i<24;i++){ const fc139=flat(new THREE.CircleGeometry(0.4+rnd()*0.5,10),0xffe8d0,-50+rnd()*100,-10+rnd()*8,0.09); fc139.material.opacity=0.18; } }
+  if(n.terrain==="sea"){ water137(160,84,0,-32,false);
+    for(let i=0;i<20;i++){ const fc139=flat(new THREE.CircleGeometry(0.4+rnd()*0.6,10),0xffe8d0,-50+rnd()*100,-16-rnd()*34,0.09); fc139.material.opacity=0.16; } }
+  if(n.terrain==="sea"||n.terrain==="river"){
+    const wet140=new THREE.Mesh(new THREE.PlaneGeometry(160,4.2),new THREE.MeshStandardMaterial({color:0x8a5a44,roughness:0.22,metalness:0.05,envMapIntensity:0.9,transparent:true,opacity:0.62}));
+    wet140.rotation.x=-Math.PI/2; wet140.rotation.z=n.terrain==="river"?0.35:0;
+    wet140.position.set(0,0.035,n.terrain==="sea"?11.6:7.6); wet140.receiveShadow=true; scene.add(wet140);
+  }
   if(n.terrain==="desert"){ for(let i=0;i<14;i++){ const d=new THREE.Mesh(new THREE.SphereGeometry(4+rnd()*6,12,8),toonMaterial(0xdcb36a));
       d.scale.y=0.22; const a=rnd()*6.28,r=16+rnd()*38; d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); scene.add(d); }
     flat(new THREE.CircleGeometry(6,24),0x2ec8d8,18,-14); }
@@ -1854,15 +1885,17 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const waves113=[];
   const patchCols139=n.terrain==="sea"||n.terrain==="desert"?[0xe8cf8a,0xd9b978,0xf7e6b8,0xc9a86a]:n.terrain==="snow"?[0xffffff,0xbfe4ff,0xdff2ff,0xaecdea]:[0x8fd06a,0x4c9a52,0xe8cf8a,0x2e7a43];
   for(let i=0;i<26;i++){ const x=-20+rnd()*40,z=n.terrain==="sea"?10.5+rnd()*8:n.terrain==="river"?6+rnd()*10:-14+rnd()*26; if(Math.abs(x)<2.5&&z>2)continue;
-    const patch=flat(new THREE.CircleGeometry(1+rnd()*2.2,12),patchCols139[i%4],x,z,0.045); patch.material.opacity=0.25; patch.scale.set(1.6,0.7,1); patch.rotation.z=rnd()*3; }
+    const patch=flat(new THREE.CircleGeometry(1+rnd()*2.2,12),patchCols139[i%4],x,z,0.045); patch.material.opacity=n.terrain==="sea"?0.05:0.12; patch.receiveShadow=true; patch.scale.set(1.6,0.7,1); patch.rotation.z=rnd()*3; }
   for(let i=0;i<26;i++){ const x=(i%2?1:-1)*(3.5+rnd()*15),z=-14+rnd()*25;
     for(const off of [0,Math.PI/2]){ const tuft=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),
       new THREE.MeshBasicMaterial({map:grassCardTexture(),color:n.terrain==="snow"?0xbfe4ff:n.terrain==="desert"?0xe8cf8a:0xffffff,alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
       tuft.position.set(x,0.7,z); tuft.rotation.y=off+rnd()*3; scene.add(tuft); } }
   for(let i=0;i<10;i++){ const x=(i%2?1:-1)*(6.5+rnd()*13),z=-13+rnd()*22;
     const reef=new THREE.Mesh(new THREE.OctahedronGeometry(0.55+rnd()*0.6),toonMaterial(rockCol139));
-    reef.scale.y=0.62; reef.castShadow=true;
-    reef.position.set(x,0.35,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
+    reef.scale.y=0.62; reef.castShadow=true; reef.receiveShadow=true;
+    reef.position.set(x,(n.terrain==="sea"&&z<10)?0.05:0.30,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05));
+    if(n.terrain==="sea"&&z<10){ const foam140=new THREE.Mesh(new THREE.RingGeometry(0.8,1.15,20),new THREE.MeshBasicMaterial({color:0xffe8d0,transparent:true,opacity:0.45,depthWrite:false}));
+      foam140.rotation.x=-Math.PI/2; foam140.position.set(x,0.09,z); scene.add(foam140); } }
   if(n.terrain==="sea"||n.terrain==="river") for(let i=0;i<9;i++){ const w=flat(new THREE.PlaneGeometry(3.2+rnd()*2.4,0.32),0xffffff,-18+i*4.5,0,0.1);
     w.position.z=n.terrain==="sea"?9.4-rnd()*1.6:-0.5-rnd()*7; w.material.opacity=0.4; waves113.push(w); }
   for(let i=0;i<8;i++){ const x=(i%2?1:-1)*(6.5+rnd()*6); let z=-14+rnd()*20;
@@ -1996,7 +2029,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
     camera139(hero,camera,!!wild104.beast?.king134);
     if(wild104.fx137?.sun139){ const sn139=wild104.fx137.sun139;
-      sn139.position.set(Math.round((hero.position.x+SUN_DIR.x*40)*2)/2,SUN_DIR.y*40,Math.round((hero.position.z+SUN_DIR.z*40)*2)/2);
+      sn139.position.set(Math.round((hero.position.x+SUN140.x*40)*2)/2,SUN140.y*40,Math.round((hero.position.z+SUN140.z*40)*2)/2);
       sn139.target.position.set(hero.position.x,0,hero.position.z); }
     (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.material.opacity=0.32+Math.sin(now/700+i*1.3)*0.1;});
     renderer.render(scene,camera); };
