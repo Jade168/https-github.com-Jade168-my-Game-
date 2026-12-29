@@ -7,13 +7,13 @@ const w = read("js/world3d.js");
 test("v136狩獵場接返主城光影:ACES+暖斜陽+rim", () => {
   assert.match(s, /renderer\.toneMapping=THREE\.ACESFilmicToneMapping/);
   assert.match(s, /renderer\.outputColorSpace=THREE\.SRGBColorSpace/);
-  assert.match(s, /new THREE\.DirectionalLight\(PALETTE\.sun,3\.2\)/);
+  assert.match(s, /new THREE\.DirectionalLight\(PALETTE\.sun,3\.0\)/);
   assert.match(s, /SUN_DIR\.x\*40,SUN_DIR\.y\*40/);
   assert.match(s, /rim136=new THREE\.DirectionalLight\(PALETTE\.rim/);
   assert.doesNotMatch(s, /sun\.position\.set\(30,45,20\)/);
 });
 test("v136霧拉近生效+地平線色+天空穹頂+暗角", () => {
-  assert.match(s, /new THREE\.Fog\(horizon136\.getHex\(\),25,85\)/);
+  assert.match(s, /new THREE\.Fog\(horizon136\.getHex\(\),30,95\)/);
   assert.doesNotMatch(s, /new THREE\.Fog\(T\.fog,58,150\)/);
   assert.match(s, /makeSkyColors136\(skyTop136\.getHex\(\),horizon136\.getHex\(\)\)/);
   assert.match(w, /export function makeSkyColors136/);
@@ -21,6 +21,6 @@ test("v136霧拉近生效+地平線色+天空穹頂+暗角", () => {
   assert.match(s, /pointer-events:none;background:radial-gradient/);
 });
 test("v136版本", () => {
-  assert.match(read("index.html"), />v138<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-138-hunt-visual/);
+  assert.match(read("index.html"), />v139<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-139-hunt-visual/);
 });

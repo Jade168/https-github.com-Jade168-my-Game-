@@ -532,10 +532,10 @@ function makeEnhancedSky137(topHex,midHex,horizonHex,sunDir,sunCol){
       void main(){
         vec3 d=normalize(vDir);
         float y=clamp(d.y,0.0,1.0);
-        vec3 col=mix(uHorizon,uMid,smoothstep(0.0,0.28,y));
-        col=mix(col,uTop,smoothstep(0.22,0.86,y));
+        vec3 col=mix(uHorizon,uMid,smoothstep(0.0,0.12,y));
+        col=mix(col,uTop,smoothstep(0.08,0.45,y));
         float sunDot=max(dot(d,normalize(uSunDir)),0.0);
-        float halo=pow(sunDot,10.0)*0.36+pow(sunDot,64.0)*0.55;
+        float halo=pow(sunDot,10.0)*0.24+pow(sunDot,64.0)*0.38;
         float disc=smoothstep(0.9965,0.9992,sunDot);
         col+=uSunCol*halo+vec3(1.0,0.98,0.92)*disc*1.15;
         if(d.y>0.03){
@@ -544,11 +544,13 @@ function makeEnhancedSky137(topHex,midHex,horizonHex,sunDir,sunCol){
           float cl2=fbm137(cuv*1.9-vec2(uTime*0.018,2.1));
           float mask=smoothstep(0.46,0.78,cl*0.7+cl2*0.3)*smoothstep(0.03,0.18,y)*(1.0-smoothstep(0.75,0.98,y));
           vec3 cloudLight=mix(vec3(0.84,0.89,0.98),vec3(1.0,0.96,0.88),0.45+0.55*sunDot);
-          col=mix(col,cloudLight,mask*0.68);
+          col=mix(col,cloudLight,mask*0.58);
         }
         float band=1.0-smoothstep(0.0,0.11,abs(d.y));
-        col=mix(col,uHorizon*1.04,band*0.42);
+        col=mix(col,uHorizon,band*0.42);
         gl_FragColor=vec4(col,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
     side:THREE.BackSide,
     depthWrite:false,
@@ -584,8 +586,8 @@ function makeTerrainGroundMat137(terrain,baseHex,maxAniso=4){
       bx.fillRect(0,y,W,3);
     }
     for(let i=0;i<1800;i++){
-      const x=rnd()*W, y=rnd()*H, sz=1+rnd()*2.2, d=(rnd()-0.5)*34;
-      ax.fillStyle=tint(d,Math.round(d*0.92),Math.round(d*0.75),0.42);
+      const x=rnd()*W, y=rnd()*H, sz=1+rnd()*2.6, d=(rnd()-0.5)*50;
+      ax.fillStyle=tint(d,Math.round(d*0.92),Math.round(d*0.75),0.55);
       ax.fillRect(x,y,sz,sz);
       const bv=Math.max(40,Math.min(220,128+d*1.8));
       bx.fillStyle=`rgb(${bv},${bv},${bv})`; bx.fillRect(x,y,sz,sz);
@@ -599,26 +601,26 @@ function makeTerrainGroundMat137(terrain,baseHex,maxAniso=4){
     }
   } else {
     for(let i=0;i<420;i++){
-      const x=rnd()*W, y=rnd()*H, r=14+rnd()*38, d=(rnd()-0.48)*26;
+      const x=rnd()*W, y=rnd()*H, r=14+rnd()*38, d=(rnd()-0.48)*48;
       const gr=ax.createRadialGradient(x,y,2,x,y,r);
-      gr.addColorStop(0,tint(d,Math.round(d*1.05),Math.round(d*0.75),0.26));
+      gr.addColorStop(0,tint(d,Math.round(d*1.05),Math.round(d*0.75),0.42));
       gr.addColorStop(1,tint(0,0,0,0));
       ax.fillStyle=gr; ax.fillRect(x-r,y-r,r*2,r*2);
       const bv=Math.max(60,Math.min(200,128+d*1.4));
       bx.fillStyle=`rgba(${bv},${bv},${bv},0.2)`; bx.beginPath(); bx.arc(x,y,r*0.55,0,Math.PI*2); bx.fill();
     }
     for(let i=0;i<1600;i++){
-      const x=rnd()*W, y=rnd()*H, len=3+rnd()*7, d=(rnd()-0.45)*36;
-      ax.strokeStyle=tint(d,Math.round(d*1.12),Math.round(d*0.7),0.36);
-      ax.lineWidth=1+rnd()*1.3;
+      const x=rnd()*W, y=rnd()*H, len=5+rnd()*9, d=(rnd()-0.45)*54;
+      ax.strokeStyle=tint(d,Math.round(d*1.12),Math.round(d*0.7),0.52);
+      ax.lineWidth=1.4+rnd()*1.6;
       ax.beginPath(); ax.moveTo(x,y); ax.lineTo(x+(rnd()-0.5)*4,y-len); ax.stroke();
     }
   }
   const map=new THREE.CanvasTexture(ac);
-  map.wrapS=map.wrapT=THREE.RepeatWrapping; map.repeat.set(9,9);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping; map.repeat.set(16,16);
   map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=maxAniso;
   const bump=new THREE.CanvasTexture(bc);
-  bump.wrapS=bump.wrapT=THREE.RepeatWrapping; bump.repeat.set(9,9);
+  bump.wrapS=bump.wrapT=THREE.RepeatWrapping; bump.repeat.set(16,16);
   bump.anisotropy=maxAniso;
   return new THREE.MeshStandardMaterial({
     map,
@@ -626,15 +628,15 @@ function makeTerrainGroundMat137(terrain,baseHex,maxAniso=4){
     bumpScale:terrain==="sea"||terrain==="desert"?0.12:0.16,
     roughness:terrain==="snow"?0.72:terrain==="sea"?0.86:0.9,
     metalness:0.0,
-    envMapIntensity:terrain==="snow"?0.8:0.45
+    envMapIntensity:terrain==="snow"?0.55:0.3
   });
 }
 function makeWaterMat137(isRiver,horizonHex,sunDir,sunCol){
   return new THREE.ShaderMaterial({
     uniforms:{
       uTime:{value:0},
-      uShallow:{value:new THREE.Color(isRiver?0x49c6cf:0x41c4d8)},
-      uDeep:{value:new THREE.Color(isRiver?0x1f7ca8:0x145d9b)},
+      uShallow:{value:new THREE.Color(isRiver?0x35b6c9:0x2fb9d8)},
+      uDeep:{value:new THREE.Color(isRiver?0x166b96:0x0f5f9e)},
       uSky:{value:new THREE.Color(horizonHex)},
       uSunDir:{value:sunDir.clone().normalize()},
       uSunCol:{value:new THREE.Color(sunCol)}
@@ -669,19 +671,21 @@ function makeWaterMat137(isRiver,horizonHex,sunDir,sunCol){
         vec3 n=normalize(vec3((r1-0.5)*0.22,1.0,(r2-0.5)*0.22));
         vec3 viewDir=normalize(cameraPosition-vWorld);
         float fres=pow(1.0-max(dot(viewDir,n),0.0),3.2);
-        vec3 col=mix(base,uSky*1.02,clamp(fres*0.72,0.0,0.72));
+        vec3 col=mix(base,uSky*1.02,clamp(fres*0.45,0.0,0.45));
         vec3 halfV=normalize(normalize(uSunDir)+viewDir);
         float spec=pow(max(dot(n,halfV),0.0),96.0);
-        col+=uSunCol*spec*1.25;
+        col+=uSunCol*spec*0.8;
         float shoreWave=sin(vWorld.x*0.22+uTime*1.2)*0.02+sin(vWorld.x*0.53-uTime*1.7)*0.012;
         float nearEdge=1.0-vUv.y+shoreWave;
         float foamBand=smoothstep(0.84,0.96,nearEdge)*(0.55+0.45*noiseW(vec2(vWorld.x*0.55,uTime*0.6)));
         float crest=smoothstep(0.76,0.93,rip)*smoothstep(0.22,0.78,depthT)*0.24;
         float shoreAlpha=smoothstep(0.0,0.08,vUv.y);
-        col=mix(col,vec3(0.95,0.99,1.0),clamp(foamBand*0.82+crest,0.0,0.9));
+        col=mix(col,vec3(0.95,0.99,1.0),clamp(foamBand*0.62+crest,0.0,0.9));
         float distFade=1.0-smoothstep(28.0,78.0,length(vWorld.xz-cameraPosition.xz));
-        col=mix(uSky,col,mix(0.35,1.0,distFade));
+        col=mix(uSky,col,mix(0.18,1.0,distFade));
         gl_FragColor=vec4(col,clamp(mix(0.78,0.96,shoreAlpha),0.0,0.98)*smoothstep(0.0,0.045,vUv.y));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
     transparent:true,
     depthWrite:false,
@@ -700,39 +704,39 @@ function buildSculptedHero137(){
   const eyeMat=new THREE.MeshStandardMaterial({color:0x2843a8,roughness:0.12,metalness:0.1});
   const whiteMat=new THREE.MeshBasicMaterial({color:0xffffff});
   const coatPts=[
-    new THREE.Vector2(0.0,0.0),new THREE.Vector2(0.68,0.0),new THREE.Vector2(0.64,0.12),
-    new THREE.Vector2(0.56,0.42),new THREE.Vector2(0.45,0.74),new THREE.Vector2(0.32,1.02),
+    new THREE.Vector2(0.0,0.0),new THREE.Vector2(0.54,0.0),new THREE.Vector2(0.52,0.12),
+    new THREE.Vector2(0.46,0.42),new THREE.Vector2(0.38,0.74),new THREE.Vector2(0.30,1.02),
     new THREE.Vector2(0.34,1.26),new THREE.Vector2(0.24,1.42),new THREE.Vector2(0.14,1.48),new THREE.Vector2(0.0,1.48)
   ];
   const coat=new THREE.Mesh(new THREE.LatheGeometry(coatPts,22),coatMat);
-  coat.position.y=0.14; coat.castShadow=true; coat.receiveShadow=true;
+  coat.position.y=0.22; coat.castShadow=true; coat.receiveShadow=true;
   hero.add(coat); hero.userData.coat126=coat;
-  const hem=new THREE.Mesh(new THREE.TorusGeometry(0.64,0.045,8,24),trimMat);
-  hem.rotation.x=Math.PI/2; hem.position.y=0.22; hem.castShadow=true; hero.add(hem);
-  const goldHem=new THREE.Mesh(new THREE.TorusGeometry(0.61,0.018,6,24),goldMat);
-  goldHem.rotation.x=Math.PI/2; goldHem.position.y=0.31; hero.add(goldHem);
+  const hem=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.045,8,24),trimMat);
+  hem.rotation.x=Math.PI/2; hem.position.y=0.30; hem.castShadow=true; hero.add(hem);
+  const goldHem=new THREE.Mesh(new THREE.TorusGeometry(0.50,0.018,6,24),goldMat);
+  goldHem.rotation.x=Math.PI/2; goldHem.position.y=0.39; hero.add(goldHem);
   const belt=new THREE.Mesh(new THREE.TorusGeometry(0.345,0.036,10,22),goldMat);
   belt.rotation.x=Math.PI/2; belt.position.y=1.16; hero.add(belt);
   const buckle=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.12,0.06),goldMat);
   buckle.position.set(0,1.16,0.35); hero.add(buckle);
   const capelet=new THREE.Mesh(new THREE.ConeGeometry(0.42,0.36,18),trimMat);
-  capelet.position.y=1.45; capelet.castShadow=true; hero.add(capelet);
+  capelet.position.y=1.45; capelet.scale.set(1.3,1,0.9); capelet.castShadow=true; hero.add(capelet);
   const collar=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.045,8,16),goldMat);
   collar.rotation.x=Math.PI/2; collar.position.y=1.59; hero.add(collar);
   for(const sx of [-1,1]){
     const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.105,0.58,6,12),coatMat);
-    arm.position.set(sx*0.44,1.25,0.06); arm.rotation.z=sx*0.42; arm.rotation.x=sx>0?-0.22:0;
+    arm.position.set(sx*0.50,1.25,0.06); arm.rotation.z=sx*0.42; arm.rotation.x=sx>0?-0.22:0;
     arm.castShadow=true; hero.add(arm);
     const cuff=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.025,6,12),goldMat);
-    cuff.position.set(sx*0.56,0.98,0.12); cuff.rotation.x=Math.PI/2; hero.add(cuff);
+    cuff.position.set(sx*0.62,0.98,0.12); cuff.rotation.x=Math.PI/2; hero.add(cuff);
     const hand=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),skinMat);
-    hand.position.set(sx*0.58,0.91,0.14); hero.add(hand);
+    hand.position.set(sx*0.64,0.91,0.14); hero.add(hand);
     const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.115,0.44,6,10),thighMat);
     leg.position.set(sx*0.18,0.34,0); leg.castShadow=true; hero.add(leg);
     const boot=new THREE.Mesh(new THREE.BoxGeometry(0.19,0.16,0.36),bootMat);
     boot.position.set(sx*0.18,0.08,0.07); boot.castShadow=true; hero.add(boot);
   }
-  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.1),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.9}));
+  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.1),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.5}));
   shadow.rotation.x=-Math.PI/2; shadow.position.y=0.025; shadow.renderOrder=2; hero.add(shadow);
   const head=new THREE.Group(); head.position.set(0,1.86,0);
   const skull=new THREE.Mesh(new THREE.SphereGeometry(0.285,20,16),skinMat);
@@ -755,17 +759,17 @@ function buildSculptedHero137(){
   ],16),hairMat);
   backHair.scale.set(1.05,1.0,0.58); backHair.position.set(0,-0.98,-0.22); backHair.castShadow=true; head.add(backHair);
   const bow=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.032,6,14),coatMat);
-  bow.position.set(0,0.22,-0.26); bow.rotation.x=0.35; head.add(bow);
+  bow.position.set(0,0.22,-0.26); bow.rotation.x=0.35; bow.scale.setScalar(1.5); head.add(bow);
   const clip=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.04,0.04),goldMat);
   clip.position.set(0.22,0.2,0.16); clip.rotation.z=-0.45; head.add(clip);
   hero.add(head); hero.userData.head112=head;
-  const gun=gun134(1.25); gun.position.set(0.68,1.3,0.38);
+  const gun=gun134(1.25); gun.position.set(0.8,1.3,0.18);
   gun.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   hero.add(gun); hero.userData.gun117=gun;
   return hero;
 }
 function beastShadow131(g){
-  const sh131=new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.5),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.88}));
+  const sh131=new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.5),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.55}));
   sh131.rotation.x=-Math.PI/2; sh131.position.y=0.025; sh131.renderOrder=2; g.add(sh131);
 }
 function animateBeast112(g,now,phase=0,moving=true){
@@ -1367,6 +1371,7 @@ function wildDispose104(){ cancelAnimationFrame(wild104.raf);
   if(wild104.fx137){
     if(wild104.scene) wild104.scene.environment=null;
     if(wild104.fx137.envRT) wild104.fx137.envRT.dispose();
+    if(wild104.fx137.sun139?.shadow) wild104.fx137.sun139.shadow.dispose();
     const gm137=wild104.fx137.groundMat;
     if(gm137){ if(gm137.map) gm137.map.dispose(); if(gm137.bumpMap) gm137.bumpMap.dispose(); }
     wild104.fx137=null;
@@ -1374,7 +1379,7 @@ function wildDispose104(){ cancelAnimationFrame(wild104.raf);
   if(wild104.scene) dispose131(wild104.scene);
   if(wild104.renderer){ try{wild104.renderer.dispose(); wild104.renderer.forceContextLoss?.();}catch{} wild104.renderer.domElement.remove(); } dispatchEvent(new Event("resize"));
   document.getElementById("wildWrap104")?.remove();
-  wild104={...wild104,open:false,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,busy:false,returning116:false};
+  wild104={...wild104,cam139:null,open:false,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,busy:false,returning116:false};
   if(wild104.keyHandler){removeEventListener("keydown",wild104.keyHandler);removeEventListener("keyup",wild104.keyHandler);}
   if(wild104.resizeHandler)removeEventListener("resize",wild104.resizeHandler);
   window.__aenoAdvOutside103=false; }
@@ -1406,12 +1411,12 @@ function wildHud104(){
   }
   el.dataset.state109=state109;
   el.innerHTML=`<span id="wildHudTop109">${top109}</span><br>`+
-    `<span id="wildHudMsg109" style="color:#ffd166">${wild104.msg||""}</span><br>`+
-    `<div id="wildNpc133" style="display:${wild104.npc133?"block":"none"};background:rgba(255,248,230,.96);color:#26324a;border:2px solid #ffd166;border-radius:12px;padding:7px 10px;margin:4px 0;font-size:16px;line-height:1.45;font-weight:700;text-align:left">${wild104.npc133?wild104.npc133+"  ▶":""}</div>`+
+    `<span id="wildHudMsg109" style="color:#ffd166;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${wild104.msg||""}</span>`+
+    `<div id="wildNpc133" style="display:${wild104.npc133?"block":"none"};background:rgba(255,248,230,.96);color:#26324a;border:2px solid #ffd166;border-radius:12px;padding:6px 9px;margin:4px 0;font-size:15px;line-height:1.4;font-weight:700;text-align:left">${wild104.npc133?wild104.npc133+"  ▶":""}</div>`+
     (wild104.beast?`<span id="wildHudBeast109">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104">🔫開槍</button>`+
       (wild104.beast.kind==="mystery"?`<button id="wildRecruit108">🍖請食招攬(材料-8)</button><button id="wildFlee104">放佢走</button>`:`<button id="wildFlee104">🏃逃走(跌一半負重)</button>`)
-      : near?`行到目標點自動處理緊… 返程撳右下🏠`
-      : `搖桿跟🎯目標行，隨時可返城唔卡死`);
+      : near?`行到目標點自動處理緊…`
+      : ``);
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onpointerdown=ev=>{ev.preventDefault();fn();};};
   on("#wildShoot104",wildShoot104);
   on("#wildRecruit108",wildRecruit108);
@@ -1700,16 +1705,26 @@ function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩�
   el.querySelector("#pickCancel113").onclick=()=>el.remove(); }
 function wildPick113(){ huntPick125(); } // 舊入口名保留,統一四卡選擇
 btnHunt108.onclick=huntPick125; // v125撳狩獵先揀目的地四卡
+function camera139(hero139,camera139obj,king139){
+  const tx139=hero139.position.x+(king139?-1.2:0.55);
+  const ty139=king139?6.2:4.6;
+  const tz139=hero139.position.z+(king139?12.8:9.8);
+  if(!wild104.cam139) wild104.cam139={x:tx139,y:ty139,z:tz139};
+  const c139=wild104.cam139;
+  c139.x+=(tx139-c139.x)*0.18; c139.y+=(ty139-c139.y)*0.18; c139.z+=(tz139-c139.z)*0.18;
+  camera139obj.position.set(c139.x,c139.y,c139.z);
+  camera139obj.lookAt(tx139,king139?1.2:1.35,hero139.position.z-(king139?4.2:3.2));
+}
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
   wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
-  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(48px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;font-size:16px;line-height:1.5;text-align:center;max-width:94vw;width:min(94vw,430px);box-sizing:border-box"></div>
+  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(8px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.78);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:7px 10px;font-size:14px;line-height:1.35;text-align:center;max-width:94vw;width:min(94vw,430px);box-sizing:border-box"></div>
   <div id="wildJoy104" style="position:fixed;left:18px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
   <div id="wildActions112" style="position:fixed;right:12px;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:1fr 1fr;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>
   <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button></div>
-  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;padding:10px 12px;min-width:82px;min-height:50px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
+  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;min-width:82px;min-height:48px;font-size:clamp(17px,5vw,20px);line-height:1.4;font-weight:800;padding:10px 14px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;margin:3px;min-height:44px;font-size:16px;line-height:1.4;font-weight:800;padding:8px 12px}</style>`;
   document.body.appendChild(wrap);
   const soft137=isSoftwareGl137();
   const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -1717,7 +1732,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   // v136光影第一階段:接返主城嗰套ACES電影色調+曝光,唔再入狩獵場跌一級
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.02;
+  renderer.toneMappingExposure=0.88;
+  if(!soft137){ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; }
   wrap.prepend(renderer.domElement);
   // v136 CSS暗角:四邊壓暗集中視線,pointer-events none唔擋掣
   const vig136=document.createElement("div");
@@ -1725,13 +1741,13 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   wrap.appendChild(vig136);
   const scene=new THREE.Scene();
   // v136霧色=地平線色(地形霧混暖奶油),霧拉近25-85真生效造深度,場半徑60遠景溶入地平線
-  const horizon136=new THREE.Color(T.fog).lerp(new THREE.Color(0xffe7bd),0.45);
+  const horizon136=new THREE.Color(T.fog).lerp(new THREE.Color(0xffe7bd),0.15);
   scene.background=horizon136.clone();
-  scene.fog=new THREE.Fog(horizon136.getHex(),25,85);
-  const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,300);
+  scene.fog=new THREE.Fog(horizon136.getHex(),30,95);
+  const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,300);
   // v136漸變天空穹頂借主城makeSky shader:天頂地形天色加深,底部地平線色
-  const skyTop136=new THREE.Color(T.sky).lerp(new THREE.Color(0x2e6fd8),0.35);
-  const skyMid137=new THREE.Color(T.sky).lerp(horizon136,0.5);
+  const skyTop136=new THREE.Color(T.sky).lerp(new THREE.Color(0x1f63d8),0.55);
+  const skyMid137=new THREE.Color(T.sky).lerp(horizon136,0.10);
   const fx137={skyMat:null,waterMats:[],envRT:null,groundMat:null,start:performance.now()};
   if(soft137){
     scene.add(makeSkyColors136(skyTop136.getHex(),horizon136.getHex()));
@@ -1744,10 +1760,13 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   }
   wild104.fx137=fx137;
   // v136主城色板光:粉藍天光+地形地面反光,暖斜陽16度側光,粉紅rim補光
-  scene.add(new THREE.HemisphereLight(PALETTE.hemiSky,T.ground,1.55));
-  const sun=new THREE.DirectionalLight(PALETTE.sun,3.2);
+  scene.add(new THREE.HemisphereLight(PALETTE.hemiSky,T.ground,1.25));
+  const sun=new THREE.DirectionalLight(PALETTE.sun,3.0);
   sun.position.set(SUN_DIR.x*40,SUN_DIR.y*40,SUN_DIR.z*40);
-  scene.add(sun);
+  if(!soft137){ sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+    sun.shadow.camera.left=-17; sun.shadow.camera.right=17; sun.shadow.camera.top=17; sun.shadow.camera.bottom=-17;
+    sun.shadow.camera.near=5; sun.shadow.camera.far=90; sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.03; }
+  scene.add(sun); scene.add(sun.target); fx137.sun139=sun;
   const rim136=new THREE.DirectionalLight(PALETTE.rim,PALETTE.rimIntensity);
   rim136.position.set(-14,8,-10);
   scene.add(rim136);
@@ -1767,7 +1786,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const crown=new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N);
     const crown2_125=n.terrain==="desert"?null:new THREE.InstancedMesh(crownGeo,crownMat125,TREE_N); // 交叉第二張,任何角度讀得出
     const tf131=[];
-    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=Math.cos(a)*r, z=n.terrain==="sea"?Math.max(7,6+Math.sin(a)*r*0.8):n.terrain==="river"?Math.max(6+Math.sin(a)*r*0.8,5+Math.abs(x)*0.37):6+Math.sin(a)*r*0.8, sc=0.45+rnd()*0.4;
+    for(let i=0;i<TREE_N;i++){ const a=rnd()*Math.PI*2, r=15+rnd()*28, x=n.terrain==="sea"?(i%2?1:-1)*(7+rnd()*14):Math.cos(a)*r, z=n.terrain==="sea"?4+rnd()*9:n.terrain==="river"?-(10+rnd()*20):8-Math.abs(Math.sin(a))*r*0.85, sc=0.45+rnd()*0.4;
       const rot131=rnd()*6.28; tf131.push({x,z,rot:rot131,sc});
       dummy.position.set(x,0.65*sc,z); dummy.scale.setScalar(sc); dummy.rotation.set(0,rot131,0); dummy.updateMatrix(); trunk.setMatrixAt(i,dummy.matrix);
       dummy.position.y=(n.terrain==="desert"?2.2:3.1)*sc; dummy.updateMatrix(); crown.setMatrixAt(i,dummy.matrix);
@@ -1779,29 +1798,32 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       if(pine131){ modelTrees131=[pine131];
         if(["grass","sea"].includes(n.terrain)){ const shrub131=makeInstanced83("shrub",tf131.filter((t,i)=>i%2).map(t=>({x:t.x,y:0,z:t.z,rot:t.rot,s:2.3*t.sc})),{ctx:"wild"});
           if(shrub131) modelTrees131.push(shrub131); } } }
-    if(modelTrees131){ modelTrees131.forEach(m=>{ m.traverse(o=>{o.frustumCulled=false;}); scene.add(m); });
+    if(modelTrees131){ modelTrees131.forEach(m=>{ m.traverse(o=>{o.frustumCulled=false; if(o.isMesh)o.castShadow=true;}); scene.add(m); });
       trunk.geometry.dispose(); trunk.material.dispose(); crown.geometry.dispose(); crown.material.dispose();
       if(crown2_125){ crown2_125.geometry.dispose(); }
-    } else { scene.add(trunk,crown); if(crown2_125)scene.add(crown2_125); }
+    } else { trunk.castShadow=true; scene.add(trunk,crown); if(crown2_125)scene.add(crown2_125); }
   }
-  const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),toonMaterial(n.ore?0xb07fe8:0x9aa3ad),ROCK_N);
+  const rockCol139={forest:0x6f7d6a,river:0x7d8a7c,sea:0x8a9494,mountain:0x8d99a6,desert:0xc4a06a,volcano:0x5a4a44,snow:0xaec6d8,grass:0x7d8a6a}[n.terrain]||0x8d99a6;
+  const rocks=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7),toonMaterial(n.ore?0xb07fe8:rockCol139),ROCK_N);
+  rocks.castShadow=true;
   for(let i=0;i<ROCK_N;i++){ const a=rnd()*Math.PI*2, r=13+rnd()*26;
-    dummy.position.set(Math.cos(a)*r,0.5,6+Math.sin(a)*r*0.8); dummy.scale.setScalar(0.55+rnd()*(n.terrain==="mountain"?1.6:0.8)); dummy.rotation.set(rnd(),rnd()*6.28,0);
+    const rs139=0.55+rnd()*(n.terrain==="mountain"?1.6:0.8);
+    dummy.position.set(Math.cos(a)*r,0.32,8-Math.abs(Math.sin(a))*r*0.85); dummy.scale.set(rs139,rs139*0.62,rs139); dummy.rotation.set(rnd(),rnd()*6.28,0);
     dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix); }
   scene.add(rocks);
   const flat=(geo,col,x,z,y=0.06)=>{ const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.88})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); scene.add(m); return m; };
   const water137=(w137,h137,x137,z137,isRiver137,rotZ137=0)=>{
     if(soft137){ const m137=flat(new THREE.PlaneGeometry(w137,h137),isRiver137?0x2e9be6:0x1e9bd8,x137,z137); m137.rotation.z=rotZ137; return m137; }
-    const mat137=makeWaterMat137(isRiver137,horizon136.getHex(),SUN_DIR,PALETTE.sun);
+    const mat137=makeWaterMat137(isRiver137,skyMid137.getHex(),SUN_DIR,PALETTE.sun);
     fx137.waterMats.push(mat137);
     const m137=new THREE.Mesh(new THREE.PlaneGeometry(w137,h137,48,12),mat137);
     m137.rotation.x=-Math.PI/2; m137.rotation.z=rotZ137; m137.position.set(x137,0.06,z137); m137.renderOrder=1;
     scene.add(m137); return m137;
   };
-  if(n.terrain==="river"){ water137(120,9,0,-6,true,0.35);
-    for(let i=0;i<24;i++) flat(new THREE.CircleGeometry(0.5+rnd()*0.7,10),0x9be7ff,-50+rnd()*100,-10+rnd()*8,0.09); }
-  if(n.terrain==="sea"){ water137(120,46,0,-20,false);
-    for(let i=0;i<20;i++) flat(new THREE.CircleGeometry(0.6+rnd(),10),0xffffff,-50+rnd()*100,-16-rnd()*34,0.09); }
+  if(n.terrain==="river"){ water137(120,17,0,-3.5,true,0.35);
+    for(let i=0;i<24;i++){ const fc139=flat(new THREE.CircleGeometry(0.5+rnd()*0.7,10),0x9be7ff,-50+rnd()*100,-10+rnd()*8,0.09); fc139.material.opacity=0.35; } }
+  if(n.terrain==="sea"){ water137(120,58,0,-19,false);
+    for(let i=0;i<20;i++){ const fc139=flat(new THREE.CircleGeometry(0.6+rnd(),10),0xffffff,-50+rnd()*100,-16-rnd()*34,0.09); fc139.material.opacity=0.3; } }
   if(n.terrain==="desert"){ for(let i=0;i<14;i++){ const d=new THREE.Mesh(new THREE.SphereGeometry(4+rnd()*6,12,8),toonMaterial(0xdcb36a));
       d.scale.y=0.22; const a=rnd()*6.28,r=16+rnd()*38; d.position.set(Math.cos(a)*r,0,Math.sin(a)*r); scene.add(d); }
     flat(new THREE.CircleGeometry(6,24),0x2ec8d8,18,-14); }
@@ -1830,33 +1852,35 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         bush.position.set(Math.cos(a)*r,bs*0.42,Math.sin(a)*r); bush.rotation.y=off+rnd()*3; scene.add(bush); } } } // v125灌木葉團貼片唔再波波
   // v113 近景保證入鏡:主角(0,14)望北,前方-14..12必有黑邊地貌/草/礁石/晶石,唔再藍黃兩色空場
   const waves113=[];
-  for(let i=0;i<26;i++){ const x=-20+rnd()*40,z=-12+rnd()*24; if(Math.abs(x)<2.5&&z>2)continue;
-    const patch=flat(new THREE.CircleGeometry(1+rnd()*2.2,12),[0xffffff,0x8fd06a,0xe8cf8a,0x7ec8e8][i%4],x,z,0.045); patch.material.opacity=0.35; }
-  for(let i=0;i<18;i++){ const x=(i%2?1:-1)*(4+rnd()*15),z=-12+rnd()*23;
-    for(const off of [0,Math.PI/2]){ const tuft=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
+  const patchCols139=n.terrain==="sea"||n.terrain==="desert"?[0xe8cf8a,0xd9b978,0xf7e6b8,0xc9a86a]:n.terrain==="snow"?[0xffffff,0xbfe4ff,0xdff2ff,0xaecdea]:[0x8fd06a,0x4c9a52,0xe8cf8a,0x2e7a43];
+  for(let i=0;i<26;i++){ const x=-20+rnd()*40,z=n.terrain==="sea"?10.5+rnd()*8:n.terrain==="river"?6+rnd()*10:-14+rnd()*26; if(Math.abs(x)<2.5&&z>2)continue;
+    const patch=flat(new THREE.CircleGeometry(1+rnd()*2.2,12),patchCols139[i%4],x,z,0.045); patch.material.opacity=0.25; patch.scale.set(1.6,0.7,1); patch.rotation.z=rnd()*3; }
+  for(let i=0;i<26;i++){ const x=(i%2?1:-1)*(3.5+rnd()*15),z=-14+rnd()*25;
+    for(const off of [0,Math.PI/2]){ const tuft=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),
       new THREE.MeshBasicMaterial({map:grassCardTexture(),color:n.terrain==="snow"?0xbfe4ff:n.terrain==="desert"?0xe8cf8a:0xffffff,alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
-      tuft.position.set(x,0.55,z); tuft.rotation.y=off+rnd()*3; scene.add(tuft); } } // v125草叢貼片唔再錐體
-  for(let i=0;i<10;i++){ const x=(i%2?1:-1)*(5+rnd()*14),z=-13+rnd()*22;
-    const reef=new THREE.Mesh(new THREE.OctahedronGeometry(0.8+rnd()*0.9),toonMaterial(n.terrain==="sea"?0x6b7f8c:0x8d99a6));
-    reef.position.set(x,0.55,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
-  if(n.terrain==="sea"||n.terrain==="river") for(let i=0;i<7;i++){ const w=new THREE.Mesh(new THREE.TorusGeometry(2.2+rnd()*2,0.13,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0xffffff}));
-    w.rotation.x=Math.PI/2; w.position.set(-16+i*5.2,0.16,(n.terrain==="sea"?1.5:-3)-rnd()*7); scene.add(w); waves113.push(w); }
+      tuft.position.set(x,0.7,z); tuft.rotation.y=off+rnd()*3; scene.add(tuft); } }
+  for(let i=0;i<10;i++){ const x=(i%2?1:-1)*(6.5+rnd()*13),z=-13+rnd()*22;
+    const reef=new THREE.Mesh(new THREE.OctahedronGeometry(0.55+rnd()*0.6),toonMaterial(rockCol139));
+    reef.scale.y=0.62; reef.castShadow=true;
+    reef.position.set(x,0.35,z); reef.rotation.set(rnd(),rnd()*6,rnd()); scene.add(outlined112(reef,1.05)); }
+  if(n.terrain==="sea"||n.terrain==="river") for(let i=0;i<9;i++){ const w=flat(new THREE.PlaneGeometry(3.2+rnd()*2.4,0.32),0xffffff,-18+i*4.5,0,0.1);
+    w.position.z=n.terrain==="sea"?9.4-rnd()*1.6:-0.5-rnd()*7; w.material.opacity=0.4; waves113.push(w); }
   for(let i=0;i<8;i++){ const x=(i%2?1:-1)*(6.5+rnd()*6); let z=-14+rnd()*20;
-    if(n.terrain==="sea") z=Math.max(7,z); if(n.terrain==="river") z=Math.max(z,5+Math.abs(x)*0.37);
+    if(n.terrain==="sea") z=Math.max(11.5,z); if(n.terrain==="river") z=Math.min(z,-11);
     const trunk2=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.32,2.6,7),toonMaterial(0x7a4a2b));
-    trunk2.position.set(x,1.3,z); trunk2.rotation.z=(rnd()-0.5)*0.35; scene.add(outlined112(trunk2,1.05));
+    trunk2.position.set(x,1.3,z); trunk2.rotation.z=(rnd()-0.5)*0.35; trunk2.castShadow=true; scene.add(outlined112(trunk2,1.05));
     for(const off of [0,Math.PI/2]){ const crown2=new THREE.Mesh(new THREE.PlaneGeometry(3.1,3.1),
       new THREE.MeshBasicMaterial({map:leafCardTexture(n.terrain==="snow"?0xdff2ff:0x1e7a43,2),alphaTest:0.42,side:THREE.DoubleSide,toneMapped:false}));
       crown2.position.set(x,3.0,z); crown2.rotation.y=off+rnd()*3; scene.add(crown2); } } // v125近景樹冠葉團貼片
   wild104.waves113=waves113;
   const hero=buildSculptedHero137();
-  hero.position.set(0,0,14); scene.add(hero);
+  hero.position.set(0,0,14); hero.rotation.y=Math.PI; scene.add(hero);
   const helpers=st.helpers101.map((h,i)=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
     const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.8,4,10),toonMaterial(k.color));
     b.position.y=0.9; g.add(outlined112(b)); const hd=new THREE.Mesh(new THREE.SphereGeometry(0.28,12,10),toonMaterial(0xf2c9a0));
     hd.position.y=1.75; g.add(hd);
     const gun=gun134(0.9); gun.position.set(0.52,1.2,0.2); g.add(gun);
-    g.position.set(-2+i*1.4,0,16.5); scene.add(g); return g; });
+    g.position.set(-2+i*1.4,0,16.5); g.traverse(o=>{ if(o.isMesh)o.castShadow=true; }); scene.add(g); return g; });
   const points=[]; const quest123=huntQuest123(n);
   const questPts123=[["clue1",...quest123.points.clue1],["clue2",...quest123.points.clue2],
     ["res",...quest123.points.res1],["res",...quest123.points.res2],["res",...quest123.points.res3],
@@ -1869,7 +1893,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     beam.position.set(x,5.5,z); scene.add(beam);
     const crystals123=[];
     for(let c=0;c<3;c++){ const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.55-c*0.1),toonMaterial(kind123==="camp"?0xff8c42:c?0x7ee8fa:0xb07fe8));
-      cry.position.set(x-0.7+c*0.7,0.75,z+(c%2?0.45:-0.3)); cry.rotation.y=c; scene.add(outlined112(cry,1.07)); crystals123.push(cry); }
+      cry.position.set(x-0.7+c*0.7,0.75,z+(c%2?0.45:-0.3)); cry.rotation.y=c; cry.castShadow=true; scene.add(outlined112(cry,1.07)); crystals123.push(cry); }
     points.push({x,z,kind:kind123,done:false,mesh:ring,beam,crystals:crystals123}); }
   const spawn108=huntSpawn108(n,st.wild104.used[n.id]||0);
   const frontBeast113=[[-3.5,-24],[4,-28],[-8,-30],[8,-26],[0,-33]]; // v123守護獸深處遊走,唔入場貼身
@@ -1903,8 +1927,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       if(wild104.fx137.skyMat) wild104.fx137.skyMat.uniforms.uTime.value=t137;
       for(const wm137 of wild104.fx137.waterMats) wm137.uniforms.uTime.value=t137;
     }
-    if(wild104.returning116){ camera.position.set(hero.position.x,6.4,hero.position.z+8.6);
-      camera.lookAt(hero.position.x,1.1,hero.position.z-2); renderer.render(scene,camera); return; } // v116返程中只render,唔移動唔觸發唔咬
+    if(wild104.returning116){ camera139(hero,camera,false); renderer.render(scene,camera); return; }
     let fx=wild104.joy.x, fz=wild104.joy.y;
     if(wild104.keys.KeyW||wild104.keys.ArrowUp)fz-=1; if(wild104.keys.KeyS||wild104.keys.ArrowDown)fz+=1;
     if(wild104.keys.KeyA||wild104.keys.ArrowLeft)fx-=1; if(wild104.keys.KeyD||wild104.keys.ArrowRight)fx+=1;
@@ -1971,23 +1994,26 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
           recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
         heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
-    if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.6,8.5,hero.position.z+11.5); camera.lookAt(hero.position.x-1.6,1.1,hero.position.z-3.4); } // v134獸王戰鏡頭拉遠,大狼唔俾HUD遮
-    else { camera.position.set(hero.position.x,6.4,hero.position.z+8.6); camera.lookAt(hero.position.x,1.1,hero.position.z-2); }
-    (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
+    camera139(hero,camera,!!wild104.beast?.king134);
+    if(wild104.fx137?.sun139){ const sn139=wild104.fx137.sun139;
+      sn139.position.set(Math.round((hero.position.x+SUN_DIR.x*40)*2)/2,SUN_DIR.y*40,Math.round((hero.position.z+SUN_DIR.z*40)*2)/2);
+      sn139.target.position.set(hero.position.x,0,hero.position.z); }
+    (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.material.opacity=0.32+Math.sin(now/700+i*1.3)*0.1;});
     renderer.render(scene,camera); };
   wild104.raf=requestAnimationFrame(loop);
-  for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); /*v115比例喺wildBeastMesh104按種類定*/ wild104.beastMesh=keep; }
+  for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); if(r.mesh)r.mesh.traverse(o=>{ if(o.isMesh&&!o.isSprite)o.castShadow=true; }); /*v115比例喺wildBeastMesh104按種類定*/ wild104.beastMesh=keep; }
   // v123特別人物唔再隨機55%:守護獸章完成後保證出現(refreshQuestPoints123)
+  try{ renderer.compile(scene,camera); }catch{}
   const npc117=DEST125[n.terrain]?destLine125(n.terrain):storyLine117("terrain:"+n.terrain,STORY117.terrain[n.terrain]); // v125四目的地駐守人物對白,其他地形沿用v117
   const hint117={traveler:"🩹前面有人求救",merchant:"🧳商人駝隊經過",bandit:"🥷強盜腳印未乾",chest:"🎁晶石旁有半埋寶箱",ruin:"🏛️古遺跡石門半開",none:"🌿獸群喺前面飲水"}[n.eventKind]||"🌿獸群喺前面";
   wild104.lastChat134=Date.now();
   wild104.nextChat134=Date.now()+CHAT134.firstAmbientMs;
   setNpc133(npc117);
   beastKingStory134();
-  wild104.msg=(wild104.deliverMsg110||"")+hint117+`｜完整劇情：線索→3資源→守護獸→特別人物→寶藏，補給100份約16分鐘`;
+  wild104.msg=(wild104.deliverMsg110||"")+hint117;
   wild104.deliverMsg110=""; wildHud104();
   window.__aenoWild104=()=>({open:wild104.open,node:wild104.node?.id||null,terrain:wild104.node?.terrain||null,
-    tier:wild104.node?.tier||0,quest123:wild104.quest123?{stage:wild104.quest123.stage,res:wild104.quest123.res}:null,supply123:wildSupplyNow104().n,carry:st.advCarry101,pending110:st.pendingCarry110,beast:wild104.beast?.kind||null,king134:!!wild104.beast?.king134,beastHp:wild104.beastHp,beastMax:wild104.beastMax,npc133:wild104.npc133,beastKing134:{...st.beastKing134},beastInFrame132:wild104.beastMesh?frameCheck132(wild104.beastMesh,wild104.camera):false,person132:wild104.person132?.name||null,helpers132:st.helpers101.map(h=>h.name),points:wild104.points.filter(p=>!p.done).length,roam:(wild104.roam108||[]).length,mystery:!!wild104.mystery108,hp:Math.round(adv.hp),safeMs:Math.max(0,(wild104.huntSafeUntil109||0)-Date.now()),hero:wild104.hero?[+wild104.hero.position.x.toFixed(1),+wild104.hero.position.z.toFixed(1)]:null,nearestRoam:(wild104.hero&&(wild104.roam108||[]).length)?+Math.min(...wild104.roam108.map(r=>Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z))).toFixed(1):null});
+    tier:wild104.node?.tier||0,quest123:wild104.quest123?{stage:wild104.quest123.stage,res:wild104.quest123.res}:null,supply123:wildSupplyNow104().n,carry:st.advCarry101,pending110:st.pendingCarry110,beast:wild104.beast?.kind||null,king134:!!wild104.beast?.king134,beastHp:wild104.beastHp,beastMax:wild104.beastMax,npc133:wild104.npc133,beastKing134:{...st.beastKing134},soft139:isSoftwareGl137(),hudH139:document.getElementById("wildHud104")?.getBoundingClientRect().height||0,beastInFrame132:wild104.beastMesh?frameCheck132(wild104.beastMesh,wild104.camera):false,person132:wild104.person132?.name||null,helpers132:st.helpers101.map(h=>h.name),points:wild104.points.filter(p=>!p.done).length,roam:(wild104.roam108||[]).length,mystery:!!wild104.mystery108,hp:Math.round(adv.hp),safeMs:Math.max(0,(wild104.huntSafeUntil109||0)-Date.now()),hero:wild104.hero?[+wild104.hero.position.x.toFixed(1),+wild104.hero.position.z.toFixed(1)]:null,nearestRoam:(wild104.hero&&(wild104.roam108||[]).length)?+Math.min(...wild104.roam108.map(r=>Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z))).toFixed(1):null});
 }
 
 let tab94 = "defense"; // v98分頁一頁一功能,面板≤1/4屏

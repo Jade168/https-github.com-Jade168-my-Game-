@@ -16,12 +16,12 @@ test("v115返程起計+倒數chip+唔重置",()=>{
  const s=read("js/defense/live94.js");
  assert.match(s,/recoverChip115/); assert.match(s,/setInterval\(advRecoverTick115,500\)/);
  assert.match(s,/wildDispose104\(\); panel\.style\.display="block"; tab94="adv"; advRecoverBegin115/);
- assert.match(s,/已計緊,唔重置/); assert.match(read("index.html"),/>v138</);
- assert.match(read("sw.js"),/aeno-v3-138/);
+ assert.match(s,/已計緊,唔重置/); assert.match(read("index.html"),/>v139</);
+ assert.match(read("sw.js"),/aeno-v3-139/);
 });
 test("v115海樹唔入水+獸比例+過場唔黑",()=>{
  const s=read("js/defense/live94.js");
- assert.match(s,/terrain==="sea"\?Math\.max\(7/); assert.match(s,/5\+Math\.abs\(x\)\*0\.37/);
+ assert.match(s,/terrain==="sea"\?4\+rnd\(\)\*9/); assert.match(s,/terrain==="river"\?-\(10\+rnd\(\)\*20\)/);
  assert.match(s,/kind==="bird"\?0\.58/); assert.doesNotMatch(s,/scale\.setScalar\(1\.65\)/); assert.match(s,/wing\.scale\.set\(0\.95,0\.42,1\.35\)/);
  assert.match(s,/wildFadeBar115/); assert.doesNotMatch(s,/wildFade104[\s\S]{0,400}background:#0a1024/);
 });
