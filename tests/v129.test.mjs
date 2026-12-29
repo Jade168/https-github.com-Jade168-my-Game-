@@ -10,5 +10,5 @@ test("v129獸唔貼身遮主角",()=>{
  assert.match(s,/tz117=hero\.position\.z-\(wild104\.beast\.king134\?1.8:3.4\)/);
  assert.match(s,/plate131\.scale\.set\(2\.0,0\.5,1\)/);});
 test("v129版本",()=>{
- assert.match(read("index.html"),/>v143<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-143-recruit/);});
+ assert.match(read("index.html"),/>v144<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-144-controls/);});

@@ -22,6 +22,6 @@ test("v109 hunt safe: spawn far, grace+cooldown, no chain surround",()=>{
     const pick=huntPick108(nodes,8,20,0.9,1); if(pick) assert.ok(pick.tier<=2||nodes.every(n=>n.tier>2)); } // Lv1唔入tier3+
   assert.ok(huntSpawn108(wildNodes104("aeno-planet-1","2026-12-27",0)[0],0).beasts.length<=5);
   assert.match(s,/wildHudTop109/); assert.match(s,/onpointerdown/); // 開槍掣常駐唔俾重繪食撳
-  assert.match(read("index.html"),/>v143</);
-  assert.match(read("sw.js"),/aeno-v3-143-recruit/);
+  assert.match(read("index.html"),/>v144</);
+  assert.match(read("sw.js"),/aeno-v3-144-controls/);
 });

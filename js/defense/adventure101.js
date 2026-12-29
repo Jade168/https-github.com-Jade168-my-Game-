@@ -253,3 +253,17 @@ export function kingRewardSplit134(reward, carry, pending){
   const toPending = Math.min(total - toCarry, pendingRoom);
   return { toCarry, toPending, lost:total - toCarry - toPending };
 }
+
+// v144 鏡頭穿樹幹：樹喺鏡頭同主角之間（投影 t 0.05..1.02、垂距細）或貼鏡頭先隱藏嗰棵，
+// 唔郁其他樹；wasHidden 闊啲門檻做 hysteresis，防邊界閃爍。純幾何，xz 平面。
+export function treeOccludes144(cam, hero, tree, wasHidden=false){
+  if(!cam||!hero||!tree) return false;
+  const dx=hero.x-cam.x, dz=hero.z-cam.z, len2=dx*dx+dz*dz;
+  const camDist=Math.hypot(tree.x-cam.x, tree.z-cam.z);
+  if(camDist < (wasHidden?3.2:2.6)) return true; // 鏡頭入咗樹幹/樹冠，成屏紋理
+  if(len2<0.01) return false;
+  const t=((tree.x-cam.x)*dx+(tree.z-cam.z)*dz)/len2;
+  if(t<=0.05||t>=1.02) return false; // 主角身後嘅樹係框景，唔隱藏
+  const perp=Math.abs((tree.x-cam.x)*dz-(tree.z-cam.z)*dx)/Math.sqrt(len2);
+  return perp < (wasHidden?1.95:1.45);
+}

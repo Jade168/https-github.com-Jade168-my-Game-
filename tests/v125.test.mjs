@@ -5,7 +5,7 @@ test("v125撳狩獵先揀目的地四卡兩撳入場",()=>{
  assert.match(s,/btnHunt108\.onclick=huntPick125/);
  assert.match(s,/on\("#advHunt118", \(\)=>huntPick125\(\)\)/);
  assert.match(s,/on\("#wildHunt108",huntPick125\)/);
- assert.match(s,/grid-template-columns:1fr 1fr/);
+ assert.match(s,/grid-template-columns:124px 124px/);
  for(const id of ["river","sea","mountain","forest"]) assert.match(s,new RegExp(`\\["${id}"`));
  assert.match(s,/pickRandom125/); assert.match(s,/今日去過/); assert.match(s,/⭐上次/);
  assert.match(s,/data-dest125[\s\S]*?wildStart104\(n\.index\)/);});
@@ -29,6 +29,6 @@ test("v125 paint貼片獸毛紋樹冠草叢",()=>{
  assert.match(s,/grassCardTexture/);
  assert.doesNotMatch(s,/crownGeo=n\.terrain==="desert"\?new THREE\.CylinderGeometry\(0\.22,0\.3,2\.4,7\):new THREE\.ConeGeometry/);});
 test("v125版本AENO唔改",()=>{
- assert.match(read("index.html"),/>v143<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-143-/);
+ assert.match(read("index.html"),/>v144<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-144-/);
  assert.doesNotMatch(s,/0\.0015|arenaAeno|dailyCap.*10/);});

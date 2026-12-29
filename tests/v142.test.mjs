@@ -23,6 +23,6 @@ test("v142主畫面雪修復雲收細", () => {
   assert.match(read("js/clouds.js"), /CLOUD_COUNT_MOBILE = 26/);
 });
 test("v142版本sw", () => {
-  assert.match(read("index.html"), />v143<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-143-recruit/);
+  assert.match(read("index.html"), />v144<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-144-controls/);
 });
