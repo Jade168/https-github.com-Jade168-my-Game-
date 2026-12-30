@@ -6,7 +6,7 @@ const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const s = read("js/defense/live94.js");
 test("v134槍五處共用builder槍口向前", () => {
   assert.match(s, /function gun134\(scale134=1\)/);
-  assert.equal((s.match(/gun134\(/g) || []).length, 6);
+  assert.equal((s.match(/gun134\(/g) || []).length, 5); // v149助手共用buildHelper3D149內置槍,五處
   assert.doesNotMatch(s, /BoxGeometry\(0\.85,0\.09,0\.09\)/);
   assert.doesNotMatch(s, /BoxGeometry\(0\.7,0\.08,0\.08\)/);
   assert.doesNotMatch(s, /BoxGeometry\(0\.75,0\.08,0\.08\)/);
@@ -57,6 +57,6 @@ test("v134註解唔藏程式碼", () => {
   }
 });
 test("v134版本", () => {
-  assert.match(read("index.html"), />v148<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
+  assert.match(read("index.html"), />v149<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
 });

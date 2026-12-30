@@ -21,6 +21,6 @@ test("v146待命掣只喺主城顯示,其他小遊戲唔疊", () => {
 });
 
 test("v146版本sw", () => {
-  assert.match(read("index.html"), />v148<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
+  assert.match(read("index.html"), />v149<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
 });

@@ -19,5 +19,5 @@ test("v133註解唔藏程式碼",()=>{
   if(line.includes("// v133")) assert.doesNotMatch(line,/\/\/ v133[^"]*[;{}]/,line);
  }});
 test("v133版本",()=>{
- assert.match(read("index.html"),/>v148<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-148-joy-camera-freeze/);});
+ assert.match(read("index.html"),/>v149<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-149-hint-cards/);});

@@ -50,6 +50,6 @@ test("v143山群推遠主角界收窄入唔到山體", () => {
 });
 
 test("v143版本sw", () => {
-  assert.match(read("index.html"), />v148<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
+  assert.match(read("index.html"), />v149<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
 });

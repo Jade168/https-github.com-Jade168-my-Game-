@@ -15,7 +15,7 @@ test("v127山雪帽岩層礦洞地面獸對比名牌",()=>{
  assert.match(s,/mountain:0xb06a35/); assert.match(s,/FogExp2\(env141\.fog,env141\.fogDensity\)/);});
 test("v127 HUD瘦身掣短名版本",()=>{
  assert.doesNotMatch(s,/開槍\(行近獸\)|捕捉\(等神秘人\)|招攬\(等神秘人\)/);
- assert.match(read("index.html"),/>v148<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-148-joy-camera-freeze/);});
+ assert.match(read("index.html"),/>v149<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-149-hint-cards/);});
 
-test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v148<\/span>/); });
+test("v128 placement只綁一次render延後常數後",()=>{ assert.match(core,/placementBound128/); assert.match(core,/setTimeout\(\(\)=>\{try\{render\(\)\}/); assert.match(read("index.html"),/>v149<\/span>/); });

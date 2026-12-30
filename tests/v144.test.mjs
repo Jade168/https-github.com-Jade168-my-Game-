@@ -67,6 +67,6 @@ test("v144佔位主角VRM未好唔出浮槍,失敗出返", () => {
 });
 
 test("v144版本sw", () => {
-  assert.match(read("index.html"), />v148<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
+  assert.match(read("index.html"), />v149<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
 });

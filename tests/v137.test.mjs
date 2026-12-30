@@ -51,6 +51,6 @@ test("v137接線:stage2採滿先入stage3,獸王唔出場先staging,追速用真
 });
 
 test("v137版本", () => {
-  assert.match(read("index.html"), />v148<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
+  assert.match(read("index.html"), />v149<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
 });

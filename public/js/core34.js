@@ -2489,6 +2489,7 @@ function startTide(auto,practice=false){ if(tide) return;
   const wrap=document.createElement("div"); wrap.id="tideWrap";
   wrap.innerHTML=`<canvas id="tideCv"></canvas>
     <div id="tideHud"><span id="tideInfo"></span><button id="tideQuit">撤退</button></div>
+    <div id="tideHint149" style="position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:82;background:rgba(10,16,36,.78);color:#ffd76a;border:2px solid #ffd166;border-radius:12px;padding:6px 12px;font-size:16px;font-weight:800;white-space:nowrap;pointer-events:none">👆拖畫面瞄準獸身，再撳🔫射擊</div>
     <div id="tideWarcry"></div><button id="tideFire">🔫 射擊</button>`;
   document.body.appendChild(wrap);
   const cv=wrap.querySelector("#tideCv");
@@ -2538,6 +2539,7 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
     best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now;
     if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best); if(best.mesh){ tide.scene146.scene.remove(best.mesh); best.mesh=null; }
       if(best.king){ const got=tide.practice?0:tideRewardPts(50); toast34(`👑 擊殺獸王！測試分+${got}（每日上限100，真AENO安全套完成先派）`); } } }
+  else { const h149=document.getElementById("tideHint149"); if(h149){ h149.textContent="❌未打中：拖畫面將⊕對準獸身再射"; h149.style.color="#ff9a9a"; } }
 }
 const traitN=n=>S.dna.traits.filter(t=>t.trait===n).length;
 function spawnBeast(){ const king=tide.spawned===tide.total-1;

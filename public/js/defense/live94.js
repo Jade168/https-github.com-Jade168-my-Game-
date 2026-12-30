@@ -1833,7 +1833,16 @@ function wildHud104(){
     const dz=tgt123[1]!==undefined?tgt123[1]-wild104.hero.position.z:tgt123.z-wild104.hero.position.z;
     const dirs=["北↑","東北↗","東→","東南↘","南↓","西南↙","西←","西北↖"];
     dir123=`${dirs[Math.round(((Math.atan2(dx,-dz)*180/Math.PI)+360)/45)%8]} 約${Math.round(Math.hypot(dx,dz))}步`; }
-  const top109=`<b>${n.label}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} 🍖${sup123.n}份 Lv.${st.advLv101}<br>🎯${questObjective123(wild104.quest123)} · ${dir123}`;
+  // v149近獸未入鏡主動方向:唔使撳半透明開槍掣先知獸喺邊;獸入鏡即清舊「未入鏡」訊息,同開槍掣狀態同源
+  let nearHint149="";
+  if(wild104.hero&&!wild104.beast){
+    const roam149=(wild104.roam108||[]).filter(r=>r.mesh).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d)[0];
+    if(roam149&&roam149.d<=14){
+      if(frameCheck132(roam149.r.mesh,wild104.camera)){ if((wild104.msg||"").includes("未入鏡")) wild104.msg=""; }
+      else nearHint149=` · 👀${BEASTS101[roam149.r.kind]?.label||"🐺野獸"}喺${dirHint132(roam149.r.x-wild104.hero.position.x,roam149.r.z-wild104.hero.position.z)}（未入鏡）`;
+    }
+  } else if(wild104.beast&&wild104.beastMesh&&frameCheck132(wild104.beastMesh,wild104.camera)&&(wild104.msg||"").includes("未入鏡")) wild104.msg="";
+  const top109=`<b>${n.label}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} 🍖${sup123.n}份 Lv.${st.advLv101}<br>🎯${questObjective123(wild104.quest123)} · ${dir123}${nearHint149}`;
   {const q=id=>document.getElementById(id),b=wild104.beast;
    const nearRoam129=wild104.hero?(wild104.roam108||[]).some(r=>r.mesh&&Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)<11&&frameCheck132(r.mesh,wild104.camera)):false;
    const beastInFrame132=b?frameCheck132(wild104.beastMesh,wild104.camera):false;
@@ -2153,8 +2162,8 @@ function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩�
    cards.map(([id,label])=>{ const n=nodes.find(x=>x.terrain===id);
      const risk=!n?"—":n.tier<=2?"低":n.tier===3?"中":"高";
      const last=st.story125.lastDest===id;
-     return `<button data-dest125="${id}" style="min-width:0;box-sizing:border-box;overflow-wrap:anywhere;min-height:118px;padding:12px 8px;font-size:17px;line-height:1.45;border-radius:16px;background:${last?"#7a3a12":"#a83a12"};color:#fff;border:${last?"4px":"2px"} solid #ffd166;text-align:center">
-      <b style="font-size:21px">${label}</b>${last?" ⭐上次":""}<br>👤${DEST125[id].resident}<br>🎒${n?n.res:""}<br>⚠️風險${risk} · 今日去過${st.story125.visits[id]||0}次</button>`; }).join("")+
+     return `<button data-dest125="${id}" style="min-width:0;box-sizing:border-box;overflow-wrap:anywhere;min-height:140px;padding:12px 8px;font-size:17px;line-height:1.45;border-radius:16px;background:${last?"#7a3a12":"#a83a12"};color:#fff;border:${last?"4px":"2px"} solid #ffd166;text-align:center">
+      <b style="font-size:21px">${label}</b>${last?" ⭐上次":""}<br>👤${DEST125[id].resident}<br>🎒${n?n.res:""}<br>🐾${(DESTS101.find(d=>d.id===id)?.beastKinds||[]).map(k=>BEASTS101[k].label).join("＋")}<br>⚠️風險${risk} · 今日去過${st.story125.visits[id]||0}次</button>`; }).join("")+
    `</div>
    <button id="pickRandom125" style="display:block;width:100%;margin:12px 0 8px;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#2a3f7d;color:#fff;border:2px solid #7aa2ff">🎲隨機去一個</button>
    <button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
