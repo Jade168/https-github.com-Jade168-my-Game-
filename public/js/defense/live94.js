@@ -1837,7 +1837,8 @@ function wildHud104(){
   let nearHint149="";
   if(wild104.hero&&!wild104.beast){
     const roam149=(wild104.roam108||[]).filter(r=>r.mesh).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d)[0];
-    if(roam149&&roam149.d<=14){
+    const anyInFrame151=(wild104.roam108||[]).some(r=>r.mesh&&frameCheck132(r.mesh,wild104.camera)); // v151有獸入鏡可打就唔再出另一隻未入鏡提示,同開槍掣同源
+    if(roam149&&roam149.d<=14&&!anyInFrame151){
       if(frameCheck132(roam149.r.mesh,wild104.camera)){ if((wild104.msg||"").includes("未入鏡")) wild104.msg=""; }
       else nearHint149=` · 👀${BEASTS101[roam149.r.kind]?.label||"🐺野獸"}喺${dirHint132(roam149.r.x-wild104.hero.position.x,roam149.r.z-wild104.hero.position.z)}（未入鏡）`;
     }

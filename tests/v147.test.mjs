@@ -14,6 +14,6 @@ test("v147 advHud頂欄血同步:早退分支唔凍結舊血", () => {
   assert.ok((tick.match(/syncAdvHudHp147\(\)/g) || []).length >= 5, "tick分支同步次數");
   const begin = s.slice(s.indexOf("function advRecoverBegin115"), s.indexOf("let recoverDoneMsgUntil115"));
   assert.ok((begin.match(/syncAdvHudHp147\(\)/g) || []).length >= 2, "begin同步次數");
-  assert.match(read("index.html"), />v150<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-150-loopguard/);
+  assert.match(read("index.html"), />v151<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-151-hintsrc/);
 });

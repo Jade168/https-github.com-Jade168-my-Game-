@@ -67,6 +67,6 @@ test("v144佔位主角VRM未好唔出浮槍,失敗出返", () => {
 });
 
 test("v144版本sw", () => {
-  assert.match(read("index.html"), />v150<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-150-loopguard/);
+  assert.match(read("index.html"), />v151<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-151-hintsrc/);
 });

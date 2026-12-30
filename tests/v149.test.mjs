@@ -24,6 +24,6 @@ test("v149 獸潮瞄準提示+打唔中回饋", () => {
   assert.match(core, /tideHint149/);
   assert.match(core, /拖畫面瞄準獸身/);
   assert.match(core, /未打中：拖畫面將⊕對準獸身再射/);
-  assert.match(read("index.html"), />v150<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-150-loopguard/);
+  assert.match(read("index.html"), />v151<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-151-hintsrc/);
 });
