@@ -30,6 +30,6 @@ test("v139 HUD收細同診斷", () => {
   assert.match(s, /hudH139:/);
 });
 test("v139版本", () => {
-  assert.match(read("index.html"), />v144<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-144-controls/);
+  assert.match(read("index.html"), />v145<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-145-no-auto-tide/);
 });

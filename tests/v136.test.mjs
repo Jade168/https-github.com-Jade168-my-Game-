@@ -18,6 +18,6 @@ test("v136霧減濁+地平線色+天空穹頂+暗角", () => {
   assert.match(s, /pointer-events:none;background:radial-gradient/);
 });
 test("v136版本", () => {
-  assert.match(read("index.html"), />v144<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-144-controls/);
+  assert.match(read("index.html"), />v145<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-145-no-auto-tide/);
 });

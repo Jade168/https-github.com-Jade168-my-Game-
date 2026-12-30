@@ -2367,12 +2367,31 @@ function tideDaily53(){ const d=dailyKey53();
 function tideRewardPts(n){ const td=tideDaily53();
   const room=Math.max(0,Math.min(n,100-td.pts));
   const got=addMainTestPts(room,"tide"); td.pts+=Math.floor(got); return Math.floor(got); } // 每日獸潮100＋總上限300雙封頂
-function checkTideCycle(){ if(tide||Date.now()<(S.tideNextAt||Infinity)) return;
-  if(S.wallPct>=100){ toast34("🐺 獸潮周期到！自動來襲，上城牆射擊！"); startTide(false); }
-  else { S.tideNextAt=Date.now()+24*3600000; save(); render();
+let tideDueToast145=false;
+function tideDue145(){ return !tide&&Date.now()>=(S.tideNextAt||Infinity)&&S.wallPct>=100; }
+function refreshTideDue145(){
+  let b=document.getElementById("tideDue145");
+  const login=document.getElementById("loginScreen"), hud=document.getElementById("hud");
+  const busy=!!document.getElementById("arenaWrap63")||!!document.getElementById("wildWrap104")||!!document.getElementById("battlePrep112")||!!document.getElementById("tideWrap");
+  const show=tideDue145()&&login?.classList.contains("hidden")&&hud&&!hud.classList.contains("hidden")&&!busy;
+  if(!show){ if(b) b.style.display="none"; if(!tideDue145()) tideDueToast145=false; return; }
+  if(!b){ b=document.createElement("button"); b.id="tideDue145"; b.type="button";
+    b.textContent="🐺 獸潮已到 · 撳迎戰（唔撳唔會自動入）";
+    b.style.cssText="position:fixed;left:50%;top:112px;transform:translateX(-50%);z-index:65;min-height:48px;max-width:92vw;padding:10px 16px;border:2px solid #ffd166;border-radius:999px;background:rgba(90,18,28,.94);color:#fff;font:800 16px var(--font);box-shadow:0 6px 24px rgba(0,0,0,.45)";
+    b.onclick=()=>{ b.style.display="none"; startTide(false); };
+    document.body.appendChild(b); }
+  b.style.display="";
+  if(!tideDueToast145){ tideDueToast145=true; toast34("🐺 獸潮周期到，已喺主城待命；撳「迎戰」先上城牆射擊，唔會自動入。"); }
+}
+function checkTideCycle(){
+  // v145 Peter真機：一入遊戲唔可以自動入射擊小遊戲。到期只待命，玩家手撳先開局。
+  if(tide||Date.now()<(S.tideNextAt||Infinity)){ refreshTideDue145(); return; }
+  if(S.wallPct>=100){ refreshTideDue145(); }
+  else { S.tideNextAt=Date.now()+24*3600000; save(); render(); refreshTideDue145();
     toast34(`🐺 獸潮周期到但城牆未滿（${Math.floor(S.wallPct)}%）：跟大綱牆100%先觸發，唔搶資源，24小時後再查`); } }
 function startTidePractice(){ if(tide) return; startTide(false,true); } // v55 新玩家提早入口：練習唔派獎唔損牆唔食周期
 function startTide(auto,practice=false){ if(tide) return;
+  if(document.getElementById("arenaWrap63")||document.getElementById("wildWrap104")||document.getElementById("battlePrep112")){ toast34("🐺 而家玩緊其他小遊戲，獸潮喺主城待命，返城先迎戰。"); return; }
   if(!practice&&(S.wallPct<100||Date.now()<S.tideCooldownUntil)) return;
   const early=!practice&&Date.now()<(S.tideNextAt||0);
   panel.classList.remove("open"); window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"battle",ms:6000}}));
