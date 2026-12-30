@@ -43,6 +43,6 @@ test("v139 dispose環境同地面貼圖唔誤殺共用", () => {
   assert.match(s, /dispose131\(wild104\.scene\)/);
 });
 test("v139版本", () => {
-  assert.match(read("index.html"), />v146<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
+  assert.match(read("index.html"), />v147<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-147-advhud-hp-sync/);
 });

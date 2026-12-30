@@ -314,6 +314,10 @@ function advHudRender(){
   on("#advHunt118", ()=>huntPick125()); // v125直接去狩獵都先揀目的地
   on("#advHome101", advReturn); on("#advShoot101", advShoot); on("#advFeed101", advFeed); on("#advFlee101", advFlee); on("#advRecruit101", advRecruit);
 }
+function syncAdvHudHp147(){ // v147 advHud顯示中但頂欄血同存檔唔同就強制重繪:tick早退分支(滿血/phase/wild/begin過期)唔再凍結舊血;已同步零重建唔阻撳掣
+  if(advHud.style.display!=="block") return;
+  const m147=advHud.textContent.match(/❤️(\d+)/);
+  if(!m147 || +m147[1]!==Math.round(adv.hp)){ advHudHtml123=""; advHudRender(); } }
 { const boot111=autoDeliver110("boot111"); // v111舊存檔一入遊戲(喺城)即自動卸貨入倉庫,唔使撳狩獵先卸(Peter v110真機仍卡)
   const m111=deliverMsg110(boot111); if(m111){ adv.msg=m111; advHudRender(); setTimeout(()=>{ if(adv.phase==="idle"){adv.msg="";advHudRender();} },6000); } }
 function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見到河/海/山/森林方向
@@ -1162,7 +1166,7 @@ function advClearBeast(){ if(adv.mesh){ if(adv.mesh.userData.raf131) cancelAnima
 const healers115=()=>(st.helpers101||[]).filter(h=>h.kind==="healer").length;
 let recoverMem115=null; // v115計時放記憶體,存檔覆寫唔重置;重載由st還原
 function advRecoverBegin115(){ // v115返城即起計,重複撳唔重置
-  if(adv.hp>=100){ recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; return; }
+  if(adv.hp>=100){ recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; syncAdvHudHp147(); return; } // v147滿血路徑同步advHud
   const now=Date.now();
   if(recoverMem115) { st.recoverFrom115=recoverMem115.from; st.recoverStart115=recoverMem115.start; return; } // 已計緊,唔重置
   if(st.recoverStart115 && st.recoverFrom115>0 && st.recoverFrom115<100){
@@ -1172,7 +1176,7 @@ function advRecoverBegin115(){ // v115返城即起計,重複撳唔重置
     recoverMem115={from,start:Math.min(now,st.recoverUntil101-recoveryMs101(from,100,healers115()))};
     st.recoverFrom115=from; st.recoverStart115=recoverMem115.start; save94(); return; }
   if(st.recoverUntil101>0 && st.recoverUntil101<=now && !st.recoverStart115){ // 舊存檔計時已過期:即刻滿血,唔重等
-    adv.hp=100; st.advHp101=100; st.recoverUntil101=0; save94(); return; }
+    adv.hp=100; st.advHp101=100; st.recoverUntil101=0; save94(); syncAdvHudHp147(); return; } // v147過期滿血同步advHud
   recoverMem115={from:Math.max(1,Math.round(adv.hp)),start:now};
   st.recoverFrom115=recoverMem115.from; st.recoverStart115=now;
   st.recoverUntil101=now+recoveryMs101(recoverMem115.from,100,healers115()); save94(); }
@@ -1183,17 +1187,18 @@ function advRecoverTick115(){ // 每0.5秒逐格回血+倒數,離線/重載靠�
     adv.hp=st.advHp101; recoverMem115={from:st.recoverFrom115||st.advHp101,start:st.recoverStart115}; } // 跨分頁新傷同步,唔俾舊血100放行
   if(window.__aenoWild104?.().open){ if(chip){ chip.style.display="none"; chip.textContent="🩹血"+Math.round(adv.hp)+"/100"; }
     btnHunt108.textContent=adv.hp<100?"🩹回血"+Math.round(adv.hp)+"/100":"🏹野外狩獵·💎晶石"; // v116野外入面HUD有血,主場先常駐chip
+    syncAdvHudHp147(); // v147野外早退都同步advHud頂欄血
     if(adv.hp<100 && recoverMem115) return recoveryProgress115(recoverMem115.from,recoverMem115.start,Date.now(),healers115()).waitS;
     return adv.hp<100?Math.max(1,Math.ceil(recoveryMs101(adv.hp,100,healers115())/1000)):0; }
   if(adv.phase!=="idle" && adv.hp<100){ const wait116=Math.max(1,Math.ceil(recoveryMs101(adv.hp,100,healers115())/1000));
     if(chip){ chip.style.display="block"; chip.textContent=`🩹血${Math.round(adv.hp)}/100，返城後開始回血，約${wait116}秒滿血`; }
-    btnHunt108.textContent=`🩹回血${Math.round(adv.hp)}/100·約${wait116}秒`; return wait116; }
+    btnHunt108.textContent=`🩹回血${Math.round(adv.hp)}/100·約${wait116}秒`; syncAdvHudHp147(); return wait116; } // v147
   if(adv.hp>=100){ btnHunt108.textContent="🏹野外狩獵·💎晶石";
     if(chip && Date.now()<recoverDoneMsgUntil115){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; }
-    else if(chip) chip.style.display="none"; return 0; }
+    else if(chip) chip.style.display="none"; syncAdvHudHp147(); return 0; } // v147滿血早退同步advHud,唔停舊血
   advRecoverBegin115();
   if(adv.hp>=100 || !recoverMem115){ recoverDoneMsgUntil115=Date.now()+5000;
-    if(chip){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; } return 0; }
+    if(chip){ chip.style.display="block"; chip.textContent="✅血100/100，可以再出城"; } syncAdvHudHp147(); return 0; } // v147
   const r=recoveryProgress115(recoverMem115.from, recoverMem115.start, Date.now(), healers115());
   st.recoverUntil101=r.until;
   if(r.done){ adv.hp=100; st.advHp101=100; recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0;
@@ -1204,6 +1209,7 @@ function advRecoverTick115(){ // 每0.5秒逐格回血+倒數,離線/重載靠�
   if(chip){ chip.style.display="block";
     chip.textContent=`🩹休息回血 ❤️${Math.round(adv.hp)}/100 · 仲要約${r.waitS}秒滿血先出城${healers115()?` · 🌿草藥師x${healers115()}加速中`:""}`; }
   btnHunt108.textContent=`🩹回血${Math.round(adv.hp)}/100·約${r.waitS}秒`;
+  syncAdvHudHp147(); // v147回血中頂欄跟掣同步,唔靠hp變化先render
   return r.waitS; }
 function advRecoverCheck(){ return advRecoverTick115(); }
 { const chip=document.createElement("div"); chip.id="recoverChip115";

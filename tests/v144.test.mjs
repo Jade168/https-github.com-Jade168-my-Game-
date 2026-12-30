@@ -67,6 +67,6 @@ test("v144佔位主角VRM未好唔出浮槍,失敗出返", () => {
 });
 
 test("v144版本sw", () => {
-  assert.match(read("index.html"), />v146<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
+  assert.match(read("index.html"), />v147<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-147-advhud-hp-sync/);
 });

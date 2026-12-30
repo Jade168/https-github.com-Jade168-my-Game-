@@ -21,6 +21,6 @@ test("v146待命掣只喺主城顯示,其他小遊戲唔疊", () => {
 });
 
 test("v146版本sw", () => {
-  assert.match(read("index.html"), />v146<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
+  assert.match(read("index.html"), />v147<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-147-advhud-hp-sync/);
 });
