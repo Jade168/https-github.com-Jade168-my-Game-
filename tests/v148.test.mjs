@@ -37,6 +37,6 @@ test("v148 小遊戲凍結看門狗:raf先行+try/catch+contextlost+大字重入
   assert.match(wild, /function wildFreeze148/);
   assert.match(wild, /webglcontextlost/);
   assert.match(wild, /wild104\.err148>=30/);
-  assert.match(read("index.html"), />v149<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
+  assert.match(read("index.html"), />v150<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-150-loopguard/);
 });

@@ -57,6 +57,6 @@ test("v134註解唔藏程式碼", () => {
   }
 });
 test("v134版本", () => {
-  assert.match(read("index.html"), />v149<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-149-hint-cards/);
+  assert.match(read("index.html"), />v150<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-150-loopguard/);
 });

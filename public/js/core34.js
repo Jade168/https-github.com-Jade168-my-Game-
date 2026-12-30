@@ -2536,7 +2536,7 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
   let best=null,bd=1e9;
   for(const b of tide.beasts){ const d=Math.hypot((b.sx??b.x)-tide.aim.x,(b.sy??b.y)-tide.aim.y); if(d<bd){bd=d;best=b;} }
   if(best&&bd<(best.sr||best.r)+26){ const weak=tide.aim.y<(best.sy??best.y)-(best.sr||best.r)*0.3;
-    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now;
+    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now; const h150=document.getElementById("tideHint149"); if(h150){ h150.textContent="✅打中！繼續拖瞄獸身再射"; h150.style.color="#8dff9a"; }
     if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best); if(best.mesh){ tide.scene146.scene.remove(best.mesh); best.mesh=null; }
       if(best.king){ const got=tide.practice?0:tideRewardPts(50); toast34(`👑 擊殺獸王！測試分+${got}（每日上限100，真AENO安全套完成先派）`); } } }
   else { const h149=document.getElementById("tideHint149"); if(h149){ h149.textContent="❌未打中：拖畫面將⊕對準獸身再射"; h149.style.color="#ff9a9a"; } }
@@ -2567,8 +2567,8 @@ function spawnBeast(){ const king=tide.spawned===tide.total-1;
 function tideLoop(now){ if(!tide||tide.over) return;
   tide.raf148=requestAnimationFrame(tideLoop);
   if(tide.frozen148) return;
-  try{ tideLoopBody148(now); tide.err148=0; }
-  catch(e){ tide.err148=(tide.err148||0)+1; console.warn("[aeno] tideLoop error",e);
+  try{ tideLoopBody148(now); if(tide) tide.err148=0; } // v150超時結束tide已null唔再掂err148
+  catch(e){ if(!tide) return; tide.err148=(tide.err148||0)+1; console.warn("[aeno] tideLoop error",e);
     if(tide.err148>=30&&tide){ tide.frozen148=true;
       freezeOverlay148(tide.wrap,"獸潮",()=>endTide(false,true),()=>{ if(tide){tide.frozen148=false;tide.err148=0;tide.last=performance.now();} }); } } }
 function tideLoopBody148(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)/1000); tide.last=now;
@@ -3287,8 +3287,8 @@ function arenaChoice63(){ arena.paused=true; const box=arena.wrap.querySelector(
 function arenaLoop63(now){ if(!arena||arena.over) return;
   arena.raf148=requestAnimationFrame(arenaLoop63);
   if(arena.frozen148) return;
-  try{ arenaLoopBody148(now); arena.err148=0; }
-  catch(e){ arena.err148=(arena.err148||0)+1; console.warn("[aeno] arenaLoop error",e);
+  try{ arenaLoopBody148(now); if(arena) arena.err148=0; } // v150同獸潮null guard
+  catch(e){ if(!arena) return; arena.err148=(arena.err148||0)+1; console.warn("[aeno] arenaLoop error",e);
     if(arena.err148>=30&&arena){ arena.frozen148=true;
       freezeOverlay148(arena.wrap,"射擊場",()=>endArena63(false,"freeze"),()=>{ if(arena){arena.frozen148=false;arena.err148=0;arena.last=performance.now();} }); } } }
 function arenaLoopBody148(now){ if(!arena||arena.over) return;

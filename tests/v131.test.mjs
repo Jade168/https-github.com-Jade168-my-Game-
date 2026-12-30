@@ -30,5 +30,5 @@ test("v131 mixer逐幀update唔靠300ms",()=>{
 test("v131唔入Quaternius新資產",()=>{
  assert.doesNotMatch(s,/quaternius/i);});
 test("v131版本",()=>{
- assert.match(read("index.html"),/>v149<\/span>/);
- assert.match(read("sw.js"),/aeno-v3-149-hint-cards/);});
+ assert.match(read("index.html"),/>v150<\/span>/);
+ assert.match(read("sw.js"),/aeno-v3-150-loopguard/);});
