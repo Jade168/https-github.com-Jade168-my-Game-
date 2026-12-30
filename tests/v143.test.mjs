@@ -50,6 +50,6 @@ test("v143山群推遠主角界收窄入唔到山體", () => {
 });
 
 test("v143版本sw", () => {
-  assert.match(read("index.html"), />v145<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-145-no-auto-tide/);
+  assert.match(read("index.html"), />v146<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
 });

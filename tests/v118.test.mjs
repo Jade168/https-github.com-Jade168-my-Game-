@@ -8,4 +8,4 @@ test("v118入狩獵先收近郊冒險唔疊狀態",()=>{
  assert.match(s,/adv\.phase!=="idle"\)\{ adv\.phase="idle"; adv\.beast=null; advClearBeast\(\); advClearPoints107\(\);/);});
 test("v118雙滿負重有解釋照入狩獵+版本",()=>{
  assert.match(s,/今日材料池同倉庫待交都滿/); assert.match(s,/照入狩獵打獸遇人/);
- assert.match(read("index.html"),/>v145</); assert.match(read("sw.js"),/aeno-v3-145-no-auto-tide/);});
+ assert.match(read("index.html"),/>v146</); assert.match(read("sw.js"),/aeno-v3-146-undulating-tide3d/);});

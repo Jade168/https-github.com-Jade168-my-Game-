@@ -112,3 +112,94 @@ export function markSharedEnv141(root){
     ms.forEach(m=>{ if(m) m.userData.sharedEnv=true; }); });
   return root;
 }
+
+// v146 起伏地形：一個高度來源。中央玩法走廊壓平保判定，中遠景/邊緣丘陵坡地凹地。
+// Peter 2026-12-30：唔好大平原、山唔好錐體、獸潮唔好圓圈圖。
+const AMP146={sea:0.9,river:1.1,forest:1.5,mountain:2.6,desert:1.4,volcano:2.0,snow:1.6,grass:1.3,arena:1.2,tide:1.8};
+function hash146(x,z,s){ let h=Math.imul(x|0,374761393)^Math.imul(z|0,668265263)^Math.imul(s|0,974634211); h=Math.imul(h^(h>>>13),1274126177); return ((h^(h>>>16))>>>0)/4294967296; }
+function noise146(x,z,s){ const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+  const u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
+  const a=hash146(ix,iz,s),b=hash146(ix+1,iz,s),c=hash146(ix,iz+1,s),d=hash146(ix+1,iz+1,s);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }
+function fbm146(x,z,s){ return noise146(x,z,s)*0.55+noise146(x*2.3+7,z*2.3+3,s+31)*0.30+noise146(x*5.1+13,z*5.1+9,s+57)*0.15; }
+const sstep146=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+export function terrainHeight146(terrain,x,z,seed=146){
+  if(!Number.isFinite(x)||!Number.isFinite(z)) return 0;
+  const amp=AMP146[terrain]??1.3;
+  // 玩法走廊：|x|<7 且 z 在 -52..24 壓到近平，只留微起伏貼地感
+  const corridor=(1-sstep146(6,15,Math.abs(x)))*(terrain==="sea"?sstep146(2,9,z):1);
+  let h=(fbm146(x/13,z/13,seed)-0.5)*2*amp;
+  h+=(fbm146(x/5.5+40,z/5.5,seed+9)-0.5)*amp*0.55;
+  // 邊緣/遠景抬升：兩側丘陵 + 北面遠坡，望出去有層次
+  h+=sstep146(14,44,Math.abs(x))*amp*1.15;
+  h+=sstep146(-18,-52,z)*amp*(terrain==="sea"?0.15:0.9);
+  h+=sstep146(24,52,z)*amp*0.55;
+  if(terrain==="sea"){ // 沙灘向海緩降，兩側沙丘，岸線 z~4 近零
+    h=sstep146(4,20,z)*(0.35+fbm146(x/9,z/9,seed)*0.9)+sstep146(13,34,Math.abs(x))*1.5*(0.5+fbm146(x/7,z/7,seed+3));
+    if(z<4) h=-0.25-(4-z)*0.03;
+  }
+  if(terrain==="river"){ // 河道凹地 z~-6，兩岸抬高
+    const bank=sstep146(2.5,9,Math.abs(z+6));
+    h=h*bank+bank*0.55-(1-bank)*0.35;
+  }
+  if(terrain==="mountain") h+=sstep146(-8,-40,z)*2.4+sstep146(16,40,Math.abs(x))*1.8;
+  if(terrain==="tide") h+=sstep146(-6,-42,z)*2.2+sstep146(16,40,Math.abs(x))*1.6;
+  return h*(1-corridor*0.88)+Math.sin(x*0.35+seed)*Math.cos(z*0.3)*0.05*corridor;
+}
+// 起伏地面網格：頂點色按高度/坡度分層（低深、高淺、陡岩色），同 height 函數同一來源
+export function makeUndulatingGround146(terrain,material,seed=146,size=150,seg=72){
+  const geo=new THREE.PlaneGeometry(size,size,seg,seg);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position, colors=new Float32Array(pos.count*3);
+  const base=new THREE.Color((ENV141[terrain]||ENV141.forest).ground);
+  // v146有貼圖時頂點色只做明暗變化，唔同貼圖地色重複相乘變黑綠
+  const low=material.map?new THREE.Color(0x9aa79a):base.clone().multiplyScalar(0.82);
+  const high=material.map?new THREE.Color(0xffffff):base.clone().lerp(new THREE.Color(0xffffff),0.30);
+  const rock=new THREE.Color(terrain==="sea"||terrain==="desert"?0xc9a96a:0x7d8590);
+  const c=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),y=terrainHeight146(terrain,x,z,seed);
+    pos.setY(i,y);
+    const slope=Math.abs(terrainHeight146(terrain,x+1.2,z,seed)-y)+Math.abs(terrainHeight146(terrain,x,z+1.2,seed)-y);
+    c.copy(low).lerp(high,Math.max(0,Math.min(1,0.5+y/3.2)));
+    if(slope>0.55) c.lerp(rock,Math.min(0.75,(slope-0.55)*1.1));
+    colors[i*3]=c.r; colors[i*3+1]=c.g; colors[i*3+2]=c.b;
+  }
+  geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const mat=material.clone(); mat.vertexColors=true; mat.color=new THREE.Color(0xffffff); // v146頂點色已係地色,材質色唔再乘一次變黑
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.receiveShadow=true; mesh.name="ground146";
+  return mesh;
+}
+// 山脊：拉長抖動多面體+頂點色岩層/雪頂，唔係錐體。回傳 mesh，caller 擺位。
+export function makeRidge146(w,h,d,seed=1,snow=true){
+  // v146真山脊：沿長軸多峰剖面條帶，唔係圓錐；岩層帶+雪只喺峰頂
+  let s=seed*7919+13; const rnd=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
+  const NX=10, prof=[[-0.5,0],[-0.34,0.42],[-0.16,0.78],[0,1],[0.15,0.72],[0.33,0.4],[0.5,0]];
+  const verts=[], cols=[];
+  const rockA=new THREE.Color(0x3d5266),rockB=new THREE.Color(0x5f7a8c),band=new THREE.Color(0x9a7d5c),snowC=new THREE.Color(0xffffff),c=new THREE.Color();
+  const peak=[]; for(let i=0;i<=NX;i++){ const t=i/NX;
+    peak.push(0.45+0.55*Math.abs(Math.sin(t*Math.PI*(1.6+rnd()*0.9)+seed%3))*(0.75+rnd()*0.45)); }
+  const pt=(i,j)=>{ const t=i/NX, x=(t-0.5)*w+(rnd()-0.5)*w*0.02;
+    const z=prof[j][0]*d+(rnd()-0.5)*d*0.06;
+    const y=prof[j][1]*h*peak[i]*(j===3?1:0.92+rnd()*0.16)-h*0.5;
+    return [x,y,z,prof[j][1]*peak[i]]; };
+  const grid=[]; for(let i=0;i<=NX;i++){ grid.push([]); for(let j=0;j<prof.length;j++) grid[i].push(pt(i,j)); }
+  const push=(p)=>{ verts.push(p[0],p[1],p[2]);
+    const t=p[3];
+    c.copy(rockA).lerp(rockB,fbm146(p[0]*0.35,p[2]*0.35,seed));
+    if(Math.sin(t*26+seed)>0.45) c.lerp(band,0.6);
+    if(snow&&t>0.97) c.lerp(snowC,Math.min(1,(t-0.97)*14)); // v146雪只峰尖,唔好成座白
+    cols.push(c.r,c.g,c.b); };
+  for(let i=0;i<NX;i++) for(let j=0;j<prof.length-1;j++){
+    const a=grid[i][j],b=grid[i+1][j],cc=grid[i+1][j+1],dd=grid[i][j+1];
+    push(a);push(b);push(dd); push(b);push(cc);push(dd); }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:0.95,side:THREE.DoubleSide}));
+  mesh.castShadow=true; mesh.receiveShadow=true; mesh.name="ridge146";
+  return mesh;
+}

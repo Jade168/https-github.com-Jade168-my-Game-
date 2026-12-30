@@ -26,7 +26,7 @@ test("v141軟件渲染唔換走天空水面", () => {
   assert.match(env, /shadowMap\.enabled=!soft/);
 });
 test("v141版本", () => {
-  assert.match(read("index.html"), />v145<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-145-no-auto-tide/);
+  assert.match(read("index.html"), />v146<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
   assert.match(read("sw.js"), /\.\/js\/env\.js/);
 });

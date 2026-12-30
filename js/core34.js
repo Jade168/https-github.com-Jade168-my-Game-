@@ -10,7 +10,8 @@ import { toast as uiToast } from "./ui.js";
 import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedClaimed98, timedCanClaim98 } from "./defense/shared98.js"; // v98
 import { DESTS101, inWild103 } from "./defense/adventure101.js"; // v103野外保護圈
 import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js";
-import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141 } from "./env.js"; // v141射擊場明亮日間 // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
+import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "./env.js"; // v146起伏+獸潮真場景
+import { createPlayer } from "./player3d.js"; // v146獸潮真VRM企城牆 // v141射擊場明亮日間 // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
 const BUILDINGS = [
   { id:"house", name:"房屋·高樓", icon:"🏠", desc:"人口上限（升級向高樓發展）", tech:"fire", base:{wood:60,stone:40}, foot:0.8 }, // v61 屋唔使咁大：佔地1.6→1.0，版圖細都起到，靠升級向高樓要人口
@@ -2389,6 +2390,71 @@ function checkTideCycle(){
   if(S.wallPct>=100){ refreshTideDue145(); }
   else { S.tideNextAt=Date.now()+24*3600000; save(); render(); refreshTideDue145();
     toast34(`🐺 獸潮周期到但城牆未滿（${Math.floor(S.wallPct)}%）：跟大綱牆100%先觸發，唔搶資源，24小時後再查`); } }
+
+// v146 獸潮真3D場景：城牆前景+起伏荒野+遠山天空+獸群跑近，唔再2D圓圈emoji圖
+function buildTideScene146(wrap){
+  const soft=isSoftwareGl141(), env=envPreset141("forest");
+  const renderer=new THREE.WebGLRenderer({canvas:wrap.querySelector("#tideCv"),antialias:!soft});
+  applyRenderer141(renderer,env,soft); renderer.setSize(innerWidth,innerHeight);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(env.horizon);
+  scene.fog=new THREE.FogExp2(env.fog,0.0062);
+  const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,320);
+  camera.position.set(0,16,42); camera.lookAt(0,0,-12); // v146鏡頭拉後升高,荒野獸群入畫
+  const sky=makeSkyDome141(env,new THREE.Vector3(0.96,0.28,0),240); scene.add(sky);
+  scene.add(new THREE.HemisphereLight(env.hemiSky,env.hemiGround,1.35));
+  const sun=makeSun141(env,new THREE.Vector3(0.96,0.28,0),soft,1024);
+  sun.position.set(26,17,10); sun.target.position.set(0,0,-8); scene.add(sun,sun.target);
+  const h146=(x,z)=>terrainHeight146("tide",x,z,146146);
+  const groundMat=new THREE.MeshStandardMaterial({color:0x5da244,roughness:0.95});
+  scene.add(makeUndulatingGround146("tide",groundMat,146146,170,76));
+  // 遠山脊群+兩側丘陵
+  let seed146=146; const rnd146=()=>{ seed146=(seed146*16807)%2147483647; return seed146/2147483647; };
+  for(let i=0;i<9;i++){ const t=i/8, px=-70+t*140+(rnd146()-0.5)*8, pz=-72-Math.abs(t-0.5)*14-rnd146()*8;
+    const h=15+rnd146()*10, ridge=makeRidge146(15+rnd146()*9,h,10+rnd146()*5,500+i*23,true);
+    ridge.position.set(px,h/2-2.5,pz); ridge.rotation.y=(rnd146()-0.5)*0.7; scene.add(ridge); }
+  for(const sd of[-1,1]) for(let i=0;i<5;i++){ const hill=makeRidge146(13+rnd146()*8,5+rnd146()*4,11,700+i*7+sd,false);
+    hill.position.set(sd*(30+rnd146()*14),0.6,-34+i*13); scene.add(hill); }
+  // 荒野樹叢兩側，中央獸道留空
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x6b4a2f,roughness:1});
+  const leafMats=[0x2e7d46,0x3f9e4d,0x57c46a].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+  for(let i=0;i<42;i++){ const sd=i%2?1:-1, x=sd*(9+rnd146()*24), z=8-rnd146()*52, sc=0.8+rnd146()*1.1;
+    const tree=new THREE.Group();
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.16*sc,0.26*sc,2.2*sc,7),trunkMat);
+    trunk.position.y=1.1*sc; trunk.castShadow=true; tree.add(trunk);
+    for(let j=0;j<3;j++){ const puff=new THREE.Mesh(new THREE.IcosahedronGeometry((1.25-j*0.24)*sc,1),leafMats[(i+j)%3]);
+      puff.position.set((rnd146()-0.5)*0.8,(2.5+j*0.75)*sc,(rnd146()-0.5)*0.8); puff.castShadow=true; tree.add(puff); }
+    tree.position.set(x,h146(x,z)-0.05,z); scene.add(tree); }
+  // 城牆前景：牆身+垛口+雙塔，領地邊緣
+  const wallMat=new THREE.MeshStandardMaterial({color:0x8d99a6,roughness:0.9,flatShading:true});
+  const wallDark=new THREE.MeshStandardMaterial({color:0x5b6470,roughness:0.95,flatShading:true});
+  const wall=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(46,3.4,3.2),wallMat);
+  body.position.y=1.7; body.castShadow=true; body.receiveShadow=true; wall.add(body);
+  for(let x=-22;x<=22;x+=2.75){ const merlon=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.1,3.4),wallDark);
+    merlon.position.set(x,3.95,0); merlon.castShadow=true; wall.add(merlon); }
+  for(const sd of[-1,1]){ const tower=new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.1,8.5,10),wallMat);
+    tower.position.set(sd*15,4.25,0); tower.castShadow=true; wall.add(tower);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(3.3,2.2,10),new THREE.MeshStandardMaterial({color:0xb33a3a,roughness:0.85,flatShading:true}));
+    roof.position.set(sd*15,9.6,0); roof.castShadow=true; wall.add(roof); }
+  wall.position.set(0,0,16.5); scene.add(wall);
+  // 主角企城牆：先程序雪凛佔位，VRM載入後換入（背向鏡頭望荒野）
+  const hero=buildHero78(); hero.rotation.y=Math.PI/2; hero.position.set(0,3.4,16.2); hero.scale.setScalar(1.25);
+  hero.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(hero);
+  const tideRef={hero,vrmCtl:null};
+  createPlayer().then(ctl=>{ if(!tide||tide.scene146!==scene){ ctl?.dispose?.(); return; }
+    const vObj=ctl?.object; if(!vObj) return;
+    const ring=vObj.getObjectByName("heroGoldRing84"); if(ring) ring.visible=false;
+    vObj.rotation.y=Math.PI; vObj.position.set(0,3.4,16.2); scene.add(vObj);
+    hero.visible=false; tideRef.vrmCtl=ctl; tideRef.hero=vObj;
+  }).catch(()=>{});
+  // 塵土粒子
+  const pCount=220, pPos=new Float32Array(pCount*3);
+  for(let i=0;i<pCount;i++){ pPos[i*3]=(rnd146()-0.5)*52; pPos[i*3+1]=0.4+rnd146()*3.2; pPos[i*3+2]=12-rnd146()*54; }
+  const pGeo=new THREE.BufferGeometry(); pGeo.setAttribute("position",new THREE.BufferAttribute(pPos,3));
+  const dust=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xe8d9b0,size:0.22,transparent:true,opacity:0.55}));
+  scene.add(dust);
+  return {renderer,scene,camera,sky,sun,heroRef:tideRef,dust,h146};
+}
 function startTidePractice(){ if(tide) return; startTide(false,true); } // v55 新玩家提早入口：練習唔派獎唔損牆唔食周期
 function startTide(auto,practice=false){ if(tide) return;
   if(document.getElementById("arenaWrap63")||document.getElementById("wildWrap104")||document.getElementById("battlePrep112")){ toast34("🐺 而家玩緊其他小遊戲，獸潮喺主城待命，返城先迎戰。"); return; }
@@ -2400,9 +2466,12 @@ function startTide(auto,practice=false){ if(tide) return;
     <div id="tideHud"><span id="tideInfo"></span><button id="tideQuit">撤退</button></div>
     <div id="tideWarcry"></div><button id="tideFire">🔫 射擊</button>`;
   document.body.appendChild(wrap);
-  const cv=wrap.querySelector("#tideCv"), ctx=cv.getContext("2d");
-  const resize=()=>{cv.width=innerWidth;cv.height=innerHeight;}; resize(); addEventListener("resize",resize);
-  tide={early,practice,wrap,cv,ctx,beasts:[],shots:[],aim:{x:innerWidth/2,y:innerHeight/3},wall:100,kills:0,
+  const cv=wrap.querySelector("#tideCv");
+  const scene146=buildTideScene146(wrap); // v146真3D場景
+  const resize=()=>{ scene146.renderer.setSize(innerWidth,innerHeight);
+    scene146.camera.aspect=innerWidth/innerHeight; scene146.camera.updateProjectionMatrix(); };
+  addEventListener("resize",resize);
+  tide={early,practice,wrap,cv,scene146,beasts:[],shots:[],aim:{x:innerWidth/2,y:innerHeight/3},wall:100,kills:0,
         wave:0,spawned:0,total:practice?6:14+Math.min(10,S.tideWins)*2,t0:Date.now(),last:performance.now(),dmgMul:1,over:false,resize};
   if(practice) toast34("🐺 練習獸潮：試射擊同戰吼，唔派獎、唔損城牆、唔食72小時周期");
   // 戰吼：跟讀獸名（打字或語音），啱就標記弱點+增傷
@@ -2439,10 +2508,10 @@ function fire(){ if(!tide||tide.over) return; const now=Date.now();
   tide.shots.push({x:tide.aim.x,y:tide.aim.y,t:now});
   // 命中判定：準星最近嘅獸，距離內先中；弱點(頭部)增傷
   let best=null,bd=1e9;
-  for(const b of tide.beasts){ const d=Math.hypot(b.x-tide.aim.x,b.y-tide.aim.y); if(d<bd){bd=d;best=b;} }
-  if(best&&bd<best.r+14){ const weak=tide.aim.y<best.y-best.r*0.3;
-    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now;
-    if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best);
+  for(const b of tide.beasts){ const d=Math.hypot((b.sx??b.x)-tide.aim.x,(b.sy??b.y)-tide.aim.y); if(d<bd){bd=d;best=b;} }
+  if(best&&bd<(best.sr||best.r)+26){ const weak=tide.aim.y<(best.sy??best.y)-(best.sr||best.r)*0.3;
+    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now;
+    if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best); if(best.mesh){ tide.scene146.scene.remove(best.mesh); best.mesh=null; }
       if(best.king){ const got=tide.practice?0:tideRewardPts(50); toast34(`👑 擊殺獸王！測試分+${got}（每日上限100，真AENO安全套完成先派）`); } } }
 }
 const traitN=n=>S.dna.traits.filter(t=>t.trait===n).length;
@@ -2460,43 +2529,61 @@ function spawnBeast(){ const king=tide.spawned===tide.total-1;
     regen:(king?Math.min(6,2*legacyTraitN("再生")):0)+(king?agg.regen:Math.floor(agg.regen/2)),
     hue:(agg.hue+tide.spawned*47)%360, // 每隻獸色相錯開，外觀真變色
     mutName:lastRec&&S.dna.gen>0?lastRec.name:"",
-    x:40+Math.random()*(innerWidth-80),y:-30,r:(king?44:30+Math.random()*10)*sizeMul,flash:0});
+    x:40+Math.random()*(innerWidth-80),y:-30,r:(king?44:30+Math.random()*10)*sizeMul,flash:0,mesh:null,sx:0,sy:-99,sr:30});
+  const nb=tide.beasts[tide.beasts.length-1];
+  try{ nb.mesh=buildAnimal78(king?"king":(tide.spawned%5===4?"elite":"fast"),nb.hue);
+    nb.mesh.rotation.y=-Math.PI/2; // 面向城牆跑近
+    if(nb.mesh.userData.label) nb.mesh.userData.label.scale.set(1.7,0.37,1);
+    nb.mesh.scale.multiplyScalar((king?1.9:1.45)*sizeMul); // v146獸群遠處都要睇得清
+    tide.scene146.scene.add(nb.mesh); }catch{ nb.mesh=null; }
   tide.spawned++; }
 function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)/1000); tide.last=now;
-  const {ctx,cv}=tide, W=cv.width,H=cv.height, wallY=H*0.78;
+  const W=innerWidth,H=innerHeight, wallY=H*0.78, S146=tide.scene146;
   if(tide.spawned<tide.total && now-(tide.lastSpawn||0)>900 && tide.beasts.length<7){ spawnBeast(); tide.lastSpawn=now; }
-  for(const b of tide.beasts){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700); b.x+=Math.sin(now/600+b.maxhp)*0.4;
-    if(b.y>wallY-10){ tide.wall-=b.dmg*(1-security58().def); b.y=wallY-40; b.hp-=999; tide.beasts=tide.beasts.filter(x=>x!==b); } }
-  // 畫面：荒野→領地→城牆→雪凛背影(第三身)
-  const sky=ctx.createLinearGradient(0,0,0,H); sky.addColorStop(0,"#1b2550"); sky.addColorStop(.6,"#7a4a6b"); sky.addColorStop(1,"#2f6b33");
-  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
-  ctx.fillStyle="rgba(0,0,0,.45)"; ctx.fillRect(0,0,W,wallY*0.25); // 非領土黑影
-  ctx.fillStyle="#3d7a3a"; ctx.fillRect(0,wallY-60,W,60);
-  ctx.font="26px sans-serif"; ctx.fillText("🌲",20,wallY-30); ctx.fillText("🌲",W-50,wallY-30); ctx.fillText("🏠",W*0.15,wallY-35);
-  for(const b of tide.beasts){ ctx.font=`${b.r*1.7}px sans-serif`; ctx.textAlign="center";
-    // v55 變異外觀：色相光暈＋emoji hue-rotate變色＋體型跟參數
-    if(S.dna.gen>0){ ctx.fillStyle=`hsla(${b.hue||160},90%,60%,.35)`;
-      ctx.beginPath(); ctx.arc(b.x,b.y,b.r*1.08,0,7); ctx.fill();
-      ctx.strokeStyle=`hsl(${b.hue||160},90%,68%)`; ctx.lineWidth=2; ctx.stroke(); }
-    if(Date.now()-b.flash<90){ ctx.fillStyle="rgba(255,80,80,.5)"; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill(); }
-    try{ ctx.filter=S.dna.gen>0?`hue-rotate(${b.hue||0}deg) saturate(1.7)`:"none"; }catch{}
-    ctx.fillText(b.emoji,b.x,b.y+b.r*0.6);
-    try{ ctx.filter="none"; }catch{}
-    ctx.fillStyle="#000a"; ctx.fillRect(b.x-b.r,b.y-b.r-14,b.r*2,6);
-    ctx.fillStyle=b.king?"#ff5f7e":"#46e6a0"; ctx.fillRect(b.x-b.r,b.y-b.r-14,b.r*2*Math.max(0,b.hp/b.maxhp),6);
-    ctx.fillStyle="#fff"; ctx.font="11px sans-serif";
-    ctx.fillText(b.king&&b.mutName?b.mutName:b.name,b.x,b.y-b.r-18); }
-  ctx.textAlign="left";
-  ctx.fillStyle="#5b6470"; ctx.fillRect(0,wallY,W,H-wallY);
-  ctx.fillStyle="#39404d"; for(let x=0;x<W;x+=46) ctx.fillRect(x,wallY,40,14);
-  ctx.font="64px sans-serif"; ctx.textAlign="center"; ctx.fillText("👧🏻",W/2,H-40); // 雪凛上城牆背影
-  ctx.font="30px sans-serif"; ctx.fillText("🔫",W/2+44,H-70); ctx.textAlign="left";
-  // 準星
-  ctx.strokeStyle="#ffd76a"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(tide.aim.x,tide.aim.y,18,0,7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(tide.aim.x-26,tide.aim.y); ctx.lineTo(tide.aim.x+26,tide.aim.y);
-  ctx.moveTo(tide.aim.x,tide.aim.y-26); ctx.lineTo(tide.aim.x,tide.aim.y+26); ctx.stroke();
-  tide.shots=tide.shots.filter(s=>Date.now()-s.t<120);
-  ctx.strokeStyle="#ffe9a8"; for(const s of tide.shots){ ctx.beginPath(); ctx.moveTo(W/2+44,H-90); ctx.lineTo(s.x,s.y); ctx.stroke(); }
+  for(const b of [...tide.beasts]){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700); b.x+=Math.sin(now/600+b.maxhp)*0.4;
+    if(b.y>wallY-10){ tide.wall-=b.dmg*(1-security58().def); b.y=wallY-40; b.hp-=999; tide.beasts=tide.beasts.filter(x=>x!==b);
+      if(b.mesh){ S146.scene.remove(b.mesh); b.mesh=null; } } }
+  // v146真3D：獸由遠山荒野跑近城牆，投影返屏幕座標畀瞄準判定（玩法數值唔改）
+  const proj146=new THREE.Vector3();
+  for(const b of tide.beasts){ if(!b.mesh) continue;
+    const wx=(b.x/W-0.5)*18, wz=10-(Math.max(-30,b.y)/wallY)*34; // v146獸群收窄入直屏畫面
+    const wy=S146.h146(wx,wz)+Math.abs(Math.sin(now/150+b.maxhp))*0.14;
+    b.mesh.position.set(wx,wy,wz);
+    b.mesh.rotation.y=-Math.PI/2+Math.sin(now/700+b.maxhp)*0.08;
+    const u=b.mesh.userData;
+    if(u.ctl83){ u.ctl83.play("run"); u.ctl83.update(dt); }
+    if(u.legs) u.legs.forEach((leg,i)=>{ leg.rotation.x=Math.sin(now/110+i*Math.PI)*0.75; });
+    if(u.bar){ u.bar.lookAt(S146.camera.position);
+      const k=Math.max(0,b.hp/b.maxhp); u.fg.scale.x=Math.max(0.02,k); u.fg.position.x=-0.72*(1-k); }
+    if(u.bodyMat&&Date.now()-b.flash<90) u.bodyMat.emissive?.setHex(0x661111);
+    else if(u.bodyMat) u.bodyMat.emissive?.setHex(0x000000);
+    proj146.set(wx,wy+1.1,wz).project(S146.camera);
+    b.sx=(proj146.x*0.5+0.5)*W; b.sy=(-proj146.y*0.5+0.5)*H;
+    b.sr=Math.max(16,900/Math.max(8,S146.camera.position.z-wz))*(b.king?1.5:1);
+  }
+  // 已死獸清 mesh
+  S146.scene.traverse(o=>{});
+  if(S146.sky.material?.uniforms?.uTime) S146.sky.material.uniforms.uTime.value=now*0.001;
+  if(S146.dust){ S146.dust.rotation.y=Math.sin(now/9000)*0.04; S146.dust.position.x=Math.sin(now/2600)*0.8; }
+  if(S146.heroRef.vrmCtl){ try{ S146.heroRef.vrmCtl.update?.(dt); }catch{} }
+  // 射擊拖尾：由城牆主角去準星方向嘅3D光線
+  for(const sh of tide.shots){ if(sh.line) continue;
+    const from=new THREE.Vector3(0.6,6.2,15.6);
+    proj146.set((sh.x/W)*2-1,-(sh.y/H)*2+1,0.5).unproject(S146.camera);
+    const dir=proj146.sub(S146.camera.position).normalize();
+    const to=S146.camera.position.clone().add(dir.multiplyScalar(46));
+    const geo=new THREE.BufferGeometry().setFromPoints([from,to]);
+    sh.line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xffe9a8,transparent:true,opacity:0.95}));
+    S146.scene.add(sh.line); }
+  tide.shots=tide.shots.filter(sh=>{ const alive=Date.now()-sh.t<140;
+    if(!alive&&sh.line){ S146.scene.remove(sh.line); sh.line.geometry.dispose(); sh.line.material.dispose(); } return alive; });
+  S146.renderer.render(S146.scene,S146.camera);
+  // 準星 overlay（細，唔遮場景）
+  let cross=document.getElementById("tideCross146");
+  if(!cross){ cross=document.createElement("div"); cross.id="tideCross146";
+    cross.textContent="⊕"; cross.style.cssText="position:fixed;z-index:82;pointer-events:none;color:#ffd76a;font-size:44px;font-weight:900;text-shadow:0 2px 8px #000;transform:translate(-50%,-50%)";
+    tide.wrap.appendChild(cross); }
+  cross.style.left=tide.aim.x+"px"; cross.style.top=tide.aim.y+"px";
   const secs=Math.floor((Date.now()-tide.t0)/1000);
   tide.wrap.querySelector("#tideInfo").textContent=
     `${tide.practice?"🐺練習 ":""}🧱城牆${Math.max(0,Math.round(tide.wall))}% · 擊殺${tide.kills}/${tide.total} · ${secs}s · 傷害x${tide.dmgMul.toFixed(2)}${S.dna.traits.length?" · 🧬"+[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+traitN(n)).join(" "):""}`;
@@ -2507,7 +2594,9 @@ function tideLoop(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)
 }
 function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
   const kills=tide.kills, early=tide.early, practice=tide.practice;
-  removeEventListener("resize",tide.resize); tide.wrap.remove(); tide=null;
+  removeEventListener("resize",tide.resize);
+  try{ tide.scene146?.heroRef?.vrmCtl?.dispose?.(); tide.scene146?.renderer?.dispose?.(); }catch{}
+  tide.wrap.remove(); tide=null;
   if(practice){ toast34(win?`🐺 練習完成，擊殺${kills}隻！起牆到100%開正式獸潮攞獎`:"🐺 練習結束，唔損牆，隨時再練"); render(); return; }
   S.tideNextAt=Date.now()+(S.tideCycleMs||72*3600000);
   S.wallPct=win?70:35; S.tideCooldownUntil=Date.now()+120000; // 冷卻防刷
@@ -2821,7 +2910,7 @@ const ANIMAL_STYLE78={ // 角色造型：體色/頭/耳角/甲/體型
  elite:{body:0x7a4a8a,belly:0xd8b8e8,ear:"point",tail:1,scale:1.55,spikes:true},
  king:{body:0x3a3f5e,belly:0x8a94c9,ear:"point",tail:1.3,scale:2.15,spikes:true,crown:true}};
 function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.fast, g=new THREE.Group();
-  const ctl83=makeSkinned83("wolf",{h:1.5,ctx:"arena"}); // v83 Bob狼骨骼入射擊（自己context幾何，唔同主場景共用）
+  const ctl83=modelReady83("wolf")?makeSkinned83("wolf",{h:1.5,ctx:"arena"}):null; // v146模型未載完用程序獸,唔好得血條冇身 // v83 Bob狼骨骼入射擊（自己context幾何，唔同主場景共用）
   let legs83=[], bodyMat;
   if(ctl83){ ctl83.object.rotation.y=Math.PI/2; g.add(ctl83.object); // GLB面向+z，轉到舊動物面向+x
     ctl83.play(["fast","dash","elite","king"].includes(role)?"run":"walk",0);
@@ -2945,6 +3034,10 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
       ring142.setColorAt(i,new THREE.Color(i%3?pal.tree:pal.tree2)); }
     if(ring142.instanceColor) ring142.instanceColor.needsUpdate=true;
     scene.add(ring142); }
+  // v146射擊場外圍丘陵山脊，唔再平地到天（場內玩法區保持平，判定唔郁）
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2+rnd()*0.3, rr=52+rnd()*16;
+    const h146=8+rnd()*9, ridge146=makeRidge146(16+rnd()*10,h146,11+rnd()*5,900+i*19,season==="winter");
+    ridge146.position.set(Math.cos(a)*rr,h146/2-2,Math.sin(a)*rr); ridge146.rotation.y=rnd()*3; scene.add(ridge146); }
   const heroObj=buildHero78(); heroObj.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(heroObj);
   return {renderer,scene,camera,heroObj,snow,season,pal,sun,sky141,soft141}; }
 function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return;

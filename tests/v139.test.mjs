@@ -5,7 +5,7 @@ const read = f => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 const s = read("js/defense/live94.js"), env = read("js/env.js");
 test("v139低鏡構圖天空入畫", () => {
   assert.match(s, /PerspectiveCamera\(62,/);
-  assert.match(s, /camera\.position\.set\(hero\.position\.x,3\.4,hero\.position\.z\+7\.4\)/);
+  assert.match(s, /camera\.position\.set\(hero\.position\.x,hero\.position\.y\+3\.4,hero\.position\.z\+7\.4\)/);
   assert.match(s, /hero\.rotation\.y=0\.35/); // 正面/三分面
   assert.doesNotMatch(s, /camera\.position\.set\(hero\.position\.x,6\.4/);
 });
@@ -30,6 +30,6 @@ test("v139 HUD收細同診斷", () => {
   assert.match(s, /hudH139:/);
 });
 test("v139版本", () => {
-  assert.match(read("index.html"), />v145<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-145-no-auto-tide/);
+  assert.match(read("index.html"), />v146<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-146-undulating-tide3d/);
 });
