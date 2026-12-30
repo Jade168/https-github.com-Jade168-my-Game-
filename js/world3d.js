@@ -255,15 +255,13 @@ function decorateIsland(group, rawPlanet) {
   island.position.y = -1.5;
   island.receiveShadow = true;
   group.add(island);
-  const under1 = new THREE.Mesh(new THREE.ConeGeometry(44, 16, 64, 1, true), rockMat);
-  under1.position.y = -9.5; under1.rotation.x = Math.PI;
-  group.add(under1);
-  const under2 = new THREE.Mesh(new THREE.ConeGeometry(26, 13, 48, 1, true), rockDark);
-  under2.position.y = -17; under2.rotation.x = Math.PI;
-  group.add(under2);
-  const tip = ball(1.6, crystalMat, 10);
-  tip.position.y = -23.5;
-  group.add(tip);
+  // v148 白色倒錐底面刪走:冇玩法用途,鏡頭拉低就佔半版(Peter問白色有乜用)
+  // 改海面填地平線以下:領地係海中島,鏡頭極限都唔見天空包住領地
+  const sea148 = new THREE.Mesh(new THREE.CircleGeometry(430, 48), toon(0x2f7fc4));
+  sea148.rotation.x = -Math.PI / 2;
+  sea148.position.y = -2.2;
+  sea148.name = "sea148";
+  group.add(sea148);
 
   const decor = new THREE.Group();
   group.add(decor);

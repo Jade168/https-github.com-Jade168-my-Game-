@@ -8,13 +8,13 @@ const main = read("js/main.js"), seasons = read("js/seasons.js"), world = read("
   live94 = read("js/defense/live94.js"), index = read("index.html"), state = read("js/state.js");
 
 test("v99 相機：跟隨polar50-75、總覽放開、直屏9.5、目標+1.0、minDistance5、重置掣", () => {
-  assert.match(main, /followMin: 50, followMax: 75, overMin: 8, overMax: 88/);
+  assert.match(main, /followMin: 50, followMax: 75, overMin: 8, overMax: 76/);
   assert.match(main, /window\.innerHeight > window\.innerWidth \? 9\.5 : 8\.5/);
   assert.match(main, /targetOff: 1\.0/);
   assert.match(main, /controls\.minDistance = 5/);
   assert.match(main, /resetCamera99/);
   assert.match(index, /id="camReset99"/);
-  assert.match(index, />v147</);
+  assert.match(index, />v148</);
 });
 
 test("v99 冬天太陽仰角25°影長≤2.5倍、影盒±18跟主角", () => {

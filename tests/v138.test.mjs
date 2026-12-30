@@ -19,7 +19,7 @@ test("v139軟件渲染降級唔誤判真機", () => {
   assert.doesNotMatch(s, /if\(softGl137\)\{\s*scene\.add\(makeSkyColors136/);
 });
 test("v139天空水uTime每幀更新兼返程唔凍結", () => {
-  const loopAt = s.indexOf("const loop=now=>");
+  const loopAt = s.indexOf("const loopBody148=now=>");
   const fxAt = s.indexOf("skyDome137.material?.uniforms?.uTime", loopAt);
   const returningAt = s.indexOf("if(wild104.returning116)", loopAt);
   assert.ok(fxAt > loopAt && fxAt < returningAt, "uTime要喺返程render之前");
@@ -43,6 +43,6 @@ test("v139 dispose環境同地面貼圖唔誤殺共用", () => {
   assert.match(s, /dispose131\(wild104\.scene\)/);
 });
 test("v139版本", () => {
-  assert.match(read("index.html"), />v147<\/span>/);
-  assert.match(read("sw.js"), /aeno-v3-147-advhud-hp-sync/);
+  assert.match(read("index.html"), />v148<\/span>/);
+  assert.match(read("sw.js"), /aeno-v3-148-joy-camera-freeze/);
 });

@@ -8,7 +8,7 @@ test("v114 destinations dedup basic four",()=>{
   assert.deepEqual(new Set(n.slice(4).map(x=>x.terrain)),new Set(["snow","desert","volcano","grass"])); }
 });
 test("v114 main direct render anti-black",()=>{
- assert.match(read("index.html"),/>v147</); assert.match(read("sw.js"),/aeno-v3-147/);
+ assert.match(read("index.html"),/>v148</); assert.match(read("sw.js"),/aeno-v3-148/);
  const fx=read("js/postfx.js"); assert.ok(fx.includes('localStorage.removeItem("aeno.fx")')); assert.ok(fx.includes('return "off"'));
  const main=read("js/main.js"); assert.ok(main.includes("blackWatch114")); assert.ok(main.includes('fx.setQuality("off",false)'));
  assert.ok(!main.includes('fx.setQuality("low"'));

@@ -1560,7 +1560,7 @@ function wildDispose104(){ cancelAnimationFrame(wild104.raf);
   if(wild104.scene) dispose131(wild104.scene);
   if(wild104.renderer){ try{wild104.renderer.dispose(); wild104.renderer.forceContextLoss?.();}catch{} wild104.renderer.domElement.remove(); } dispatchEvent(new Event("resize"));
   document.getElementById("wildWrap104")?.remove();
-  wild104={...wild104,open:false,vrmCtl:null,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,busy:false,returning116:false};
+  wild104={...wild104,open:false,vrmCtl:null,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,busy:false,returning116:false,frozen148:false,err148:0};
   if(wild104.keyHandler){removeEventListener("keydown",wild104.keyHandler);removeEventListener("keyup",wild104.keyHandler);}
   if(wild104.resizeHandler)removeEventListener("resize",wild104.resizeHandler);
   window.__aenoAdvOutside103=false; }
@@ -2195,22 +2195,42 @@ function jitterCone142(geo,amt,rnd){
   geo.computeVertexNormals(); return geo;
 }
 
+
+// v148 狩獵凍結大字提示:返城重入/繼續,唔成版死
+function wildFreeze148(wrap){
+  wrap.querySelector(".freeze148")?.remove();
+  const el=document.createElement("div"); el.className="freeze148";
+  el.style.cssText="position:fixed;inset:0;z-index:99;background:rgba(8,14,30,.88);color:#fff;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;text-align:center;padding:24px";
+  el.innerHTML=`<div style="font-size:26px;font-weight:900;line-height:1.4">⚠️ 狩獵畫面中斷咗</div><div style="font-size:17px;line-height:1.5">唔使重開成個遊戲，撳下面掣返城再入，或者試下繼續。</div>`;
+  const row=document.createElement("div"); row.style.cssText="display:flex;gap:12px;flex-wrap:wrap;justify-content:center";
+  const bExit=document.createElement("button"); bExit.textContent="🏠 返城重入";
+  bExit.style.cssText="min-height:60px;padding:12px 22px;border-radius:16px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font-size:19px;font-weight:900";
+  bExit.onclick=()=>{ el.remove(); wild104.frozen148=false; wild104.err148=0; wildReturn104(); };
+  const bCont=document.createElement("button"); bCont.textContent="▶️ 繼續玩";
+  bCont.style.cssText="min-height:60px;padding:12px 22px;border-radius:16px;border:2px solid #7ef0ff;background:rgba(10,16,34,.9);color:#fff;font-size:19px;font-weight:900";
+  bCont.onclick=()=>{ el.remove(); wild104.frozen148=false; wild104.err148=0; };
+  row.append(bExit,bCont); el.appendChild(row); wrap.appendChild(el);
+}
 function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/石,地形配色分明
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
   wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
   wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(8px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.82);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:7px 10px;font-size:14px;line-height:1.4;text-align:center;max-width:94vw;width:min(94vw,430px);max-height:30dvh;overflow:auto;box-sizing:border-box"></div>
-  <div id="wildJoy104" style="position:fixed;left:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:72;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
-  <div id="wildActions112" style="position:fixed;right:10px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:124px 124px;gap:8px">
+  <div id="wildJoy104" style="position:fixed;left:24px;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:72;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
+  <div id="wildActions112" style="position:fixed;right:10px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:120px 120px;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>
   <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button></div>
-  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;box-sizing:border-box;width:100%;min-height:52px;font-size:17px;line-height:1.35;font-weight:800;padding:10px 4px;white-space:nowrap;overflow:hidden}#wildActRecruit112{font-size:15px;letter-spacing:-.5px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}@media (max-height:500px){#wildJoy104{width:96px!important;height:96px!important;bottom:12px!important}#wildActions112{bottom:12px!important}#wildActions112 button{min-height:44px;padding:6px 4px}}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
-  document.body.appendChild(wrap); // v144搖桿100px左14(右緣114)+行動掣124x2+8右10(左緣124@390寬),零重疊,手遊慣例左搖桿右掣
+  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;box-sizing:border-box;width:100%;min-height:52px;font-size:17px;line-height:1.35;font-weight:800;padding:10px 4px;white-space:nowrap;overflow:hidden}#wildActRecruit112{font-size:15px;letter-spacing:-.5px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}@media (max-height:500px){#wildJoy104{width:96px!important;height:96px!important;left:28px!important;bottom:36px!important}#wildActions112{bottom:36px!important}#wildActions112 button{min-height:44px;padding:6px 4px}}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
+  document.body.appendChild(wrap); // v148搖桿112px左34底56(右緣146)+行動掣108x2+8右10(左緣156@390寬),隔10px零重疊,向中向上,手遊慣例左搖桿右掣
   const softGl137=isSoftwareGl141(); // v141軟件降級：關影/pixel1，唔換走天空水面
   const env141=envPreset141(n.terrain); // v141逐地形明亮日間色板（forest/mountain/desert/volcano/snow/grass補齊）
   const renderer=new THREE.WebGLRenderer({antialias:!softGl137,powerPreference:"high-performance"});
   applyRenderer141(renderer,env141,softGl137); renderer.setSize(innerWidth,innerHeight);
   wrap.prepend(renderer.domElement);
+  renderer.domElement.addEventListener("webglcontextlost",e=>{ e.preventDefault();
+    if(!wild104.open||wild104.returning116) return;
+    console.warn("[aeno] 狩獵 WebGL context lost");
+    wildFreeze148(wrap); }); // v148 context lost唔好凍死畫面,出大字返城重入
   const vig136=document.createElement("div");
   vig136.style.cssText="position:fixed;inset:0;z-index:71;pointer-events:none;background:radial-gradient(ellipse at 50% 34%,transparent 66%,rgba(16,32,58,.12) 100%)"; // v141明亮日間減暗角
   wrap.appendChild(vig136);
@@ -2450,7 +2470,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const fadeTrees144=()=>{ for(const tr144 of trees144){ const hide144=treeOccludes144(camera.position,hero.position,tr144.position,!tr144.visible);
       if(tr144.visible===hide144) tr144.visible=!hide144; } }; // v144只隱藏遮鏡頭嗰棵,離開即出返,其他樹唔郁
   let last=performance.now();
-  const loop=now=>{ if(!wild104.open) return; wild104.raf=requestAnimationFrame(loop);
+  const loopBody148=now=>{
     const dt=Math.min(0.05,(now-last)/1000); last=now;
     const t137=now*0.001;
     if(skyDome137.material?.uniforms?.uTime) skyDome137.material.uniforms.uTime.value=t137;
@@ -2548,6 +2568,11 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     }
     (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
     renderer.render(scene,camera); };
+  const loop=now=>{ if(!wild104.open) return; wild104.raf=requestAnimationFrame(loop);
+    if(wild104.frozen148){ last=now; return; }
+    try{ loopBody148(now); wild104.err148=0; }
+    catch(e){ wild104.err148=(wild104.err148||0)+1; console.warn("[aeno] wild loop error",e);
+      if(wild104.err148>=30){ wild104.frozen148=true; wildFreeze148(wrap); } } };
   wild104.raf=requestAnimationFrame(loop);
   for(const r of roam108){ const keep=wild104.beastMesh; r.mesh=wildBeastMesh104(r.kind,r); /*v115比例喺wildBeastMesh104按種類定*/ wild104.beastMesh=keep; }
   // v123特別人物唔再隨機55%:守護獸章完成後保證出現(refreshQuestPoints123)

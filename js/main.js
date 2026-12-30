@@ -38,11 +38,12 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.enableZoom = true;              // 雙指／滾輪縮放
 controls.zoomSpeed = 1.15;
-controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+controls.enablePan = false; // v148 唔准pan拖走目標去虛空望穿地平線
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.minDistance = 5; // v99 跟隨最近5，唔再貼到只見頭頂
-controls.maxDistance = 95; // v49 城市總覽：拉遠睇晒大城（島直徑96）
-// v99 相機分模式：跟隨（距離≤14）俯角polar夾50–75°睇全身；總覽（≥20）放開8–88°；中間平滑過渡唔跳
-const CAM99 = { followMin: 50, followMax: 75, overMin: 8, overMax: 88, blendFrom: 14, blendTo: 20, targetOff: 1.0 };
+controls.maxDistance = 78; // v148 總覽拉遠上限收窄:95時鏡頭出到島外近水平,畫面下半見白色倒錐底面+天空包領地(Peter截圖)
+// v99 相機分模式：跟隨（距離≤14）俯角polar夾50–75°睇全身；總覽（≥20）放開8–76°(v148唔准近水平穿地平線)；中間平滑過渡唔跳
+const CAM99 = { followMin: 50, followMax: 75, overMin: 8, overMax: 76, blendFrom: 14, blendTo: 20, targetOff: 1.0 };
 controls.minPolarAngle = THREE.MathUtils.degToRad(CAM99.followMin);
 controls.maxPolarAngle = THREE.MathUtils.degToRad(CAM99.followMax);
 controls.target.set(0, 1.0, 7); // v99 目標=主角+1.0（腰胸之間），全身入鏡唔切腳
