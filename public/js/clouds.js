@@ -10,7 +10,7 @@ import { cloudPuffTexture } from "./paint.js";
 export const WIND_DIR = new THREE.Vector3(1, 0, 0.18).normalize();
 const DRIFT_SPEED = 0.35; // 單位／秒，慢速漂移
 const WRAP_X = 170, WRAP_Z = 150; // 漂移 wrap 邊界（島半徑 26，天空球半徑 600，雲唔會漂出天）
-const CLOUD_COUNT_DESKTOP = 70, CLOUD_COUNT_MOBILE = 40;
+const CLOUD_COUNT_DESKTOP = 44, CLOUD_COUNT_MOBILE = 26; // v142雲細朵多留藍天
 // 逐朵 tint（近白／暖色為主：三色調已經畫入貼圖，tint 唔可以再將成朵雲染粉／染綠）
 const TINTS = [0xffffff, 0xfff6da, 0xffeec9, 0xf2f6ff, 0xffffff];
 
@@ -27,7 +27,7 @@ export function makeClouds(season) {
   // 一塊 2:1 plane（貼圖 512×256），逐朵 scale——一塊 geometry 全場共用
   const geo = new THREE.PlaneGeometry(1, 0.5);
   const mats = TINTS.map(t => new THREE.MeshLambertMaterial({
-    map: tex, color: t, transparent: true, opacity: 0.6, depthWrite: false
+    map: tex, color: t, transparent: true, opacity: 0.42, depthWrite: false // v142雲淡啲留層次
   }));
   // v32 逐季雲染色：基礎 tint 向季節 cloudTint 混 55%（冬偏藍白、秋偏暖橙）
   const applyTint = (seas) => {
@@ -51,7 +51,7 @@ export function makeClouds(season) {
     const a = rand() * Math.PI * 2;
     const near = rand() < 0.2;
     const r = near ? 38 + rand() * 37 : 75 + rand() * 55;
-    const w = near ? 30 + rand() * 22 : 30 + rand() * 25; // 闊 30–55（大朵，唔係細波波）
+    const w = near ? 17 + rand() * 13 : 21 + rand() * 15; // v142雲闊收細，唔遮半邊天
     mesh.scale.set(w, w, 1);
     mesh.position.set(
       Math.cos(a) * r,
@@ -78,7 +78,7 @@ export function makeClouds(season) {
       else if (c.position.z < -WRAP_Z) c.position.z += WRAP_Z * 2;
       c.position.y = c.userData.baseY + Math.sin(t * 0.3 + c.userData.phase) * 1.2;
       const dc = c.position.distanceTo(camera.position);
-      c.material.opacity = Math.max(0.07, Math.min(0.6, (dc - 25) / 90 * 0.6)); // v68 近景雲霧淡出
+      c.material.opacity = Math.max(0.06, Math.min(0.42, (dc - 25) / 90 * 0.42)); // v142近景雲淡出
       c.quaternion.copy(camera.quaternion);
       c.rotateZ(c.userData.spin * t + c.userData.phase);
     }

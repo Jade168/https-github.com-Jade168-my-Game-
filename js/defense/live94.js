@@ -441,6 +441,268 @@ function tracer134(scene134,from134,to134){
     spark134.material.dispose();
   },140);
 }
+function helperBeam149(scene149,from149,to149,colorHex=0x6ed4ff){
+  if(!scene149||!from149||!to149) return;
+  const dir=new THREE.Vector3().subVectors(to149,from149);
+  const len=Math.max(0.1,dir.length());
+  const beamGeo=new THREE.CylinderGeometry(0.032,0.052,len,6,1,true);
+  beamGeo.rotateX(Math.PI/2);
+  const beamMat=new THREE.MeshBasicMaterial({color:colorHex,transparent:true,opacity:0.92,depthWrite:false});
+  const beam=new THREE.Mesh(beamGeo,beamMat);
+  beam.position.copy(from149).addScaledVector(dir,0.5);
+  beam.lookAt(to149);
+  scene149.add(beam);
+  const coreGeo=new THREE.OctahedronGeometry(0.24);
+  const coreMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.95,depthWrite:false});
+  const spark=new THREE.Mesh(coreGeo,coreMat);
+  spark.position.copy(to149);
+  scene149.add(spark);
+  const haloGeo=new THREE.RingGeometry(0.12,0.34,16);
+  const haloMat=new THREE.MeshBasicMaterial({color:colorHex,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false});
+  const halo=new THREE.Mesh(haloGeo,haloMat);
+  halo.position.copy(to149);
+  halo.lookAt(from149);
+  scene149.add(halo);
+  setTimeout(()=>{
+    beam.parent?.remove(beam); spark.parent?.remove(spark); halo.parent?.remove(halo);
+    beamGeo.dispose(); beamMat.dispose();
+    coreGeo.dispose(); coreMat.dispose();
+    haloGeo.dispose(); haloMat.dispose();
+  },180);
+}
+function healPulse149(scene149,pos149){
+  if(!scene149||!pos149) return;
+  const geo=new THREE.RingGeometry(0.65,1.02,28);
+  const mat=new THREE.MeshBasicMaterial({color:0x6bffc6,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false});
+  const ring=new THREE.Mesh(geo,mat);
+  ring.rotation.x=-Math.PI/2;
+  ring.position.set(pos149.x,pos149.y+0.12,pos149.z);
+  scene149.add(ring);
+  const t0=performance.now();
+  const step=now=>{
+    const u=Math.min(1,(now-t0)/650);
+    ring.scale.setScalar(0.85+u*1.75);
+    ring.position.y=pos149.y+0.12+u*0.85;
+    mat.opacity=(1-u)*0.85;
+    if(u<1) requestAnimationFrame(step);
+    else { ring.parent?.remove(ring); geo.dispose(); mat.dispose(); }
+  };
+  requestAnimationFrame(step);
+}
+function wildFloatText149(wrap,camera,worldPos,text,color="#ffe066"){
+  if(!wrap||!camera||!worldPos) return;
+  try{
+    const p=worldPos.clone().project(camera);
+    if(p.z<-1||p.z>1) return;
+    const x=(p.x*0.5+0.5)*innerWidth;
+    const y=(-p.y*0.5+0.5)*innerHeight;
+    const el=document.createElement("div");
+    el.textContent=text;
+    el.style.cssText=`position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);z-index:76;pointer-events:none;font:900 17px/1 sans-serif;color:${color};text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5);transition:transform .68s ease-out,opacity .68s ease-out;opacity:1;white-space:nowrap`;
+    wrap.appendChild(el);
+    requestAnimationFrame(()=>{
+      el.style.transform="translate(-50%,-185%) scale(1.08)";
+      el.style.opacity="0";
+    });
+    setTimeout(()=>el.remove(),720);
+  }catch{}
+}
+const HELPER_STYLE149={
+  swordsman:{coat:0x2b4a8f,trim:0x1b2d56,accent:0xc93b4b,gold:0xf4c95d,hair:0x29324a,eye:0x3b78e8,pants:0x20273b,skin:0xf6d5b8,tracer:0x76d6ff,fireMs:1650},
+  hunter:{coat:0x2e7d47,trim:0x1b4c2b,accent:0x8c5a32,gold:0xeec45c,hair:0x6b4126,eye:0x3d9950,pants:0x2e3124,skin:0xf4cfb0,tracer:0xb6ff6e,fireMs:1450},
+  miner:{coat:0xc47728,trim:0x523722,accent:0x4a5568,gold:0xffcf5c,hair:0x4d3424,eye:0xa66328,pants:0x2d333d,skin:0xf2c8a2,tracer:0xffbe54,fireMs:2150},
+  healer:{coat:0x3eb09c,trim:0xf2f7f4,accent:0x66e0be,gold:0xf2cc63,hair:0xccebe5,eye:0x2ea89a,pants:0x2d3f48,skin:0xf9dcc4,tracer:0x6bffd2,fireMs:2350}
+};
+function buildHelper3D149(kind="swordsman",seed=0){
+  const S=HELPER_STYLE149[kind]||HELPER_STYLE149.swordsman;
+  const g=new THREE.Group(); g.name="helper3d149_"+kind;
+  const coatMat=new THREE.MeshPhysicalMaterial({color:S.coat,roughness:0.58,metalness:0.04,sheen:0.38,sheenColor:new THREE.Color(S.coat).lerp(new THREE.Color(0xffffff),0.45),sheenRoughness:0.62});
+  const trimMat=new THREE.MeshStandardMaterial({color:S.trim,roughness:0.68,metalness:0.05});
+  const accentMat=new THREE.MeshStandardMaterial({color:S.accent,roughness:0.52,metalness:0.08});
+  const goldMat=new THREE.MeshStandardMaterial({color:S.gold,roughness:0.28,metalness:0.8});
+  const skinMat=new THREE.MeshStandardMaterial({color:S.skin,roughness:0.62,metalness:0.0});
+  const hairMat=new THREE.MeshPhysicalMaterial({color:S.hair,roughness:0.42,metalness:0.04,sheen:0.45,sheenColor:new THREE.Color(S.hair).lerp(new THREE.Color(0xffffff),0.5)});
+  const pantsMat=new THREE.MeshStandardMaterial({color:S.pants,roughness:0.74,metalness:0.04});
+  const bootMat=new THREE.MeshStandardMaterial({color:0x2d2018,roughness:0.42,metalness:0.1});
+  const whiteMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const eyeMat=new THREE.MeshStandardMaterial({color:S.eye,roughness:0.14,metalness:0.08});
+  const darkMat=new THREE.MeshBasicMaterial({color:0x141826});
+  const blushMat=new THREE.MeshBasicMaterial({color:0xf2949c,transparent:true,opacity:0.38,depthWrite:false});
+  const body=new THREE.Group(); g.add(body);
+  // Legs + boots (articulated at hips)
+  const makeLeg=sx=>{
+    const p=new THREE.Group(); p.position.set(sx*0.14,0.62,0);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.095,0.34,5,10),pantsMat);
+    leg.position.y=-0.26; leg.castShadow=true; p.add(leg);
+    const boot=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.14,0.28),bootMat);
+    boot.position.set(0,-0.54,0.05); boot.castShadow=true; p.add(boot);
+    body.add(p); return p;
+  };
+  const legL=makeLeg(-1), legR=makeLeg(1);
+  // Layered tunic/coat skirt + waist belt + upper torso
+  const skirtPts=kind==="healer"
+    ? [new THREE.Vector2(0,0),new THREE.Vector2(0.46,0),new THREE.Vector2(0.42,0.14),new THREE.Vector2(0.32,0.52),new THREE.Vector2(0.24,0.72),new THREE.Vector2(0,0.72)]
+    : [new THREE.Vector2(0,0),new THREE.Vector2(0.38,0),new THREE.Vector2(0.34,0.16),new THREE.Vector2(0.27,0.48),new THREE.Vector2(0.22,0.68),new THREE.Vector2(0,0.68)];
+  const skirt=new THREE.Mesh(new THREE.LatheGeometry(skirtPts,16),kind==="healer"?trimMat:coatMat);
+  skirt.position.y=0.38; skirt.castShadow=true; skirt.receiveShadow=true; body.add(skirt);
+  const hemRing=new THREE.Mesh(new THREE.TorusGeometry(kind==="healer"?0.44:0.36,0.024,6,18),kind==="healer"?coatMat:trimMat);
+  hemRing.rotation.x=Math.PI/2; hemRing.position.y=0.45; body.add(hemRing);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.23,0.36,6,12),coatMat);
+  torso.position.y=1.06; torso.scale.set(1.04,1.0,0.76); torso.castShadow=true; torso.receiveShadow=true; body.add(torso);
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.028,8,18),accentMat);
+  belt.rotation.x=Math.PI/2; belt.scale.set(1.05,0.82,1); belt.position.y=0.88; body.add(belt);
+  const buckle=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.09,0.05),goldMat);
+  buckle.position.set(0,0.88,0.21); body.add(buckle);
+  const cape=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.38,14),kind==="healer"?coatMat:trimMat);
+  cape.position.set(0,1.24,-0.04); cape.scale.set(1.05,1.0,0.82); cape.castShadow=true; body.add(cape);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.032,6,14),kind==="swordsman"?accentMat:goldMat);
+  collar.rotation.x=Math.PI/2; collar.position.y=1.35; body.add(collar);
+  // Left arm (swings freely while walking)
+  const armL=new THREE.Group(); armL.position.set(-0.31,1.22,0);
+  const alMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.38,5,10),coatMat);
+  alMesh.position.set(0,-0.22,0.02); alMesh.castShadow=true; armL.add(alMesh);
+  const handL=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,8),skinMat);
+  handL.position.set(0,-0.45,0.04); armL.add(handL);
+  body.add(armL);
+  // Right weapon arm pivot (barrel always points straight along +Z when aiming!)
+  const gunPivot=new THREE.Group(); gunPivot.position.set(0.34,1.12,0.08);
+  const arMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.34,5,10),coatMat);
+  arMesh.rotation.x=Math.PI/2; arMesh.position.set(0,0,0.14); arMesh.castShadow=true; gunPivot.add(arMesh);
+  const handR=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,8),skinMat);
+  handR.position.set(0,-0.02,0.32); gunPivot.add(handR);
+  const gun=gun134(0.66); gun.position.set(0,0.02,0.42);
+  gun.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  gunPivot.add(gun);
+  body.add(gunPivot);
+  // Role-specific back & side gear
+  let healGlow=null;
+  if(kind==="swordsman"){
+    for(const sx of[-1,1]){
+      const pauldron=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0xb8c6db,roughness:0.28,metalness:0.75}));
+      pauldron.scale.set(1.0,0.58,1.0); pauldron.position.set(sx*0.32,1.28,0); pauldron.castShadow=true; body.add(pauldron);
+    }
+    const scabbard=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.18,0.12),new THREE.MeshStandardMaterial({color:0x30394d,roughness:0.35,metalness:0.6}));
+    scabbard.position.set(-0.08,1.08,-0.25); scabbard.rotation.z=0.55; scabbard.castShadow=true; body.add(scabbard);
+    const hilt=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.28,8),goldMat);
+    hilt.position.set(0.28,1.62,-0.25); hilt.rotation.z=0.55; body.add(hilt);
+  } else if(kind==="hunter"){
+    const quiver=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.07,0.62,8),accentMat);
+    quiver.position.set(-0.1,1.15,-0.24); quiver.rotation.z=-0.42; quiver.castShadow=true; body.add(quiver);
+    for(let a=0;a<3;a++){
+      const fle=new THREE.Mesh(new THREE.ConeGeometry(0.032,0.12,6),goldMat);
+      fle.position.set(-0.24+a*0.04,1.46+a*0.02,-0.24); fle.rotation.z=-0.42; body.add(fle);
+    }
+  } else if(kind==="miner"){
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.44,0.22),accentMat);
+    pack.position.set(0,1.08,-0.24); pack.castShadow=true; body.add(pack);
+    const pick=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.78,6),new THREE.MeshStandardMaterial({color:0x78502e,roughness:0.8}));
+    pick.position.set(0.1,1.12,-0.34); pick.rotation.z=-0.62; body.add(pick);
+    const pHead=new THREE.Mesh(new THREE.TorusGeometry(0.14,0.028,6,12,Math.PI),new THREE.MeshStandardMaterial({color:0x95a5b8,metalness:0.75,roughness:0.3}));
+    pHead.position.set(-0.12,1.38,-0.34); pHead.rotation.z=0.8; body.add(pHead);
+  } else if(kind==="healer"){
+    const satchel=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,0.14),new THREE.MeshStandardMaterial({color:0x8a5f3b,roughness:0.75}));
+    satchel.position.set(-0.26,0.82,0.06); satchel.rotation.z=0.18; body.add(satchel);
+    const staff=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.034,1.55,8),new THREE.MeshStandardMaterial({color:0x7a5638,roughness:0.72}));
+    staff.position.set(-0.08,-0.12,0.08); staff.rotation.x=0.22; armL.add(staff);
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.12),new THREE.MeshBasicMaterial({color:0x6bffc6}));
+    gem.position.set(-0.08,0.68,0.25); armL.add(gem);
+    healGlow=gem;
+    const vial=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.14,8),new THREE.MeshBasicMaterial({color:0x58ffd2}));
+    vial.position.set(0.18,0.84,0.18); body.add(vial);
+  }
+  // Expressive sculpted anime head
+  const head=new THREE.Group(); head.position.set(0,1.64,0);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.245,18,14),skinMat);
+  skull.scale.set(1.0,0.96,0.94); skull.castShadow=true; head.add(skull);
+  for(const sx of[-1,1]){
+    const sc=new THREE.Mesh(new THREE.SphereGeometry(0.056,10,8),whiteMat);
+    sc.scale.set(0.95,1.1,0.38); sc.position.set(sx*0.09,-0.02,0.205); sc.rotation.y=sx*0.32; head.add(sc);
+    const ir=new THREE.Mesh(new THREE.SphereGeometry(0.04,10,8),eyeMat);
+    ir.scale.set(0.88,1.06,0.4); ir.position.set(sx*0.092,-0.022,0.22); ir.rotation.y=sx*0.32; head.add(ir);
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.02,8,6),darkMat);
+    pu.position.set(sx*0.093,-0.02,0.23); head.add(pu);
+    const gl=new THREE.Mesh(new THREE.SphereGeometry(0.013,6,6),whiteMat);
+    gl.position.set(sx*0.102,0.0,0.238); head.add(gl);
+    const lash=new THREE.Mesh(new THREE.TorusGeometry(0.048,0.009,6,12,Math.PI*0.9),darkMat);
+    lash.rotation.order="YXZ"; lash.position.set(sx*0.092,-0.012,0.224); lash.rotation.set(-0.08,sx*0.32,Math.PI*0.05+sx*0.06); head.add(lash);
+    const blush=new THREE.Mesh(new THREE.SphereGeometry(0.036,8,6),blushMat);
+    blush.scale.set(1.15,0.55,0.14); blush.position.set(sx*0.132,-0.078,0.184); blush.rotation.y=sx*0.5; head.add(blush);
+    const lock=new THREE.Mesh(new THREE.ConeGeometry(0.062,kind==="healer"?0.42:0.30,8),hairMat);
+    lock.scale.set(0.9,1.0,0.62); lock.position.set(sx*0.21,-0.06,0.06);
+    lock.rotation.order="YXZ"; lock.rotation.set(Math.PI+0.05,sx*0.22,sx*0.08); lock.castShadow=true; head.add(lock);
+  }
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.022,0.005,5,10,Math.PI*0.72),new THREE.MeshBasicMaterial({color:0xc9747a}));
+  mouth.position.set(0,-0.105,0.21); mouth.rotation.set(0.24,0,Math.PI*1.14); head.add(mouth);
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.278,18,14),hairMat);
+  hairCap.scale.set(0.99,0.88,1.02); hairCap.position.set(0,0.085,-0.025); hairCap.castShadow=true; head.add(hairCap);
+  const backHair=new THREE.Mesh(new THREE.ConeGeometry(0.25,kind==="healer"?0.62:0.38,12),hairMat);
+  backHair.scale.set(1.02,1.0,0.55); backHair.position.set(0,kind==="healer"?-0.22:-0.10,-0.18); backHair.rotation.x=Math.PI-0.15; backHair.castShadow=true; head.add(backHair);
+  for(const [bx,by,bz,br,bh,brz,bry] of [[0,0.115,0.246,0.048,0.2,0.04,0],[-0.072,0.12,0.236,0.052,0.19,0.12,-0.22],[0.072,0.12,0.236,0.052,0.19,-0.12,0.22],[-0.145,0.095,0.205,0.055,0.22,0.18,-0.48],[0.145,0.095,0.205,0.055,0.22,-0.18,0.48]]){
+    const bang=new THREE.Mesh(new THREE.ConeGeometry(br,bh,7),hairMat);
+    bang.scale.set(1,1,0.42); bang.position.set(bx,by,bz);
+    bang.rotation.order="YXZ"; bang.rotation.set(Math.PI+0.05,bry,brz); head.add(bang);
+  }
+  // Role headgear
+  if(kind==="miner"){
+    const helm=new THREE.Mesh(new THREE.SphereGeometry(0.292,16,12,0,Math.PI*2,0,Math.PI*0.58),goldMat);
+    helm.position.set(0,0.12,0); helm.castShadow=true; head.add(helm);
+    const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.31,0.32,0.035,16),goldMat);
+    brim.position.set(0,0.13,0.04); head.add(brim);
+    const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.06,0.06,10),new THREE.MeshBasicMaterial({color:0xfff6b0}));
+    lamp.rotation.x=Math.PI/2; lamp.position.set(0,0.22,0.28); head.add(lamp);
+  } else if(kind==="hunter"){
+    const beret=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.25,0.1,14),trimMat);
+    beret.position.set(-0.02,0.27,-0.02); beret.rotation.z=0.14; beret.castShadow=true; head.add(beret);
+    const feather=new THREE.Mesh(new THREE.ConeGeometry(0.04,0.28,6),goldMat);
+    feather.position.set(0.22,0.34,0.04); feather.rotation.z=-0.55; head.add(feather);
+  } else if(kind==="healer"){
+    const band=new THREE.Mesh(new THREE.TorusGeometry(0.26,0.026,6,18,Math.PI),goldMat);
+    band.position.set(0,0.18,0.02); band.rotation.x=-0.35; head.add(band);
+    const bow=new THREE.Mesh(new THREE.TorusGeometry(0.065,0.02,5,12),coatMat);
+    bow.position.set(0.2,0.22,0.1); bow.rotation.z=-0.4; head.add(bow);
+  } else if(kind==="swordsman"){
+    const band=new THREE.Mesh(new THREE.TorusGeometry(0.265,0.028,6,18),accentMat);
+    band.rotation.x=Math.PI/2+0.12; band.position.set(0,0.19,0); head.add(band);
+  }
+  body.add(head);
+  // Soft grounded contact shadow
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.55),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.65}));
+  sh.rotation.x=-Math.PI/2; sh.position.y=0.028; g.add(sh);
+  g.scale.setScalar(0.92);
+  g.userData={
+    kind149:kind, body, head, cape, armL, legL, legR, gunPivot, gun117:gun, healGlow,
+    tracerColor:S.tracer, fireMs:S.fireMs,
+    nextFire149:Date.now()+900+seed*420,
+    nextHeal149:Date.now()+2600+seed*600,
+    recoilUntil149:0, phase149:seed*1.7
+  };
+  return g;
+}
+function animateHelper3D149(g,now,moving=false,combat=false){
+  const u=g?.userData; if(!u?.body) return;
+  const t=now/1000+u.phase149;
+  u.body.position.y=moving?Math.abs(Math.sin(t*8.5))*0.065:Math.sin(t*2.4)*0.02;
+  if(u.head) u.head.rotation.z=Math.sin(t*1.9)*0.035;
+  if(u.legL&&u.legR){
+    const sw=moving?Math.sin(t*8.5)*0.48:0;
+    u.legL.rotation.x=sw; u.legR.rotation.x=-sw;
+    u.armL.rotation.x=combat?-0.18:(-sw*0.75);
+  }
+  if(u.gunPivot){
+    const rec=u.recoilUntil149&&Date.now()<u.recoilUntil149?((u.recoilUntil149-Date.now())/180):0;
+    if(combat){
+      u.gunPivot.position.z=0.08-rec*0.14;
+      u.gunPivot.rotation.x=-rec*0.16;
+    } else {
+      u.gunPivot.position.z=0.08;
+      u.gunPivot.rotation.x=0.42+Math.sin(t*2.4)*0.03;
+    }
+  }
+  if(u.healGlow){
+    u.healGlow.rotation.y=t*2.2;
+    u.healGlow.scale.setScalar(0.92+Math.sin(t*3.8)*0.12);
+  }
+}
 function beastPlate131(g,kind,label134){ const cv131=document.createElement("canvas"); cv131.width=256; cv131.height=64;
   const cx131=cv131.getContext("2d"); cx131.fillStyle="rgba(10,16,36,.82)"; cx131.fillRect(28,8,200,44);
   cx131.strokeStyle="#ffd166"; cx131.lineWidth=4; cx131.strokeRect(28,8,200,44);
@@ -1342,23 +1604,19 @@ function advRecruit(){ if(adv.phase!=="fight"||adv.beast?.kind!=="mystery") retu
   else { adv.msg=(adv.person132?.who||"神秘人物")+"：「……我仲未信你。下次帶啲誠意嚟。」食完走咗，冇認主"+note143; adv.person132=null; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); } }
 function spawnHelpers101(){ const sc=window.__aenoScene; if(!sc) return;
   for(const m of adv.helperMeshes) m.parent?.remove(m);
-  adv.helperMeshes=st.helpers101.map(h=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
-    const g=new THREE.Group();
-    const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.85,4,10),toonMaterial(k.color));
-    body.position.y=0.95; g.add(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10),toonMaterial(0xf2c9a0));
-    head.position.y=1.85; g.add(head);
-    const gun=gun134(0.9);
-    gun.position.set(0.52,1.22,0.2); g.add(gun);
-    g.traverse(o=>{o.castShadow=true;}); sc.scene.add(g); return g; }); }
+  adv.helperMeshes=st.helpers101.map((h,i)=>{
+    const g=buildHelper3D149(h.kind,i);
+    sc.scene.add(g); return g; }); }
 function spawnHelpersTick101(){ const av=avatar101(); if(!av) return;
   if(adv.helperMeshes.length!==st.helpers101.length) spawnHelpers101();
-  const sc=window.__aenoScene, w=sc?.getWorld?.();
-  adv.helperMeshes.forEach((g,i)=>{ const a=av.rotation.y+Math.PI+(i-(adv.helperMeshes.length-1)/2)*0.55;
-    const tx=av.position.x+Math.sin(a)*2.0, tz=av.position.z+Math.cos(a)*2.0;
-    g.position.x+=(tx-g.position.x)*0.08; g.position.z+=(tz-g.position.z)*0.08;
-    g.position.y=(w?.heightAt?w.heightAt(g.position.x,g.position.z):av.position.y)+Math.abs(Math.sin(Date.now()/240+i))*0.06;
-    g.rotation.y=av.rotation.y; }); }
+  const sc=window.__aenoScene, w=sc?.getWorld?.(), now=Date.now();
+  adv.helperMeshes.forEach((g,i)=>{ const a=av.rotation.y+Math.PI+(i-(adv.helperMeshes.length-1)/2)*0.68;
+    const tx=av.position.x+Math.sin(a)*2.25, tz=av.position.z+Math.cos(a)*2.25;
+    const dx=tx-g.position.x, dz=tz-g.position.z, dist=Math.hypot(dx,dz);
+    g.position.x+=dx*0.09; g.position.z+=dz*0.09;
+    g.position.y=w?.heightAt?w.heightAt(g.position.x,g.position.z):av.position.y;
+    g.rotation.y=dist>0.35?Math.atan2(dx,dz):av.rotation.y;
+    animateHelper3D149(g,now,dist>0.18,false); }); }
 function advWoundedReturn101(foeLabel){ // v102血跌到10%自動回城;獎勵已按每10%逐份跌,唔再額外跌
   const dropped=null;
   const healers=st.helpers101.filter(h=>h.kind==="healer").length;
@@ -1743,6 +2001,39 @@ function wildCaptureBtn112(){ if(wild104.beast?.kind!=="mystery"){wild104.msg="�
   if(!captureReady101(wild104.beastHp,wild104.beastMax)){wild104.msg=`未到俘虜門檻：射到血≤${Math.max(10,Math.round(wild104.beastMax*0.35))}先撳捕捉（而家${wild104.beastHp}/${wild104.beastMax}）`;wildHud104();return;}
   wildCapture108("俘虜"); }
 function heroPose117(type,ms){ if(wild104.hero)wild104.hero.userData.pose117={type,start117:Date.now(),until:Date.now()+ms}; } // v117主角姿態,到期回正唔累積
+function resolveWildHit149(dmg,sourceLabel=""){
+  if(!wild104.beast) return true;
+  if(wild104.beast.king134&&wild104.beastHp>0&&wild104.beastHp<=wild104.beastMax/2&&!wild104.beast.enraged134){
+    wild104.beast.enraged134=true;
+    wild104.beast.dmg+=3;
+    if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xe8b4b8);
+    setNpc133(BEAST_KING134.lines.enrage,"story");
+  }
+  if(wild104.beast.kind==="mystery" && captureReady101(wild104.beastHp,wild104.beastMax)){
+    wildCapture108("俘虜"); return true;
+  }
+  if(wild104.beastHp<=0){ const b=wild104.beast;
+    if(b.king134){
+      st.beastKing134.defeated=true;
+      const split134=kingRewardSplit134(BEAST_KING134.reward,st.advCarry101,st.pendingCarry110);
+      st.advCarry101+=split134.toCarry;
+      st.pendingCarry110+=split134.toPending;
+      st.prey101.push("👑獸王皮");
+      save94();
+      setNpc133(BEAST_KING134.lines.win,"story");
+      const rewardTxt134=`🎒負重+${split134.toCarry}${split134.toPending?`，溢出${split134.toPending}入倉庫待交`:""}${split134.lost?`，負重同倉庫都滿，${split134.lost}份材料冇位拎`:""}`;
+      const killMsg=`👑擊敗獸王！獸王皮+1 ${rewardTxt134}，返城入每日120池，唔派AENO · ${advXp(b.xp,"獸王甦醒")}`;
+      wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return true;
+    }
+    const prey=PREY101[b.kind]||"獵物"; st.prey101.push(prey);
+    const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take; save94();
+    const killMsg=`${sourceLabel?sourceLabel+"補刀":""}擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
+    wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return true;
+  }
+  wild104.msg=`${sourceLabel||"射中"}-${dmg}，獸血${wild104.beastHp}`;
+  wildHud104();
+  return false;
+}
 function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，已脫離戰鬥";wildHud104();return;}
   if(!wild104.beast){
     const allRoam132=(wild104.roam108||[]).filter(r=>r.mesh&&wild104.hero).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d);
@@ -1770,32 +2061,11 @@ function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，�
   }
   const r=shoot101(wild104.beastHp,st.advLv101); wild104.beastHp=r.hp;
   const help=helperBonus101(st.helpers101).shoot; if(help) wild104.beastHp=Math.max(0,wild104.beastHp-help);
-  if(wild104.beast.king134&&wild104.beastHp>0&&wild104.beastHp<=wild104.beastMax/2&&!wild104.beast.enraged134){
-    wild104.beast.enraged134=true;
-    wild104.beast.dmg+=3;
-    if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xe8b4b8);
-    setNpc133(BEAST_KING134.lines.enrage,"story");
+  if(wild104.beastMesh&&wild104.wrap149&&wild104.camera){
+    const popPos=wild104.beastMesh.position.clone(); popPos.y+=2.1;
+    wildFloatText149(wild104.wrap149,wild104.camera,popPos,`-${r.dmg+help}`,"#ffe066");
   }
-  if(wild104.beast.kind==="mystery" && captureReady101(wild104.beastHp,wild104.beastMax)){ wildCapture108("俘虜"); return; }
-  if(wild104.beastHp<=0){ const b=wild104.beast;
-    if(b.king134){
-      st.beastKing134.defeated=true;
-      const split134=kingRewardSplit134(BEAST_KING134.reward,st.advCarry101,st.pendingCarry110);
-      st.advCarry101+=split134.toCarry;
-      st.pendingCarry110+=split134.toPending;
-      st.prey101.push("👑獸王皮");
-      save94();
-      setNpc133(BEAST_KING134.lines.win,"story");
-      const rewardTxt134=`🎒負重+${split134.toCarry}${split134.toPending?`，溢出${split134.toPending}入倉庫待交`:""}${split134.lost?`，負重同倉庫都滿，${split134.lost}份材料冇位拎`:""}`;
-      const killMsg=`👑擊敗獸王！獸王皮+1 ${rewardTxt134}，返城入每日120池，唔派AENO · ${advXp(b.xp,"獸王甦醒")}`;
-      wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return;
-    }
-    const prey=PREY101[b.kind]||"獵物"; st.prey101.push(prey);
-    const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take; save94();
-    const killMsg=`擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
-    wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return; }
-  else wild104.msg=`射中-${r.dmg+help}，獸血${wild104.beastHp}`;
-  wildHud104(); }
+  resolveWildHit149(r.dmg+help,""); }
 function wildCapture108(how,note143=""){ const kind=HELPER_KINDS101[Math.floor(Math.random()*HELPER_KINDS101.length)];
   const personNow132=wild104.person132||person132(wild104.node?.terrain,st.helpers101.map(h=>h.name));
   const name=personNow132.name;
@@ -2419,16 +2689,14 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       }catch{ gun141.position.set(0.42,1.15,0.18); gun141.scale.setScalar(0.55); } }
     wild104.vrmCtl=ctl;
   }).catch(()=>{ if(hero.userData.gun117) hero.userData.gun117.visible=true; }); // v144VRM載入失敗出返槍,唔好冇槍打
-  const helpers=st.helpers101.map((h,i)=>{ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
-    const g=new THREE.Group();
-    const bMat=new THREE.MeshPhysicalMaterial({color:k.color,roughness:0.55,metalness:0.05,sheen:0.3,sheenRoughness:0.7});
-    const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.3,0.78,6,12),bMat); b.position.y=0.9; b.castShadow=true; g.add(b);
-    const hd=new THREE.Mesh(new THREE.SphereGeometry(0.26,14,12),new THREE.MeshStandardMaterial({color:0xf5d4b6,roughness:0.62}));
-    hd.position.y=1.72; hd.castShadow=true; g.add(hd);
-    const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.85}));
-    sh.rotation.x=-Math.PI/2; sh.position.y=0.025; g.add(sh);
-    const gun=gun134(0.72); gun.position.set(0.42,1.15,0.18); gun.traverse(o=>{if(o.isMesh)o.castShadow=true;}); g.add(gun);
-    g.position.set(-2+i*1.4,h146(-2+i*1.4,16.5),16.5); scene.add(g); return g; });
+  const helpers=st.helpers101.map((h,i)=>{
+    const g=buildHelper3D149(h.kind,i);
+    const side=i%2?-1:1, rank=Math.floor(i/2);
+    const hx=side*(2.3+rank*1.15), hz=15.6+rank*1.2;
+    g.position.set(hx,h146(hx,hz),hz);
+    g.userData.helperData149=h;
+    scene.add(g); return g; });
+  wild104.wrap149=wrap;
   const points=[]; const quest123=huntQuest123(n);
   const questPts123=[["clue1",...quest123.points.clue1],["clue2",...quest123.points.clue2],
     ["res",...quest123.points.res1],["res",...quest123.points.res2],["res",...quest123.points.res3],
@@ -2503,8 +2771,22 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       hero.userData.gun117.quaternion.copy(pq141.invert().multiply(hq141).multiply(tilt142)); } // v142閒置槍口垂低貼身，戰鬥先平舉
     if(hero.userData.coat126)hero.userData.coat126.scale.y=1+Math.sin(now/520)*0.025;
     if(hero.userData.head112)hero.userData.head112.position.y=1.86+Math.sin(now/520)*0.025;
-    helpers.forEach((g,i)=>{ const tx=hero.position.x-2+i*1.4, tz=hero.position.z+2.4;
-      g.position.x+=(tx-g.position.x)*0.06; g.position.z+=(tz-g.position.z)*0.06; g.position.y=h146(g.position.x,g.position.z); g.rotation.y=hero.rotation.y; });
+    const inCombat149=!!(wild104.beast&&wild104.beastMesh&&wild104.beastHp>0);
+    helpers.forEach((g,i)=>{
+      const side=i%2?-1:1, rank=Math.floor(i/2);
+      const tx=inCombat149?hero.position.x+side*(2.45+rank*1.05):hero.position.x+side*(1.85+rank*0.95);
+      const tz=inCombat149?hero.position.z-0.35+rank*1.1:hero.position.z+1.8+rank*1.15;
+      const dx=tx-g.position.x, dz=tz-g.position.z, dist=Math.hypot(dx,dz);
+      g.position.x+=dx*0.07; g.position.z+=dz*0.07;
+      g.position.y=h146(g.position.x,g.position.z);
+      if(inCombat149){
+        const bm=wild104.beastMesh;
+        g.rotation.y=Math.atan2(bm.position.x-g.position.x,bm.position.z-g.position.z);
+      } else {
+        g.rotation.y=dist>0.25?Math.atan2(dx,dz):hero.rotation.y;
+      }
+      animateHelper3D149(g,now,dist>0.22,inCombat149);
+    });
     if(now-(wild104.hudTick126||0)>=300){ wild104.hudTick126=now; wildHud104();
       if(Date.now()>=(wild104.nextChat134||0)&&!maybeChat134("ambient")) wild104.nextChat134=Date.now()+5000; } // 線索方向/步數即時更新:之前只跟補給10秒tick,行8秒HUD仲係舊方向,玩家照行 overshoot 步數不減反增
     if(Date.now()-(wild104.supplyTick123||0)>=SUPPLY123.stayMs){ wild104.supplyTick123=Date.now();
@@ -2553,7 +2835,50 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
           recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
-        heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); } } }
+        heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); }
+      // v149 幫手自動瞄準射擊 + 藥師主動治療光環
+      const nowMs149=Date.now();
+      for(let hi=0;hi<helpers.length;hi++){
+        if(!wild104.beast||!wild104.beastMesh||wild104.beastHp<=0) break;
+        const hg=helpers[hi], hu=hg.userData, hData=hu.helperData149||st.helpers101[hi];
+        if(!hData) continue;
+        const hk=HELPER_KINDS101.find(x=>x.kind===hData.kind)||HELPER_KINDS101[0];
+        const lvMul=1+Math.min(1,(Math.max(1,hData.lv||1)-1)*0.15);
+        if(hData.kind==="healer"&&adv.hp<100&&nowMs149>=(hu.nextHeal149||0)){
+          hu.nextHeal149=nowMs149+4200;
+          const hAmt=Math.max(2,Math.round((hk.heal||3)*lvMul));
+          adv.hp=Math.min(100,adv.hp+hAmt); st.advHp101=Math.round(adv.hp); save94();
+          healPulse149(scene,hero.position);
+          const hpPos=hero.position.clone(); hpPos.y+=2.3;
+          wildFloatText149(wrap,camera,hpPos,`+${hAmt} 治療`,"#6bffc6");
+          wildHud104();
+        }
+        if(nowMs149>=(hu.nextFire149||0)&&bd<18){
+          const isMystery149=wild104.beast.kind==="mystery";
+          const floorHp=isMystery149?Math.ceil(wild104.beastMax*0.38):0;
+          if(isMystery149&&wild104.beastHp<=floorHp) continue;
+          hu.nextFire149=nowMs149+hu.fireMs+Math.round(Math.random()*380);
+          hu.recoilUntil149=nowMs149+180;
+          flashGun134(hu.gun117);
+          const fromP=hu.gun117?.userData?.muzzle134
+            ? hu.gun117.userData.muzzle134.getWorldPosition(new THREE.Vector3())
+            : hg.position.clone().add(new THREE.Vector3(0,1.2,0));
+          const toP=bm.position.clone(); toP.y+=1.15;
+          helperBeam149(scene,fromP,toP,hu.tracerColor);
+          let hDmg=Math.max(1,Math.round((hk.shoot*1.15)*lvMul));
+          if(isMystery149){
+            hDmg=Math.min(hDmg,wild104.beastHp-floorHp);
+            wild104.beastHp=Math.max(floorHp,wild104.beastHp-hDmg);
+          } else {
+            wild104.beastHp=Math.max(0,wild104.beastHp-hDmg);
+          }
+          if(hDmg>0){
+            const popP=bm.position.clone(); popP.x+=(Math.random()-0.5)*0.9; popP.y+=1.9+Math.random()*0.4;
+            wildFloatText149(wrap,camera,popP,`-${hDmg}`,"#"+new THREE.Color(hu.tracerColor).getHexString());
+            if(resolveWildHit149(hDmg,hData.name||"幫手")) break;
+          }
+        }
+      } } }
     if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.6,hero.position.y+5.8,hero.position.z+10.5); camera.lookAt(hero.position.x-1.6,hero.position.y+1.5,hero.position.z-6); } // v134獸王戰鏡頭拉遠,大狼唔俾HUD遮
     else { camera.position.set(hero.position.x,hero.position.y+3.4,hero.position.z+7.4); camera.lookAt(hero.position.x,hero.position.y+1.6,hero.position.z-8); } // v141低鏡天空入畫
     fadeTrees144(); // v144鏡頭定好先判邊棵樹遮主角

@@ -14,8 +14,8 @@ import { TOON_RAMP } from "./toon.js";
 
 export const ISLAND_TOP_R = 48; // v48 大世界：島頂半徑48，領土可擴到44發展幾十年 // 島頂半徑（同舊圓盤一致）
 const BASE_Y = 0.05;            // 地形最低高度（島緣）
-const HILL_AMP = 2.05; // v32 起伏加大（丘陵剪影更出；屋/出生 pad 不變）           // 起伏總幅度（丘陵波長約 15 單位，斜度多數 10–15°）
-const BUMP = { x: -13, z: -6, r: 9.5, h: 1.25 }; // v32 背景大丘加高 // 背景大丘（遠景剪影，出生點望過去有山形）
+const HILL_AMP = 3.1; // v146起伏加大,唔再大平原(pad壓平保建造) // v32 起伏加大（丘陵剪影更出；屋/出生 pad 不變）           // 起伏總幅度（丘陵波長約 15 單位，斜度多數 10–15°）
+const BUMP = { x: -13, z: -6, r: 10.5, h: 2.3 }; // v146背景大丘 // v32 背景大丘加高 // 背景大丘（遠景剪影，出生點望過去有山形）
 const RINGS = 96, SECTORS = 160; // 徑向網格：約 1 萬頂點，手機夠用
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -112,7 +112,7 @@ function paintVertexColors(geo, planet, heightAt, seed) {
   const base = new THREE.Color(planet.ground);
   if (planet.season !== "winter") base.lerp(new THREE.Color(0x2e7d32), 0.22); // 冬天保持雪白，唔好染綠
   const winter87 = planet.season === "winter";
-  const deep = winter87 ? base.clone().lerp(new THREE.Color(0x7d9cc8), 0.52) // v87 雪影藍紫，唔再一片白
+  const deep = winter87 ? base.clone().lerp(new THREE.Color(0x7d9cc8), 0.36) // v142雪影收斂，唔黃藍大色塊
     : base.clone().lerp(new THREE.Color(0x000000), 0.25);
   const light = winter87 ? base.clone().lerp(new THREE.Color(0xffffff), 0.25)
     : base.clone().lerp(new THREE.Color(0xd8f7a0), 0.34);
@@ -170,7 +170,8 @@ function groundTexture87(planet) {
   const x = cv.getContext("2d");
   let seed = 87; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const winter = planet.season === "winter";
-  x.fillStyle = winter ? "#d7e3f0" : "#ffffff"; // v99 雪面貼圖壓暗藍灰 x.fillRect(0, 0, S, S);
+  x.fillStyle = winter ? "#c3d2e6" : "#ffffff";
+  x.fillRect(0, 0, S, S); // v142修註解吞fillRect，雪面唔再洗白大色塊
   const blobCols = winter
     ? ["rgba(122,150,205,.20)", "rgba(155,140,205,.16)", "rgba(190,214,240,.28)", "rgba(255,255,255,.35)"]
     : ["rgba(120,90,40,.10)", "rgba(255,255,230,.16)", "rgba(70,110,60,.10)", "rgba(255,240,200,.14)"];

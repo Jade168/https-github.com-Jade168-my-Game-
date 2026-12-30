@@ -42,14 +42,14 @@ void main() {
   float cloudBand2 = smoothstep(0.75, 0.98, streak2) * smoothstep(0.65, 0.35, h) * smoothstep(0.10, 0.22, h);
   col = mix(col, vec3(1.0, 0.98, 0.94), cloudBand2 * 0.35);
   // v87 遠山剪影：兩層鋸齒山脊＋雪帽，地平線唔再一條白線，主角白髮有深色背景襯
-  float ridge = 0.055 + 0.045 * abs(sin(az * 5.0 + 1.3)) + 0.028 * abs(sin(az * 11.0));
+  float ridge = 0.075 + 0.065 * abs(sin(az * 5.0 + 1.3)) + 0.038 * abs(sin(az * 11.0)) + 0.02 * abs(sin(az * 23.0)); // v146山脊高低錯落
   float mtn = smoothstep(ridge, ridge - 0.012, h) * smoothstep(-0.02, 0.015, h);
-  col = mix(col, vec3(0.45, 0.56, 0.74), mtn * 0.38);
+  col = mix(col, vec3(0.38, 0.50, 0.72), mtn * 0.58); // v146遠山層次加強
   float cap = smoothstep(ridge - 0.018, ridge - 0.004, h) * mtn;
   col = mix(col, vec3(0.92, 0.96, 1.0), cap * 0.5);
   float ridge2 = 0.028 + 0.030 * abs(sin(az * 7.0 + 4.0)) + 0.016 * abs(sin(az * 15.0 + 2.0));
   float mtn2 = smoothstep(ridge2, ridge2 - 0.010, h) * smoothstep(-0.02, 0.01, h);
-  col = mix(col, vec3(0.34, 0.44, 0.62), mtn2 * 0.36);
+  col = mix(col, vec3(0.26, 0.38, 0.58), mtn2 * 0.55);
   // 飽和提升：霧＋分級會將天空沖到灰白，推返出動漫藍
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(lum), col, 1.85);
@@ -255,15 +255,13 @@ function decorateIsland(group, rawPlanet) {
   island.position.y = -1.5;
   island.receiveShadow = true;
   group.add(island);
-  const under1 = new THREE.Mesh(new THREE.ConeGeometry(44, 16, 64, 1, true), rockMat);
-  under1.position.y = -9.5; under1.rotation.x = Math.PI;
-  group.add(under1);
-  const under2 = new THREE.Mesh(new THREE.ConeGeometry(26, 13, 48, 1, true), rockDark);
-  under2.position.y = -17; under2.rotation.x = Math.PI;
-  group.add(under2);
-  const tip = ball(1.6, crystalMat, 10);
-  tip.position.y = -23.5;
-  group.add(tip);
+  // v148 白色倒錐底面刪走:冇玩法用途,鏡頭拉低就佔半版(Peter問白色有乜用)
+  // 改海面填地平線以下:領地係海中島,鏡頭極限都唔見天空包住領地
+  const sea148 = new THREE.Mesh(new THREE.CircleGeometry(430, 48), toon(0x2f7fc4));
+  sea148.rotation.x = -Math.PI / 2;
+  sea148.position.y = -2.2;
+  sea148.name = "sea148";
+  group.add(sea148);
 
   const decor = new THREE.Group();
   group.add(decor);

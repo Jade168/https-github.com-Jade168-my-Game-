@@ -136,6 +136,25 @@ export function autoDeliverPlan110(carry, pending, poolRoom){
     movedToWarehouse, carry:c, pending:w };
 }
 
+// v143 招攬費用：先扣負重🎒(advCarry101)，唔夠先扣已入帳材料(st.materials)，合計>=8先招到。
+// 新玩家首獵 materials=0 但負重40/40，舊版只扣材料令招攬永遠灰住兼被咬。扣負重只係少交8份貨，
+// 唔派材料、唔入120池、pending唔郁，autoDeliverPlan110照舊封頂，唔會超發。
+export const RECRUIT_COST143 = 8;
+export function recruitPay143(carry, materials, cost=RECRUIT_COST143){
+  const c=Math.max(0,Math.floor(carry)||0), m=Math.max(0,Math.floor(materials)||0);
+  const need=Math.max(0,Math.floor(cost)||0);
+  const fromCarry=Math.min(c,need), fromMaterials=Math.min(m,need-fromCarry);
+  const paid=fromCarry+fromMaterials;
+  return { ok:paid>=need, cost:need, fromCarry, fromMaterials, short:need-paid,
+    carry:c-fromCarry, materials:m-fromMaterials, total:c+m };
+}
+export function recruitLabel143(carry, materials){
+  const p=recruitPay143(carry,materials);
+  if(p.fromMaterials===0) return "🍖招攬-8🎒";
+  if(p.fromCarry===0) return "🍖招攬-8材料";
+  return `🍖招攬-8🎒${p.fromCarry}+材料${p.fromMaterials}`;
+}
+
 // v132 單一來源：神秘人物身份喺初遇定死，劇情/招攬/幫手清單共用同一個名，稱號唔取代人名
 export const MYSTERY_PERSON132 = Object.freeze({
   forest:{ name:"黑衣人", title:"逃犯", line:"「……多謝唔殺之恩，我識開鎖，日後幫得上手。」" },
@@ -233,4 +252,18 @@ export function kingRewardSplit134(reward, carry, pending){
   const toCarry = Math.min(total, carryRoom);
   const toPending = Math.min(total - toCarry, pendingRoom);
   return { toCarry, toPending, lost:total - toCarry - toPending };
+}
+
+// v144 鏡頭穿樹幹：樹喺鏡頭同主角之間（投影 t 0.05..1.02、垂距細）或貼鏡頭先隱藏嗰棵，
+// 唔郁其他樹；wasHidden 闊啲門檻做 hysteresis，防邊界閃爍。純幾何，xz 平面。
+export function treeOccludes144(cam, hero, tree, wasHidden=false){
+  if(!cam||!hero||!tree) return false;
+  const dx=hero.x-cam.x, dz=hero.z-cam.z, len2=dx*dx+dz*dz;
+  const camDist=Math.hypot(tree.x-cam.x, tree.z-cam.z);
+  if(camDist < (wasHidden?3.2:2.6)) return true; // 鏡頭入咗樹幹/樹冠，成屏紋理
+  if(len2<0.01) return false;
+  const t=((tree.x-cam.x)*dx+(tree.z-cam.z)*dz)/len2;
+  if(t<=0.05||t>=1.02) return false; // 主角身後嘅樹係框景，唔隱藏
+  const perp=Math.abs((tree.x-cam.x)*dz-(tree.z-cam.z)*dx)/Math.sqrt(len2);
+  return perp < (wasHidden?1.95:1.45);
 }

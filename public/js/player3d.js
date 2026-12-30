@@ -161,7 +161,8 @@ async function createVrmPlayer() {
     armLU: nb("leftUpperArm"), armLL: nb("leftLowerArm"),
     armRU: nb("rightUpperArm"), armRL: nb("rightLowerArm"),
     legLU: nb("leftUpperLeg"), legLL: nb("leftLowerLeg"), footL: nb("leftFoot"),
-    legRU: nb("rightUpperLeg"), legRL: nb("rightLowerLeg"), footR: nb("rightFoot")
+    legRU: nb("rightUpperLeg"), legRL: nb("rightLowerLeg"), footR: nb("rightFoot"),
+    handR: nb("rightHand"), handL: nb("leftHand") // v141槍綁右手
   };
   if (!B.hips || !B.head || !B.legLU || !B.legRU || !B.armLU || !B.armRU) {
     throw new Error("player.vrm 人形骨骼唔完整");
@@ -222,6 +223,7 @@ async function createVrmPlayer() {
 
   return {
     object: root,
+    rightHand: B.handR || null, leftHand: B.handL || null, // v141
     setLocomotion(speed01) {
       speedNow = speed01;
       blendTarget = speed01 < 0.05 ? 0 : 1;
