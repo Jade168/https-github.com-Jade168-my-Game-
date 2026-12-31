@@ -26,8 +26,8 @@ export function makeClouds(season) {
   const tex = cloudPuffTexture();
   // 一塊 2:1 plane（貼圖 512×256），逐朵 scale——一塊 geometry 全場共用
   const geo = new THREE.PlaneGeometry(1, 0.5);
-  const mats = TINTS.map(t => new THREE.MeshLambertMaterial({
-    map: tex, color: t, transparent: true, opacity: 0.42, depthWrite: false // v142雲淡啲留層次
+  const mats = TINTS.map(t => new THREE.MeshBasicMaterial({
+    map: tex, color: t, transparent: true, opacity: 0.24, depthWrite: false, fog: false
   }));
   // v32 逐季雲染色：基礎 tint 向季節 cloudTint 混 55%（冬偏藍白、秋偏暖橙）
   const applyTint = (seas) => {
@@ -43,23 +43,19 @@ export function makeClouds(season) {
   const count = cloudCount();
   for (let i = 0; i < count; i++) {
     const mesh = new THREE.Mesh(geo, mats[Math.floor(rand() * mats.length)].clone()); // v68 逐朵材質，近鏡降透明度唔遮畫面
-    // 分佈闊而扁：近 2 成係主角雲（半徑 38–75，睇得清三色調同花椰菜輪廓），
-    // 其餘 8 成係遠景雲（半徑 75–130，霧會將佢哋溶成淡色地平線雲，唔搶主角雲）；
-    // 唔入島上空中心（半徑 < 38 唔擺），唔遮開場鏡頭／唔擋公仔。
-    // 之前 6 成近雲太多：一塊 26–52 闊嘅 plane 喺 40–80 單位外已經佔半個畫面闊，
-    // 70 朵圍住鏡頭變咗成幅波點牆，藍天冇晒空隙
     const a = rand() * Math.PI * 2;
     const near = rand() < 0.2;
-    const r = near ? 38 + rand() * 37 : 75 + rand() * 55;
-    const w = near ? 17 + rand() * 13 : 21 + rand() * 15; // v142雲闊收細，唔遮半邊天
-    mesh.scale.set(w, w, 1);
+    const r = near ? 75 + rand() * 30 : 110 + rand() * 45;
+    const w = near ? 22 + rand() * 10 : 28 + rand() * 14;
+    // 正確 2:1 橫向比例，唔再拉成正方形或打直貼喺山背
+    mesh.scale.set(w, w * 0.85, 1);
     mesh.position.set(
       Math.cos(a) * r,
-      near ? 10 + rand() * 10 : 14 + rand() * 18, // 近雲高 10–20，遠雲高 14–32
+      near ? 40 + rand() * 14 : 46 + rand() * 20, // 明顯高過山峰，唔好變成山背後嘅白霧柱
       Math.sin(a) * r
     );
-    mesh.renderOrder = 2;
-    mesh.userData.spin = (rand() - 0.5) * 0.16; // ±0.08 rad/s 慢速自轉
+    mesh.renderOrder = -1;
+    mesh.userData.spin = 0;
     mesh.userData.phase = rand() * Math.PI * 2;
     mesh.userData.baseY = mesh.position.y;
     mesh.castShadow = false;
@@ -67,7 +63,7 @@ export function makeClouds(season) {
     group.add(mesh);
     clouds.push(mesh);
   }
-  // 每幀：慢速漂移＋邊緣 wrap、billboard 對住鏡頭＋慢速 rotateZ、輕微上下浮動
+  // 每幀：慢速漂移＋邊緣 wrap、billboard 水平對住鏡頭（取消打斜/打直旋轉），輕微上下浮動
   group.userData.update = (dt, t, camera) => {
     if (!camera) return;
     for (const c of clouds) {
@@ -76,11 +72,10 @@ export function makeClouds(season) {
       else if (c.position.x < -WRAP_X) c.position.x += WRAP_X * 2;
       if (c.position.z > WRAP_Z) c.position.z -= WRAP_Z * 2;
       else if (c.position.z < -WRAP_Z) c.position.z += WRAP_Z * 2;
-      c.position.y = c.userData.baseY + Math.sin(t * 0.3 + c.userData.phase) * 1.2;
+      c.position.y = c.userData.baseY + Math.sin(t * 0.25 + c.userData.phase) * 0.9;
       const dc = c.position.distanceTo(camera.position);
-      c.material.opacity = Math.max(0.06, Math.min(0.42, (dc - 25) / 90 * 0.42)); // v142近景雲淡出
+      c.material.opacity = Math.max(0.04, Math.min(0.24, (dc - 45) / 80 * 0.24));
       c.quaternion.copy(camera.quaternion);
-      c.rotateZ(c.userData.spin * t + c.userData.phase);
     }
   };
   group.userData.count = count;

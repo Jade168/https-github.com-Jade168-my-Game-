@@ -14,8 +14,8 @@ import { createPostFX } from "./postfx.js";
 import { createDirector } from "./cinematic.js";
 import { mainExposure141, isSoftwareGl141 } from "./env.js"; // v141主城只校曝光，唔換四季
 
-const scene = new THREE.Scene(); scene.background=new THREE.Color(0x9fc7e8); // v112 context/postfx異常都唔好黑底
-scene.fog = new THREE.Fog(0xffe3bb, 60, 240); // 第 5 輪新第 1 步：細島用線性霧夾住島直徑（島半徑 26，遠邊先開始溶；遠景樹影環 66–94 單位溶入霧）；霧色＝地平線色（buildWorld 後再按星球同步）。第 6 輪微調：初始霧色由冷藍 0xbfdcf3 改暖奶油 0xffe3bb，頭一幀都唔會冷。
+const scene = new THREE.Scene(); scene.background=new THREE.Color(0x3a80cc); // v112 context/postfx異常都唔好黑底
+scene.fog = new THREE.Fog(0x4b8fd6, 120, 380); // 深藍遠霧，島嶼同山脈唔再被白霧圍繞；霧色＝地平線色（buildWorld 後再按星球同步）
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1200);
 camera.position.set(4.2, 5.2, 15.4); // v99 出生點(0,7)全身跟隨：距離約10、俯角約65°，唔再貼頭頂/只見頭

@@ -27,11 +27,16 @@ export const WILD_TERRAINS104 = Object.freeze({
   grass:    { label:"🌾遼闊草原", res:"野麥·獸皮", base:11, beastKinds:["land","bird"], ground:0x8fce62, sky:0xbfe8ff, fog:0xa8d8a0 },
 });
 const TERRAIN_KEYS104 = Object.keys(WILD_TERRAINS104);
-// 礦級分佈：距離等級越高，高階礦越多（權重 凡/靈/玄/天）
+// 礦級分佈：越高級越稀有，距離等級越高先有較大機會出玄礦/天礦（權重 凡/靈/玄/天）
 export function oreWeights104(tier, terrain){
   const t = Math.max(1, Math.min(5, Math.floor(tier) || 1));
   const rich = terrain === "mountain" || terrain === "volcano" ? 1 : 0;
-  return [Math.max(5, 70 - t * 11 - rich * 8), 18 + t * 4, 6 + t * 4 + rich * 4, Math.max(0, t - 2) * 3 + rich * 2];
+  return [
+    Math.max(35, 92 - t * 9 - rich * 6),
+    Math.max(4, 5 + t * 3 + rich * 2),
+    Math.max(0, (t - 2) * 2.5 + rich * 1.5),
+    t >= 4 ? (t - 3) * 0.8 + rich * 0.6 : 0
+  ];
 }
 export function oreGrade104(node, roll){ // roll 0..1 確定性入參
   const w = oreWeights104(node.tier, node.terrain), tot = w.reduce((a, b) => a + b, 0);

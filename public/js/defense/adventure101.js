@@ -52,14 +52,14 @@ export const HELPER_KINDS101 = Object.freeze([
   { kind:"healer",    label:"🌿藥師", color:0x53c8b0, shoot:1, gather:0.06, heal:3 },
 ]);
 export const HELPER_NAMES101 = Object.freeze(["阿嵐","阿澈","阿玥","阿衡","阿蘅","阿曜","阿霽","阿澄"]);
-export const HELPER_CAP101 = 6;
+export const HELPER_CAP101 = 10;
 export function helperBonus101(helpers){
   const hs = Array.isArray(helpers)?helpers.slice(0,HELPER_CAP101):[];
   let shoot=0, gather=0, heal=0;
   for(const h of hs){ const k=HELPER_KINDS101.find(x=>x.kind===h.kind)||HELPER_KINDS101[0];
-    const lvMul=1+Math.min(1,(Math.max(1,h.lv||1)-1)*0.15);
+    const lvMul=1+Math.min(1.2,(Math.max(1,h.lv||1)-1)*0.15);
     shoot+=k.shoot*lvMul; gather+=k.gather*lvMul; heal+=(k.heal||0)*lvMul; }
-  return { shoot:Math.round(shoot), gatherMul:1+Math.min(0.8,gather), heal:Math.round(heal), count:hs.length };
+  return { shoot:Math.round(shoot), gatherMul:1+Math.min(1.0,gather), heal:Math.round(heal), count:hs.length };
 }
 export function captureReady101(hp, maxHp){ return hp>0 && hp<=Math.max(10, Math.round(maxHp*0.35)); } // 打到殘血先俘虜認主，唔打死
 // 玩家追殺只射傷唔打死：血跌到10%自動回城，100%復原先再出；勝者獎勵，傷者掉一件野外獵物
@@ -67,7 +67,7 @@ export const WOUND_RETURN_PCT101 = 10;
 export function woundReturn101(hp, maxHp){ return hp <= Math.max(1, Math.round(maxHp*WOUND_RETURN_PCT101/100)); }
 export function recoveryMs101(hp, maxHp, healerCount){ // 後台按傷勢判斷復原時間，藥師幫手加速
   const missing = Math.max(0, maxHp-hp);
-  const perHp = 1200 / (1 + Math.min(3,Math.max(0,healerCount||0))*0.5);
+  const perHp = 1200 / (1 + Math.min(4,Math.max(0,healerCount||0))*0.5);
   return Math.round(missing*perHp);
 }
 export function recoveryProgress115(fromHp, startAt, now, healerCount){ // v115逐格回血:時間戳結算,重載/離線都計,唔靠再撳
@@ -81,36 +81,142 @@ export function recoveryProgress115(fromHp, startAt, now, healerCount){ // v115�
   return {hp:Math.max(from,hp),waitS:Math.ceil((until-now)/1000),done:false,until};
 }
 export const PREY101 = Object.freeze({ land:"🐺獸皮", sea:"🦈海獸珠", bird:"🦅飛羽", mystery:"🎒神秘包袱", rival:"🏆獵物獎勵" });
-// 礦石分級 + 主城煉石室提煉（未必成功）+ DNA異變食礦加成（power封頂不變）
+// 礦石分級 + 主城煉石室提煉（越高級越難出、越難升）+ 保底微增 + DNA異變食礦加成
 export const ORE_GRADES101 = Object.freeze([
-  { id:"common", label:"🪨凡礦", refineTo:"spirit", need:3, chance:0.70 },
-  { id:"spirit", label:"🔷靈礦", refineTo:"mystic", need:3, chance:0.50 },
-  { id:"mystic", label:"🟣玄礦", refineTo:"heaven", need:3, chance:0.30 },
+  { id:"common", label:"🪨凡礦", refineTo:"spirit", need:3, chance:0.55 },
+  { id:"spirit", label:"🔷靈礦", refineTo:"mystic", need:4, chance:0.32 },
+  { id:"mystic", label:"🟣玄礦", refineTo:"heaven", need:5, chance:0.14 },
   { id:"heaven", label:"🌟天礦", refineTo:null, need:0, chance:0 },
 ]);
-export function oreDrop101(roll, streak, hasMiner){ // 山礦採集掉礦等級
-  const bonus=(hasMiner?0.06:0)+Math.min(0.10,Math.max(0,streak)*0.015);
+export function oreDrop101(roll, streak, hasMiner){ // 山礦採集掉礦等級（高階更稀有）
+  const bonus=(hasMiner?0.03:0)+Math.min(0.06,Math.max(0,streak)*0.008);
   const r=Math.max(0,Math.min(0.999,roll));
-  if(r<0.02+bonus*0.3) return "heaven";
-  if(r<0.10+bonus) return "mystic";
-  if(r<0.38+bonus) return "spirit";
+  if(r<0.005+bonus*0.18) return "heaven";
+  if(r<0.04+bonus*0.55) return "mystic";
+  if(r<0.22+bonus) return "spirit";
   return "common";
 }
-export function refineOre101(ores, gradeId, roll, minerCount){
+export function refineOre101(ores, gradeId, roll, minerCount, pityCount=0){
   const g=ORE_GRADES101.find(x=>x.id===gradeId);
   if(!g||!g.refineTo) return { ok:false, reason:"呢級唔可以再提煉" };
   const have=Math.max(0,Math.floor(ores?.[gradeId])||0);
   if(have<g.need) return { ok:false, reason:`要${g.need}粒${g.label}先煉得` };
-  const chance=Math.min(0.9, g.chance+Math.min(0.15,Math.max(0,minerCount||0)*0.05));
+  const minerBonus=Math.min(0.10,Math.max(0,minerCount||0)*0.035);
+  const pityBonus=Math.min(0.20,Math.max(0,Math.floor(pityCount)||0)*0.04);
+  const chance=Math.min(0.85, g.chance+minerBonus+pityBonus);
   const next={...ores}; next[gradeId]=have-g.need;
   if(Math.max(0,Math.min(0.999,roll))<chance){ next[g.refineTo]=(next[g.refineTo]||0)+1;
-    return { ok:true, success:true, ores:next, chance, to:g.refineTo }; }
-  next[gradeId]+=1; // 失敗唔全清：退返1粒，刺激但唔勸退
-  return { ok:true, success:false, ores:next, chance, to:g.refineTo };
+    return { ok:true, success:true, ores:next, chance, to:g.refineTo, pityNext:0 }; }
+  next[gradeId]+=1; // 失敗唔全清：退返1粒並累積保底
+  return { ok:true, success:false, ores:next, chance, to:g.refineTo, pityNext:Math.min(5,(Math.floor(pityCount)||0)+1) };
 }
 export function bestOre101(ores){ for(let i=ORE_GRADES101.length-1;i>=0;i--)
   if((ores?.[ORE_GRADES101[i].id]||0)>0) return ORE_GRADES101[i].id; return null; }
 export const ORE_MUTATE_P101 = Object.freeze({ common:0.03, spirit:0.05, mystic:0.08, heaven:0.12 }); // 食礦異變翻位率，越高級越勁，power仍封頂
+
+// v150 關卡制進度 + 多階段大佬（普通 / 精英 / 巨型大佬）
+export function stageType150(stage){
+  const s=Math.max(1,Math.floor(stage)||1);
+  if(s%5===0) return "boss";
+  if(s%3===0) return "elite";
+  return "normal";
+}
+export function nextBossStage150(stage){
+  const s=Math.max(1,Math.floor(stage)||1);
+  return Math.ceil(s/5)*5;
+}
+export function stageReward150(stage, roll=0.5){
+  const s=Math.max(1,Math.floor(stage)||1), type=stageType150(s);
+  const carry=Math.min(28, (type==="boss"?14:type==="elite"?10:6) + Math.floor(s*1.2));
+  const xp=(type==="boss"?45:type==="elite"?26:14) + s*4;
+  const r=Math.max(0,Math.min(0.999,Number(roll)||0));
+  let oreGrade="common", oreCount=1;
+  if(type==="boss"){
+    oreCount=s>=10?2:1;
+    if(s>=10 && r<0.18) oreGrade="heaven";
+    else if(r<0.42) oreGrade="mystic";
+    else oreGrade="spirit";
+  } else if(type==="elite"){
+    if(s>=9 && r<0.22) oreGrade="mystic";
+    else if(r<0.58) oreGrade="spirit";
+    else oreGrade="common";
+  } else {
+    if(s>=8 && r<0.25) oreGrade="spirit";
+    else oreGrade="common";
+  }
+  return { stage:s, type, carry, xp, oreGrade, oreCount };
+}
+export const GUN_RANGE_BASE151 = 11;
+export const GUN_RANGE_MAX_LV151 = 8;
+export const GUN_RANGE_COSTS151 = Object.freeze([
+  { grade:"common", need:2, add:1.8 },
+  { grade:"common", need:4, add:1.8 },
+  { grade:"spirit", need:2, add:2.0 },
+  { grade:"spirit", need:3, add:2.0 },
+  { grade:"mystic", need:1, add:2.2 },
+  { grade:"mystic", need:2, add:2.2 },
+  { grade:"heaven", need:1, add:2.5 },
+  { grade:"heaven", need:2, add:2.5 },
+]);
+export function gunRangeForLv151(lv){
+  const n = Math.max(0, Math.min(GUN_RANGE_MAX_LV151, Math.floor(lv)||0));
+  let r = GUN_RANGE_BASE151;
+  for (let i = 0; i < n; i++) r += GUN_RANGE_COSTS151[i].add;
+  return +r.toFixed(1);
+}
+export function upgradeGunRange151(ores, lv){
+  const cur = Math.max(0, Math.floor(lv)||0);
+  if (cur >= GUN_RANGE_MAX_LV151) return { ok:false, reason:"射程已升到頂級" };
+  const cost = GUN_RANGE_COSTS151[cur];
+  const have = Math.max(0, Math.floor(ores?.[cost.grade])||0);
+  const label = ORE_GRADES101.find(x=>x.id===cost.grade)?.label || cost.grade;
+  if (have < cost.need) return { ok:false, reason:`要${cost.need}粒${label}（現有${have}）`, cost };
+  const next = { ...(ores||{}) };
+  next[cost.grade] = have - cost.need;
+  return { ok:true, ores:next, lv:cur+1, range:gunRangeForLv151(cur+1), cost };
+}
+export function stageBossProfile150(stage, baseKind, lv, tier){
+  const s=Math.max(1,Math.floor(stage)||1), type=stageType150(s);
+  const base=BEASTS101[baseKind]||BEASTS101.land;
+  const rawHp=base.hp + Math.floor((Math.max(1,lv)-1)*3.5) + Math.max(0,Math.floor(tier)||0)*2.5 + (s-1)*6;
+  if(type==="boss"){
+    return {
+      type:"boss",
+      label:`👑第${s}關大佬·狂爪巨獸`,
+      scale:1.95,
+      hp:Math.round(rawHp*2.35),
+      dmg:Math.max(5,Math.round((base.dmg+Math.floor(s*0.35))*1.1)),
+      xp:42+s*6,
+      shockwaveDmg:Math.max(6,7+Math.floor(s*0.45)),
+      minions:s>=10?2:1,
+      biteMs:2800
+    };
+  }
+  if(type==="elite"){
+    return {
+      type:"elite",
+      label:`⚡第${s}關精英·鐵甲守護獸`,
+      scale:1.42,
+      hp:Math.round(rawHp*1.55),
+      dmg:Math.max(4,Math.round((base.dmg+Math.floor(s*0.25))*1.0)),
+      xp:24+s*4,
+      shockwaveDmg:Math.max(5,5+Math.floor(s*0.3)),
+      minions:0,
+      biteMs:2900
+    };
+  }
+  return {
+    type:"normal",
+    label:base.label,
+    scale:1.05,
+    hp:Math.round(rawHp*1.0),
+    dmg:Math.max(3,Math.round(base.dmg*0.8)+Math.floor((s-1)*0.15)),
+    xp:base.xp+s*2,
+    shockwaveDmg:0,
+    minions:0,
+    biteMs:3000
+  };
+}
 
 // v102 Peter追殺機制:每受傷10%跌一份獎勵,跌晒冇得跌,血剩10%回城
 export function woundBands102(hp,maxHp){ const pct=Math.max(0,Math.min(100,hp/Math.max(1,maxHp)*100));

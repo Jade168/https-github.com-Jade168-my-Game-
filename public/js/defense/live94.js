@@ -12,7 +12,7 @@ import { makeSkinned83, makeInstanced83, whenModels83 } from "../models83.js";
 import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { createPlayer } from "../player3d.js";
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, markSharedEnv141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "../env.js"; // v146起伏地形 // v141共用明亮日間環境
-import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134, recruitPay143, recruitLabel143, treeOccludes144 } from "./adventure101.js"; // v101真城外冒險
+import { DESTS101, BEASTS101, GUN101, xpNeed101, gainXp101, gatherYield101, encounterChance101, pickBeast101, shoot101, CARRY_CAP101, HELPER_KINDS101, HELPER_CAP101, helperBonus101, captureReady101, woundReturn101, recoveryMs101, recoveryProgress115, PREY101, ORE_GRADES101, oreDrop101, refineOre101, bestOre101, ORE_MUTATE_P101, stageType150, nextBossStage150, stageReward150, stageBossProfile150, GUN_RANGE_MAX_LV151, GUN_RANGE_COSTS151, gunRangeForLv151, upgradeGunRange151, woundDrops102, fleeDrop102, autoDeliverPlan110, WAREHOUSE_CAP110, MYSTERY_PERSON132, person132, inFrame132, dirHint132, clampHp132, CHAT134, chatDue134, pickChat134, BEAST_KING134, beastKingStage134, beastKingEligible134, beastKingStats134, kingRewardSplit134, recruitPay143, recruitLabel143, treeOccludes144 } from "./adventure101.js"; // v101真城外冒險
 import { createGenome, decodeGenome, mutateGenome } from "../foundation/genome.js";
 import { cleanEco98, rollEco98, mergeArena98, parseAiOrders98 } from "./shared98.js"; // v98單一材料池
 import { wildNodes104, wildAction104, oreGrade104, wildSupply104, wildSupply123, supplySpend123, supplyCityRefill123, supplyMinutes123, SUPPLY123, huntQuest123, questAdvance123, questObjective123, treasureYield123, wildSlot104, WILD_VISIBLE104, WILD_TERRAINS104, rng104, huntPick108, huntSpawn108, HUNT109, HUNT137, nearestRoam137, stage3Staging137, chaseStep137, toastMs120, SUPPLY120 } from "../world/wild.js"; // v104隨機野外 v123劇情補給
@@ -507,168 +507,208 @@ function wildFloatText149(wrap,camera,worldPos,text,color="#ffe066"){
     setTimeout(()=>el.remove(),720);
   }catch{}
 }
+const _animeFaceCache149 = {};
+function makeAnimeFaceTex149(kind, S){
+  if(_animeFaceCache149[kind]) return _animeFaceCache149[kind];
+  const c=document.createElement("canvas"); c.width=512; c.height=512;
+  const ctx=c.getContext("2d");
+  const skinHex="#"+new THREE.Color(S.skin).getHexString();
+  const eyeHex="#"+new THREE.Color(S.eye).getHexString();
+  const eyeDark="#"+new THREE.Color(S.eye).multiplyScalar(0.45).getHexString();
+  const eyeLite="#"+new THREE.Color(S.eye).lerp(new THREE.Color(0xffffff),0.52).getHexString();
+  const hairHex="#"+new THREE.Color(S.hair).getHexString();
+  ctx.fillStyle=skinHex; ctx.fillRect(0,0,512,512);
+  // Subtle cel neck/cheek shadow
+  const vg=ctx.createLinearGradient(0,180,0,460);
+  vg.addColorStop(0,"rgba(255,255,255,0.06)");
+  vg.addColorStop(0.75,"rgba(0,0,0,0)");
+  vg.addColorStop(1,"rgba(180,100,90,0.12)");
+  ctx.fillStyle=vg; ctx.fillRect(0,0,512,512);
+  // Center front U = 0.5 (x=256)
+  for(const sd of [-1,1]){
+    const ex=256+sd*48, ey=262;
+    // Soft blush oval
+    const bl=ctx.createRadialGradient(ex+sd*12,ey+44,4,ex+sd*12,ey+44,28);
+    bl.addColorStop(0,"rgba(244,132,146,0.48)");
+    bl.addColorStop(1,"rgba(244,132,146,0)");
+    ctx.fillStyle=bl; ctx.beginPath(); ctx.ellipse(ex+sd*12,ey+44,30,14,0,0,Math.PI*2); ctx.fill();
+    // Sclera
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath(); ctx.ellipse(ex,ey,24,27,0,0,Math.PI*2); ctx.fill();
+    // Iris gradient
+    const ig=ctx.createLinearGradient(ex,ey-24,ex,ey+24);
+    ig.addColorStop(0,eyeDark); ig.addColorStop(0.45,eyeHex); ig.addColorStop(1,eyeLite);
+    ctx.fillStyle=ig;
+    ctx.beginPath(); ctx.ellipse(ex,ey+2,17,22,0,0,Math.PI*2); ctx.fill();
+    // Pupil
+    ctx.fillStyle="#141828";
+    ctx.beginPath(); ctx.ellipse(ex,ey+1,8,11,0,0,Math.PI*2); ctx.fill();
+    // Dual catchlights
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath(); ctx.ellipse(ex-6,ey-8,6,5.5,0.2,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex+7,ey+11,3.2,0,Math.PI*2); ctx.fill();
+    // Crisp dark upper lash
+    ctx.strokeStyle="#1b1c2a"; ctx.lineWidth=7.5; ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.moveTo(ex-sd*26,ey-10);
+    ctx.quadraticCurveTo(ex,ey-32,ex+sd*27,ey-14);
+    ctx.stroke();
+    // Subtle lower lash
+    ctx.lineWidth=2.4; ctx.strokeStyle="rgba(40,34,46,0.55)";
+    ctx.beginPath(); ctx.arc(ex,ey+6,20,Math.PI*0.2,Math.PI*0.8); ctx.stroke();
+    // Expressive eyebrow
+    ctx.strokeStyle=hairHex; ctx.lineWidth=4.8;
+    ctx.beginPath();
+    ctx.moveTo(ex-sd*22,ey-44);
+    ctx.quadraticCurveTo(ex,ey-52,ex+sd*23,ey-42);
+    ctx.stroke();
+  }
+  // Tiny delicate anime nose & smile
+  ctx.fillStyle="rgba(166,104,92,0.55)";
+  ctx.beginPath(); ctx.arc(256,304,2.4,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#b85b62"; ctx.lineWidth=3.6; ctx.lineCap="round";
+  ctx.beginPath(); ctx.arc(256,326,15,Math.PI*0.18,Math.PI*0.82); ctx.stroke();
+  const tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  _animeFaceCache149[kind]=tex;
+  return tex;
+}
 const HELPER_STYLE149={
-  swordsman:{coat:0x2b4a8f,trim:0x1b2d56,accent:0xc93b4b,gold:0xf4c95d,hair:0x29324a,eye:0x3b78e8,pants:0x20273b,skin:0xf6d5b8,tracer:0x76d6ff,fireMs:1650},
-  hunter:{coat:0x2e7d47,trim:0x1b4c2b,accent:0x8c5a32,gold:0xeec45c,hair:0x6b4126,eye:0x3d9950,pants:0x2e3124,skin:0xf4cfb0,tracer:0xb6ff6e,fireMs:1450},
-  miner:{coat:0xc47728,trim:0x523722,accent:0x4a5568,gold:0xffcf5c,hair:0x4d3424,eye:0xa66328,pants:0x2d333d,skin:0xf2c8a2,tracer:0xffbe54,fireMs:2150},
-  healer:{coat:0x3eb09c,trim:0xf2f7f4,accent:0x66e0be,gold:0xf2cc63,hair:0xccebe5,eye:0x2ea89a,pants:0x2d3f48,skin:0xf9dcc4,tracer:0x6bffd2,fireMs:2350}
+  swordsman:{coat:0x2b4e9c,trim:0x1b2f5c,accent:0xd43d4d,gold:0xf4c95d,hair:0x29324a,eye:0x3b78e8,pants:0x20283d,skin:0xffe2cb,tracer:0x76d6ff,fireMs:1600},
+  hunter:{coat:0x2d854b,trim:0x1b4d2c,accent:0x9c6234,gold:0xf0c95c,hair:0x6b4126,eye:0x3d9950,pants:0x2f3325,skin:0xffdfc7,tracer:0xb6ff6e,fireMs:1400},
+  miner:{coat:0xc97b2a,trim:0x543822,accent:0x4a5768,gold:0xffcf5c,hair:0x4d3424,eye:0xa66328,pants:0x2d333d,skin:0xfddbbf,tracer:0xffbe54,fireMs:2050},
+  healer:{coat:0x3ab8a2,trim:0xf4faf8,accent:0x66e8c2,gold:0xf2cc63,hair:0xd1f2eb,eye:0x2ea89a,pants:0x2d424b,skin:0xffe8d6,tracer:0x6bffd2,fireMs:2250}
 };
 function buildHelper3D149(kind="swordsman",seed=0){
+  // Sleek cel-shaded anime companion (~1.72u = 84% of Xuelin VRM's 2.05u height)
   const S=HELPER_STYLE149[kind]||HELPER_STYLE149.swordsman;
   const g=new THREE.Group(); g.name="helper3d149_"+kind;
-  const coatMat=new THREE.MeshPhysicalMaterial({color:S.coat,roughness:0.58,metalness:0.04,sheen:0.38,sheenColor:new THREE.Color(S.coat).lerp(new THREE.Color(0xffffff),0.45),sheenRoughness:0.62});
-  const trimMat=new THREE.MeshStandardMaterial({color:S.trim,roughness:0.68,metalness:0.05});
-  const accentMat=new THREE.MeshStandardMaterial({color:S.accent,roughness:0.52,metalness:0.08});
-  const goldMat=new THREE.MeshStandardMaterial({color:S.gold,roughness:0.28,metalness:0.8});
-  const skinMat=new THREE.MeshStandardMaterial({color:S.skin,roughness:0.62,metalness:0.0});
-  const hairMat=new THREE.MeshPhysicalMaterial({color:S.hair,roughness:0.42,metalness:0.04,sheen:0.45,sheenColor:new THREE.Color(S.hair).lerp(new THREE.Color(0xffffff),0.5)});
-  const pantsMat=new THREE.MeshStandardMaterial({color:S.pants,roughness:0.74,metalness:0.04});
-  const bootMat=new THREE.MeshStandardMaterial({color:0x2d2018,roughness:0.42,metalness:0.1});
-  const whiteMat=new THREE.MeshBasicMaterial({color:0xffffff});
-  const eyeMat=new THREE.MeshStandardMaterial({color:S.eye,roughness:0.14,metalness:0.08});
-  const darkMat=new THREE.MeshBasicMaterial({color:0x141826});
-  const blushMat=new THREE.MeshBasicMaterial({color:0xf2949c,transparent:true,opacity:0.38,depthWrite:false});
+  const coatMat=toonMaterial(S.coat);
+  const trimMat=toonMaterial(S.trim);
+  const accentMat=toonMaterial(S.accent);
+  const goldMat=toonMaterial(S.gold);
+  const skinMat=toonMaterial(S.skin);
+  const hairMat=toonMaterial(S.hair);
+  const pantsMat=toonMaterial(S.pants);
+  const bootMat=toonMaterial(0x2d2119);
+  const faceMat=new THREE.MeshBasicMaterial({map:makeAnimeFaceTex149(kind,S)});
   const body=new THREE.Group(); g.add(body);
-  // Legs + boots (articulated at hips)
+  // Slender legs + crisp boots
   const makeLeg=sx=>{
-    const p=new THREE.Group(); p.position.set(sx*0.14,0.62,0);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.095,0.34,5,10),pantsMat);
-    leg.position.y=-0.26; leg.castShadow=true; p.add(leg);
-    const boot=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.14,0.28),bootMat);
-    boot.position.set(0,-0.54,0.05); boot.castShadow=true; p.add(boot);
+    const p=new THREE.Group(); p.position.set(sx*0.115,0.72,0);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.068,0.46,5,10),pantsMat);
+    leg.position.y=-0.31; leg.castShadow=true; p.add(outlined112(leg,1.05));
+    const boot=new THREE.Mesh(new THREE.CapsuleGeometry(0.066,0.12,4,8),bootMat);
+    boot.rotation.x=Math.PI/2; boot.position.set(0,-0.65,0.045); boot.castShadow=true; p.add(outlined112(boot,1.05));
     body.add(p); return p;
   };
   const legL=makeLeg(-1), legR=makeLeg(1);
-  // Layered tunic/coat skirt + waist belt + upper torso
+  // Fitted A-line tunic/robe
   const skirtPts=kind==="healer"
-    ? [new THREE.Vector2(0,0),new THREE.Vector2(0.46,0),new THREE.Vector2(0.42,0.14),new THREE.Vector2(0.32,0.52),new THREE.Vector2(0.24,0.72),new THREE.Vector2(0,0.72)]
-    : [new THREE.Vector2(0,0),new THREE.Vector2(0.38,0),new THREE.Vector2(0.34,0.16),new THREE.Vector2(0.27,0.48),new THREE.Vector2(0.22,0.68),new THREE.Vector2(0,0.68)];
+    ? [new THREE.Vector2(0,0),new THREE.Vector2(0.36,0),new THREE.Vector2(0.31,0.16),new THREE.Vector2(0.22,0.46),new THREE.Vector2(0.16,0.62),new THREE.Vector2(0,0.62)]
+    : [new THREE.Vector2(0,0),new THREE.Vector2(0.30,0),new THREE.Vector2(0.25,0.16),new THREE.Vector2(0.19,0.42),new THREE.Vector2(0.15,0.56),new THREE.Vector2(0,0.56)];
   const skirt=new THREE.Mesh(new THREE.LatheGeometry(skirtPts,16),kind==="healer"?trimMat:coatMat);
-  skirt.position.y=0.38; skirt.castShadow=true; skirt.receiveShadow=true; body.add(skirt);
-  const hemRing=new THREE.Mesh(new THREE.TorusGeometry(kind==="healer"?0.44:0.36,0.024,6,18),kind==="healer"?coatMat:trimMat);
-  hemRing.rotation.x=Math.PI/2; hemRing.position.y=0.45; body.add(hemRing);
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.23,0.36,6,12),coatMat);
-  torso.position.y=1.06; torso.scale.set(1.04,1.0,0.76); torso.castShadow=true; torso.receiveShadow=true; body.add(torso);
-  const belt=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.028,8,18),accentMat);
-  belt.rotation.x=Math.PI/2; belt.scale.set(1.05,0.82,1); belt.position.y=0.88; body.add(belt);
-  const buckle=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.09,0.05),goldMat);
-  buckle.position.set(0,0.88,0.21); body.add(buckle);
-  const cape=new THREE.Mesh(new THREE.ConeGeometry(0.36,0.38,14),kind==="healer"?coatMat:trimMat);
-  cape.position.set(0,1.24,-0.04); cape.scale.set(1.05,1.0,0.82); cape.castShadow=true; body.add(cape);
-  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.032,6,14),kind==="swordsman"?accentMat:goldMat);
-  collar.rotation.x=Math.PI/2; collar.position.y=1.35; body.add(collar);
-  // Left arm (swings freely while walking)
-  const armL=new THREE.Group(); armL.position.set(-0.31,1.22,0);
-  const alMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.38,5,10),coatMat);
-  alMesh.position.set(0,-0.22,0.02); alMesh.castShadow=true; armL.add(alMesh);
-  const handL=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,8),skinMat);
-  handL.position.set(0,-0.45,0.04); armL.add(handL);
+  skirt.position.y=0.42; skirt.castShadow=true; skirt.receiveShadow=true; body.add(outlined112(skirt,1.035));
+  const hemRing=new THREE.Mesh(new THREE.TorusGeometry(kind==="healer"?0.34:0.28,0.018,6,18),kind==="healer"?coatMat:goldMat);
+  hemRing.rotation.x=Math.PI/2; hemRing.position.y=0.47; body.add(hemRing);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.155,0.34,6,12),coatMat);
+  torso.position.y=1.08; torso.scale.set(1.06,1.0,0.74); torso.castShadow=true; body.add(outlined112(torso,1.04));
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(0.165,0.022,6,16),accentMat);
+  belt.rotation.x=Math.PI/2; belt.scale.set(1.04,0.76,1); belt.position.y=0.92; body.add(belt);
+  const buckle=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.07,0.04),goldMat);
+  buckle.position.set(0,0.92,0.145); body.add(buckle);
+  const cape=new THREE.Mesh(new THREE.ConeGeometry(0.27,0.32,12),kind==="healer"?coatMat:trimMat);
+  cape.position.set(0,1.22,-0.04); cape.scale.set(1.05,1.0,0.78); cape.castShadow=true; body.add(outlined112(cape,1.035));
+  // Slender neck
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.048,0.056,0.12,8),skinMat);
+  neck.position.y=1.34; body.add(neck);
+  // Left arm (swings or carries healer crystal staff)
+  const armL=new THREE.Group(); armL.position.set(-0.22,1.24,0);
+  const alMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.052,0.36,5,10),coatMat);
+  alMesh.position.set(0,-0.22,0.01); alMesh.castShadow=true; armL.add(outlined112(alMesh,1.05));
+  const handL=new THREE.Mesh(new THREE.SphereGeometry(0.052,8,8),skinMat);
+  handL.position.set(0,-0.44,0.02); armL.add(handL);
   body.add(armL);
-  // Right weapon arm pivot (barrel always points straight along +Z when aiming!)
-  const gunPivot=new THREE.Group(); gunPivot.position.set(0.34,1.12,0.08);
-  const arMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.34,5,10),coatMat);
-  arMesh.rotation.x=Math.PI/2; arMesh.position.set(0,0,0.14); arMesh.castShadow=true; gunPivot.add(arMesh);
-  const handR=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,8),skinMat);
-  handR.position.set(0,-0.02,0.32); gunPivot.add(handR);
-  const gun=gun134(0.66); gun.position.set(0,0.02,0.42);
+  // Right weapon arm pivot with compact cel-shaded rifle (aims cleanly along +Z)
+  const gunPivot=new THREE.Group(); gunPivot.position.set(0.23,1.16,0.04);
+  const arMesh=new THREE.Mesh(new THREE.CapsuleGeometry(0.052,0.30,5,10),coatMat);
+  arMesh.rotation.x=Math.PI/2; arMesh.position.set(0,0,0.13); arMesh.castShadow=true; gunPivot.add(outlined112(arMesh,1.05));
+  const handR=new THREE.Mesh(new THREE.SphereGeometry(0.052,8,8),skinMat);
+  handR.position.set(0,-0.01,0.29); gunPivot.add(handR);
+  const gun=gun134(0.46); gun.position.set(0,0.015,0.36);
   gun.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   gunPivot.add(gun);
   body.add(gunPivot);
   // Role-specific back & side gear
   let healGlow=null;
   if(kind==="swordsman"){
-    for(const sx of[-1,1]){
-      const pauldron=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshStandardMaterial({color:0xb8c6db,roughness:0.28,metalness:0.75}));
-      pauldron.scale.set(1.0,0.58,1.0); pauldron.position.set(sx*0.32,1.28,0); pauldron.castShadow=true; body.add(pauldron);
-    }
-    const scabbard=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.18,0.12),new THREE.MeshStandardMaterial({color:0x30394d,roughness:0.35,metalness:0.6}));
-    scabbard.position.set(-0.08,1.08,-0.25); scabbard.rotation.z=0.55; scabbard.castShadow=true; body.add(scabbard);
-    const hilt=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.28,8),goldMat);
-    hilt.position.set(0.28,1.62,-0.25); hilt.rotation.z=0.55; body.add(hilt);
+    const scabbard=new THREE.Mesh(new THREE.BoxGeometry(0.045,1.04,0.09),trimMat);
+    scabbard.position.set(-0.06,1.10,-0.19); scabbard.rotation.z=0.52; scabbard.castShadow=true; body.add(outlined112(scabbard,1.05));
+    const hilt=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.24,8),goldMat);
+    hilt.position.set(0.25,1.56,-0.19); hilt.rotation.z=0.52; body.add(hilt);
   } else if(kind==="hunter"){
-    const quiver=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.07,0.62,8),accentMat);
-    quiver.position.set(-0.1,1.15,-0.24); quiver.rotation.z=-0.42; quiver.castShadow=true; body.add(quiver);
+    const quiver=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.055,0.54,8),accentMat);
+    quiver.position.set(-0.08,1.16,-0.19); quiver.rotation.z=-0.42; quiver.castShadow=true; body.add(outlined112(quiver,1.05));
     for(let a=0;a<3;a++){
-      const fle=new THREE.Mesh(new THREE.ConeGeometry(0.032,0.12,6),goldMat);
-      fle.position.set(-0.24+a*0.04,1.46+a*0.02,-0.24); fle.rotation.z=-0.42; body.add(fle);
+      const fle=new THREE.Mesh(new THREE.ConeGeometry(0.025,0.10,6),goldMat);
+      fle.position.set(-0.21+a*0.032,1.43+a*0.018,-0.19); fle.rotation.z=-0.42; body.add(fle);
     }
   } else if(kind==="miner"){
-    const pack=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.44,0.22),accentMat);
-    pack.position.set(0,1.08,-0.24); pack.castShadow=true; body.add(pack);
-    const pick=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.78,6),new THREE.MeshStandardMaterial({color:0x78502e,roughness:0.8}));
-    pick.position.set(0.1,1.12,-0.34); pick.rotation.z=-0.62; body.add(pick);
-    const pHead=new THREE.Mesh(new THREE.TorusGeometry(0.14,0.028,6,12,Math.PI),new THREE.MeshStandardMaterial({color:0x95a5b8,metalness:0.75,roughness:0.3}));
-    pHead.position.set(-0.12,1.38,-0.34); pHead.rotation.z=0.8; body.add(pHead);
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.36,0.16),accentMat);
+    pack.position.set(0,1.10,-0.19); pack.castShadow=true; body.add(outlined112(pack,1.04));
+    const pick=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.68,6),toonMaterial(0x7a5230));
+    pick.position.set(0.08,1.14,-0.28); pick.rotation.z=-0.58; body.add(pick);
   } else if(kind==="healer"){
-    const satchel=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,0.14),new THREE.MeshStandardMaterial({color:0x8a5f3b,roughness:0.75}));
-    satchel.position.set(-0.26,0.82,0.06); satchel.rotation.z=0.18; body.add(satchel);
-    const staff=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.034,1.55,8),new THREE.MeshStandardMaterial({color:0x7a5638,roughness:0.72}));
-    staff.position.set(-0.08,-0.12,0.08); staff.rotation.x=0.22; armL.add(staff);
-    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.12),new THREE.MeshBasicMaterial({color:0x6bffc6}));
-    gem.position.set(-0.08,0.68,0.25); armL.add(gem);
-    healGlow=gem;
-    const vial=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.14,8),new THREE.MeshBasicMaterial({color:0x58ffd2}));
-    vial.position.set(0.18,0.84,0.18); body.add(vial);
+    const staff=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.028,1.48,8),goldMat);
+    staff.position.set(-0.06,-0.08,0.08); staff.rotation.x=0.18; armL.add(staff);
+    const halo=new THREE.Group(); halo.position.set(-0.06,0.68,0.22);
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.095),new THREE.MeshBasicMaterial({color:0x6bffd2}));
+    const ring1=new THREE.Mesh(new THREE.TorusGeometry(0.145,0.014,6,18),goldMat);
+    const ring2=new THREE.Mesh(new THREE.TorusGeometry(0.185,0.011,6,18),new THREE.MeshBasicMaterial({color:0x9effea}));
+    ring2.rotation.x=Math.PI/2.4;
+    halo.add(gem,ring1,ring2); armL.add(halo);
+    healGlow=halo;
   }
-  // Expressive sculpted anime head
-  const head=new THREE.Group(); head.position.set(0,1.64,0);
-  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.245,18,14),skinMat);
-  skull.scale.set(1.0,0.96,0.94); skull.castShadow=true; head.add(skull);
-  for(const sx of[-1,1]){
-    const sc=new THREE.Mesh(new THREE.SphereGeometry(0.056,10,8),whiteMat);
-    sc.scale.set(0.95,1.1,0.38); sc.position.set(sx*0.09,-0.02,0.205); sc.rotation.y=sx*0.32; head.add(sc);
-    const ir=new THREE.Mesh(new THREE.SphereGeometry(0.04,10,8),eyeMat);
-    ir.scale.set(0.88,1.06,0.4); ir.position.set(sx*0.092,-0.022,0.22); ir.rotation.y=sx*0.32; head.add(ir);
-    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.02,8,6),darkMat);
-    pu.position.set(sx*0.093,-0.02,0.23); head.add(pu);
-    const gl=new THREE.Mesh(new THREE.SphereGeometry(0.013,6,6),whiteMat);
-    gl.position.set(sx*0.102,0.0,0.238); head.add(gl);
-    const lash=new THREE.Mesh(new THREE.TorusGeometry(0.048,0.009,6,12,Math.PI*0.9),darkMat);
-    lash.rotation.order="YXZ"; lash.position.set(sx*0.092,-0.012,0.224); lash.rotation.set(-0.08,sx*0.32,Math.PI*0.05+sx*0.06); head.add(lash);
-    const blush=new THREE.Mesh(new THREE.SphereGeometry(0.036,8,6),blushMat);
-    blush.scale.set(1.15,0.55,0.14); blush.position.set(sx*0.132,-0.078,0.184); blush.rotation.y=sx*0.5; head.add(blush);
-    const lock=new THREE.Mesh(new THREE.ConeGeometry(0.062,kind==="healer"?0.42:0.30,8),hairMat);
-    lock.scale.set(0.9,1.0,0.62); lock.position.set(sx*0.21,-0.06,0.06);
-    lock.rotation.order="YXZ"; lock.rotation.set(Math.PI+0.05,sx*0.22,sx*0.08); lock.castShadow=true; head.add(lock);
+  // Anime head with painted face CanvasTexture oriented strictly toward +Z
+  const head=new THREE.Group(); head.position.set(0,1.53,0);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.185,20,16),faceMat);
+  skull.scale.set(0.98,1.02,0.92);
+  skull.rotation.y=-Math.PI/2;
+  skull.castShadow=true; head.add(outlined112(skull,1.035));
+  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.215,18,14,0,Math.PI*2,0,Math.PI*0.66),hairMat);
+  hairCap.scale.set(1.01,0.96,1.04); hairCap.position.set(0,0.04,-0.025); hairCap.castShadow=true; head.add(outlined112(hairCap,1.035));
+  const backHair=new THREE.Mesh(new THREE.ConeGeometry(0.20,kind==="healer"?0.56:0.34,12),hairMat);
+  backHair.scale.set(1.04,1.0,0.52); backHair.position.set(0,kind==="healer"?-0.21:-0.08,-0.15); backHair.rotation.x=Math.PI-0.14; backHair.castShadow=true; head.add(outlined112(backHair,1.035));
+  for(const sx of [-1,1]){
+    const sideLock=new THREE.Mesh(new THREE.ConeGeometry(0.052,kind==="healer"?0.38:0.27,8),hairMat);
+    sideLock.scale.set(0.85,1.0,0.56); sideLock.position.set(sx*0.165,-0.06,0.055);
+    sideLock.rotation.order="YXZ"; sideLock.rotation.set(Math.PI+0.04,sx*0.2,sx*0.09); head.add(outlined112(sideLock,1.03));
   }
-  const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.022,0.005,5,10,Math.PI*0.72),new THREE.MeshBasicMaterial({color:0xc9747a}));
-  mouth.position.set(0,-0.105,0.21); mouth.rotation.set(0.24,0,Math.PI*1.14); head.add(mouth);
-  const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.278,18,14),hairMat);
-  hairCap.scale.set(0.99,0.88,1.02); hairCap.position.set(0,0.085,-0.025); hairCap.castShadow=true; head.add(hairCap);
-  const backHair=new THREE.Mesh(new THREE.ConeGeometry(0.25,kind==="healer"?0.62:0.38,12),hairMat);
-  backHair.scale.set(1.02,1.0,0.55); backHair.position.set(0,kind==="healer"?-0.22:-0.10,-0.18); backHair.rotation.x=Math.PI-0.15; backHair.castShadow=true; head.add(backHair);
-  for(const [bx,by,bz,br,bh,brz,bry] of [[0,0.115,0.246,0.048,0.2,0.04,0],[-0.072,0.12,0.236,0.052,0.19,0.12,-0.22],[0.072,0.12,0.236,0.052,0.19,-0.12,0.22],[-0.145,0.095,0.205,0.055,0.22,0.18,-0.48],[0.145,0.095,0.205,0.055,0.22,-0.18,0.48]]){
+  for(const [bx,by,bz,br,bh,brz,bry] of [[0,0.10,0.186,0.036,0.15,0.02,0],[-0.058,0.105,0.178,0.04,0.145,0.12,-0.22],[0.058,0.105,0.178,0.04,0.145,-0.12,0.22],[-0.115,0.082,0.152,0.042,0.17,0.18,-0.46],[0.115,0.082,0.152,0.042,0.17,-0.18,0.46]]){
     const bang=new THREE.Mesh(new THREE.ConeGeometry(br,bh,7),hairMat);
-    bang.scale.set(1,1,0.42); bang.position.set(bx,by,bz);
-    bang.rotation.order="YXZ"; bang.rotation.set(Math.PI+0.05,bry,brz); head.add(bang);
+    bang.scale.set(1,1,0.40); bang.position.set(bx,by,bz);
+    bang.rotation.order="YXZ"; bang.rotation.set(Math.PI+0.04,bry,brz); head.add(bang);
   }
-  // Role headgear
   if(kind==="miner"){
-    const helm=new THREE.Mesh(new THREE.SphereGeometry(0.292,16,12,0,Math.PI*2,0,Math.PI*0.58),goldMat);
-    helm.position.set(0,0.12,0); helm.castShadow=true; head.add(helm);
-    const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.31,0.32,0.035,16),goldMat);
-    brim.position.set(0,0.13,0.04); head.add(brim);
-    const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.06,0.06,10),new THREE.MeshBasicMaterial({color:0xfff6b0}));
-    lamp.rotation.x=Math.PI/2; lamp.position.set(0,0.22,0.28); head.add(lamp);
+    const helm=new THREE.Mesh(new THREE.SphereGeometry(0.228,16,12,0,Math.PI*2,0,Math.PI*0.58),goldMat);
+    helm.position.set(0,0.08,0); head.add(outlined112(helm,1.035));
+    const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.048,0.05,10),new THREE.MeshBasicMaterial({color:0xfff6b0}));
+    lamp.rotation.x=Math.PI/2; lamp.position.set(0,0.155,0.225); head.add(lamp);
   } else if(kind==="hunter"){
-    const beret=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.25,0.1,14),trimMat);
-    beret.position.set(-0.02,0.27,-0.02); beret.rotation.z=0.14; beret.castShadow=true; head.add(beret);
-    const feather=new THREE.Mesh(new THREE.ConeGeometry(0.04,0.28,6),goldMat);
-    feather.position.set(0.22,0.34,0.04); feather.rotation.z=-0.55; head.add(feather);
+    const beret=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.195,0.08,14),trimMat);
+    beret.position.set(-0.015,0.215,-0.015); beret.rotation.z=0.14; head.add(outlined112(beret,1.035));
+    const feather=new THREE.Mesh(new THREE.ConeGeometry(0.032,0.22,6),goldMat);
+    feather.position.set(0.18,0.275,0.03); feather.rotation.z=-0.52; head.add(feather);
   } else if(kind==="healer"){
-    const band=new THREE.Mesh(new THREE.TorusGeometry(0.26,0.026,6,18,Math.PI),goldMat);
-    band.position.set(0,0.18,0.02); band.rotation.x=-0.35; head.add(band);
-    const bow=new THREE.Mesh(new THREE.TorusGeometry(0.065,0.02,5,12),coatMat);
-    bow.position.set(0.2,0.22,0.1); bow.rotation.z=-0.4; head.add(bow);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(0.205,0.02,6,18,Math.PI),goldMat);
+    band.position.set(0,0.13,0.02); band.rotation.x=-0.35; head.add(band);
   } else if(kind==="swordsman"){
-    const band=new THREE.Mesh(new THREE.TorusGeometry(0.265,0.028,6,18),accentMat);
-    band.rotation.x=Math.PI/2+0.12; band.position.set(0,0.19,0); head.add(band);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(0.212,0.02,6,18),accentMat);
+    band.rotation.x=Math.PI/2+0.12; band.position.set(0,0.14,0); head.add(band);
   }
   body.add(head);
-  // Soft grounded contact shadow
-  const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.55),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.65}));
-  sh.rotation.x=-Math.PI/2; sh.position.y=0.028; g.add(sh);
-  g.scale.setScalar(0.92);
+  const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.62}));
+  sh.rotation.x=-Math.PI/2; sh.position.y=0.025; g.add(sh);
   g.userData={
     kind149:kind, body, head, cape, armL, legL, legR, gunPivot, gun117:gun, healGlow,
     tracerColor:S.tracer, fireMs:S.fireMs,
@@ -1475,7 +1515,7 @@ function advRecoverTick115(){ // 每0.5秒逐格回血+倒數,離線/重載靠�
   return r.waitS; }
 function advRecoverCheck(){ return advRecoverTick115(); }
 { const chip=document.createElement("div"); chip.id="recoverChip115";
-  chip.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:calc(52px + env(safe-area-inset-top,0px));z-index:75;background:rgba(10,16,36,.92);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:7px 12px;font-size:15px;font-weight:800;text-align:center;max-width:92vw;display:none;pointer-events:none";
+  chip.style.cssText="position:fixed;right:10px;left:auto;transform:none;top:calc(114px + env(safe-area-inset-top,0px));z-index:75;background:rgba(10,16,36,.92);color:#ffd166;border:2px solid #ffd166;border-radius:14px;padding:6px 10px;font-size:13px;line-height:1.35;font-weight:800;text-align:center;max-width:min(62vw,250px);display:none;pointer-events:none";
   document.body.appendChild(chip);
   setInterval(advRecoverTick115,500); advRecoverTick115(); }
 function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) return;
@@ -1679,8 +1719,41 @@ window.__aenoAdv101=()=>({phase:adv.phase,dest:adv.dest?.id||null,lv:st.advLv101
 // 野外場景係獨立overlay實例(半徑60,InstancedMesh),退出dispose釋放;獎勵入負重返城交貨入120池,唔派AENO。
 st.wild104 = (st.wild104 && typeof st.wild104==="object") ? st.wild104 : { used:{}, scoutSlot:-1, supply:null };
 if (!st.wild104.used || typeof st.wild104.used!=="object") st.wild104.used={};
+if (!Number.isFinite(st.wild104.stage) || st.wild104.stage<1) st.wild104.stage=1;
+if (!Number.isFinite(st.wild104.curStage) || st.wild104.curStage<1) st.wild104.curStage=st.wild104.stage;
+if (!Number.isFinite(st.wild104.orePity) || st.wild104.orePity<0) st.wild104.orePity=0;
+if (!Number.isFinite(st.wild104.gunRangeLv) || st.wild104.gunRangeLv<0) st.wild104.gunRangeLv=0;
+function getTerrainStage150(terrain){
+  const key = terrain || wild104.node?.terrain || st.story125?.lastDest || "forest";
+  if (!st.wild104.stages || typeof st.wild104.stages !== "object") {
+    const oldMax = Math.max(1, Math.floor(st.wild104.stage) || 1);
+    const oldLast = st.story125?.lastDest || "forest";
+    st.wild104.stages = {};
+    for (const id of ["river", "sea", "mountain", "forest"]) {
+      st.wild104.stages[id] = { max: id === oldLast ? oldMax : 1, cur: id === oldLast ? oldMax : 1 };
+    }
+  }
+  if (!st.wild104.stages[key]) st.wild104.stages[key] = { max: 1, cur: 1 };
+  const rec = st.wild104.stages[key];
+  rec.max = Math.max(1, Math.floor(rec.max) || 1);
+  rec.cur = Math.max(1, Math.min(rec.max, Math.floor(rec.cur) || 1));
+  return rec;
+}
+function curGunRange151(){ return gunRangeForLv151(st.wild104?.gunRangeLv||0); }
+function makeRecruitLabelSprite151(text="🥷 可招攬幫手"){
+  const cv=document.createElement("canvas"); cv.width=256; cv.height=64;
+  const x=cv.getContext("2d");
+  x.fillStyle="rgba(10,32,26,.88)"; x.strokeStyle="#6bffc6"; x.lineWidth=4;
+  x.beginPath(); x.roundRect(6,6,244,52,22); x.fill(); x.stroke();
+  x.fillStyle="#7effc6"; x.font="bold 28px sans-serif"; x.textAlign="center"; x.textBaseline="middle";
+  x.fillText(text,128,33);
+  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  sp.scale.set(2.8,0.7,1); sp.position.set(0,3.2,0); sp.renderOrder=6;
+  return sp;
+}
 let wild104 = { open:false, node:null, renderer:null, scene:null, camera:null, raf:0, hero:null,
-  points:[], beast:null, beastHp:0, beastMax:0, joy:{x:0,y:0}, keys:{}, lastShot:0, lastBite:0, msg:"", busy:false, npc133:"", npcKind133:"story", npcQueue133:[], npcUntil133:0, lastChat134:0, nextChat134:0 };
+  points:[], beast:null, beastHp:0, beastMax:0, joy:{x:0,y:0}, keys:{}, lastShot:0, lastBite:0, msg:"", busy:false, npc133:"", npcKind133:"story", npcQueue133:[], npcUntil133:0, lastChat134:0, nextChat134:0, stage3EnterAt150:0, bonusMystery150:null, shock150:null, stageCleared150:false };
 const wildNodesNow104 = () => wildNodes104("aeno-planet-1", dayKey(), wildSlot104(Date.now()));
 const wildSupplyNow104 = () => { st.wild104.supply = wildSupply123(st.wild104.supply); return st.wild104.supply; }; // v123舊檔補滿100清明日鎖
 function supplyRefillCity123(){ const r=supplyCityRefill123(st.wild104.supply); st.wild104.supply=r.supply; save94(); return r; }
@@ -1747,13 +1820,108 @@ function questAdvanceLive123(event,msg){ if(!wild104.quest123) return; const bef
   refreshQuestPoints123();
   if(wild104.quest123.stage===3 && !spawnBeastKing134()) stageGuardian137(); // v141還原v137 staging
   wildHud104(); }
+function spawnBossMinions150(count, around){
+  if(!wild104.open||!wild104.scene||!around||count<=0) return;
+  const keep=wild104.beastMesh;
+  for(let i=0;i<count;i++){
+    const ang=(i+0.5)*Math.PI+(Math.random()-0.5)*0.8;
+    const mx=Math.max(-40,Math.min(40,around.x+Math.cos(ang)*5.5));
+    const mz=Math.max(-44,Math.min(50,around.z+Math.sin(ang)*5.5));
+    const mesh=wildBeastMesh104("land",{x:mx,z:mz});
+    if(mesh) wild104.roam108.push({kind:"land",phase:Math.random()*6.28,mesh,x:mx,z:mz,minion150:true});
+  }
+  wild104.beastMesh=keep;
+}
+function triggerShockwave150(bossPos, radius=6.4, dmg=12){
+  if(!wild104.open||!wild104.scene||!bossPos||wild104.shock150) return;
+  const geo=new THREE.RingGeometry(0.8,radius,36);
+  const mat=new THREE.MeshBasicMaterial({color:0xff3344,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false});
+  const ring=new THREE.Mesh(geo,mat);
+  ring.rotation.x=-Math.PI/2;
+  const y=(wild104.h146?wild104.h146(bossPos.x,bossPos.z):0)+0.16;
+  ring.position.set(bossPos.x,y,bossPos.z);
+  wild104.scene.add(ring);
+  const innerGeo=new THREE.CircleGeometry(0.5,28);
+  const innerMat=new THREE.MeshBasicMaterial({color:0xff6644,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false});
+  const inner=new THREE.Mesh(innerGeo,innerMat);
+  inner.rotation.x=-Math.PI/2; inner.position.set(bossPos.x,y+0.02,bossPos.z);
+  wild104.scene.add(inner);
+  wild104.shock150={x:bossPos.x,z:bossPos.z,radius,dmg,startAt:Date.now(),durMs:1850,ring,inner,geo,mat,innerGeo,innerMat};
+  wild104.msg="⚠️ 大佬震盪波！1.8秒內行開紅圈閃避！";
+  wildHud104();
+}
+function clearShockwave150(){
+  const sw=wild104.shock150; if(!sw) return;
+  sw.ring?.parent?.remove(sw.ring); sw.inner?.parent?.remove(sw.inner);
+  sw.geo?.dispose?.(); sw.mat?.dispose?.(); sw.innerGeo?.dispose?.(); sw.innerMat?.dispose?.();
+  wild104.shock150=null;
+}
+function showStageClearCard150(stageNum, rew, nextStageNum, nextType){
+  const wrap=wild104.wrap149; if(!wrap) return;
+  wrap.querySelector("#wildStageClear150")?.remove();
+  const oreLabel=ORE_GRADES101.find(x=>x.id===rew.oreGrade)?.label||"🪨凡礦";
+  const nextTag=nextType==="boss"?`👑第${nextStageNum}關：巨型大佬戰！`:nextType==="elite"?`⚡第${nextStageNum}關：精英戰！`:`🚩第${nextStageNum}關：普通關`;
+  const el=document.createElement("div"); el.id="wildStageClear150";
+  el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:88;width:min(92vw,400px);background:rgba(10,16,38,.96);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:18px 16px;text-align:center;box-shadow:0 18px 46px rgba(0,0,0,.65)";
+  el.innerHTML=`<div style="font-size:24px;font-weight:900;color:#ffd166">🏆 第 ${stageNum} 關過關！</div>
+    <div style="margin:10px 0;font-size:16px;line-height:1.6">
+      <div>🎒 過關材料：<b>+${rew.carry}</b></div>
+      <div>${oreLabel}：<b>+${rew.oreCount}</b></div>
+      <div>✨ 經驗：<b>+${rew.xp}</b></div>
+      <div style="margin-top:6px;color:#7ee8fa;font-weight:700">下一站 → ${nextTag}</div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:12px">
+      <button id="scNext150" style="flex:1;min-height:52px;border-radius:14px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#10240f;font-size:18px;font-weight:900">下一關 ➡️</button>
+      <button id="scHome150" style="flex:1;min-height:52px;border-radius:14px;border:2px solid #ffd166;background:#7a2f2f;color:#fff;font-size:17px;font-weight:800">🏠 返城結算</button>
+    </div>`;
+  wrap.appendChild(el);
+  el.querySelector("#scNext150").onclick=()=>{
+    el.remove();
+    const curNodeIdx=wild104.node?.index??0;
+    const tRec=getTerrainStage150(wild104.node?.terrain);
+    tRec.cur=nextStageNum; if(nextStageNum>tRec.max) tRec.max=nextStageNum;
+    st.wild104.curStage=tRec.cur; st.wild104.stage=tRec.max; save94();
+    wildDispose104();
+    wildStart104(curNodeIdx, true);
+  };
+  el.querySelector("#scHome150").onclick=()=>{ el.remove(); wildReturn104(); };
+}
+function spawnStageGuardianNow150(){
+  if(!wild104.open||!wild104.hero||wild104.beast) return false;
+  const curS=getTerrainStage150(wild104.node?.terrain).cur;
+  const kinds=wild104.node?.beastKinds||["land"];
+  const kind=stageType150(curS)==="normal"?kinds[0]:"land";
+  const prof=stageBossProfile150(curS,kind,st.advLv101,wild104.node?.tier||1);
+  const bx=wild104.hero.position.x-2.8, bz=wild104.hero.position.z-8.5;
+  const mesh=wildBeastMesh104(kind,{x:bx,z:bz},{king134:prof.type==="boss",bossProfile150:prof});
+  if(!mesh) return false;
+  wild104.beast={kind,label:prof.label,hp:prof.hp,xp:prof.xp,dmg:prof.dmg,king134:prof.type==="boss",bossType150:prof.type,shockwaveDmg150:prof.shockwaveDmg,minions150:prof.minions,biteMs150:prof.biteMs,phase150:1,enraged134:false,nextShock150:Date.now()+8500};
+  wild104.beastHp=wild104.beastMax=prof.hp;
+  wild104.lastBite=Date.now()+2800;
+  wild104.beastMesh=mesh;
+  huntSafeUntil109Set137();
+  if(prof.type==="boss"){
+    setNpc133(`⚠️ 第${curS}關大佬降臨！佢會放紅圈震盪波同召喚小狼，記得拉扯走位！`,"story");
+    wild104.msg=`${prof.label} 現身！血 ${prof.hp}`;
+  } else if(prof.type==="elite"){
+    setNpc133(`⚡ 第${curS}關精英守護獸出現！半血後會狂怒加速。`,"story");
+    wild104.msg=`${prof.label} 現身！血 ${prof.hp}`;
+  } else {
+    wild104.msg=`🐺 守護獸喺你正前方，開槍打低佢！`;
+  }
+  wildHud104();
+  return true;
+}
 function stageGuardian137(){
   if(!wild104.open||!wild104.hero||wild104.beast) return false;
+  const curS=getTerrainStage150(wild104.node?.terrain).cur;
+  // Elite & Boss stages always spawn the proper multi-phase stage guardian directly in view!
+  if(stageType150(curS)!=="normal") return spawnStageGuardianNow150();
   const plan=stage3Staging137(wild104.hero.position, wild104.roam108||[]);
-  if(!plan) return false;
+  if(!plan) return spawnStageGuardianNow150();
   const r137=plan.roam;
   if(plan.move){ r137.x=plan.x; r137.z=plan.z;
-    if(r137.mesh) r137.mesh.position.set(r137.x, r137.mesh.position.y||0, r137.z); }
+    if(r137.mesh) r137.mesh.position.set(r137.x, (wild104.h146?wild104.h146(r137.x,r137.z):0), r137.z); }
   huntSafeUntil109Set137();
   wild104.msg="🐺守護獸喺左前方，行近開槍或者跑甩！";
   return true;
@@ -1764,7 +1932,7 @@ function spawnBeastKing134(){
   if(!beastKingEligible134(st.advLv101,wild104.node?.terrain,st.beastKing134)) return false;
   const stats134=beastKingStats134(st.advLv101,wild104.node.tier);
   clearChat134();
-  wild104.beast={kind:"land",label:"👑獸王·灰毛大狼",hp:stats134.hp,xp:stats134.xp,dmg:stats134.dmg,king134:true,enraged134:false};
+  wild104.beast={kind:"land",label:"👑獸王·灰毛大狼",hp:stats134.hp,xp:stats134.xp,dmg:stats134.dmg,king134:true,enraged134:false,bossType150:"boss",shockwaveDmg150:14,minions150:1,biteMs150:2400,phase150:1,nextShock150:Date.now()+6500};
   wild104.beastHp=wild104.beastMax=stats134.hp;
   wild104.lastBite=Date.now()+2500;
   wildBeastMesh104("land",{x:wild104.hero.position.x-4.2,z:wild104.hero.position.z-1.8},{king134:true});
@@ -1773,18 +1941,31 @@ function spawnBeastKing134(){
   return true;
 }
 function refreshQuestPoints123(){ const stg=questStage123();
+  if(stg===3) wild104.stage3EnterAt150=Date.now();
   for(const pt of wild104.points||[]){ const show=(stg===0&&pt.kind==="clue1")||(stg===1&&pt.kind==="clue2")||
     (stg===2&&pt.kind==="res"&&!pt.done)||(stg===5&&pt.kind==="treasure")||(pt.kind==="camp"&&!pt.done);
     if(pt.mesh)pt.mesh.visible=show&&!pt.done; if(pt.beam)pt.beam.visible=show&&!pt.done; if(pt.crystals)pt.crystals.forEach(c=>c.visible=show); }
-  if(stg===4&&!wild104.mystery108&&!wild104.beast&&wild104.scene){ // v123特別人物保證出現,獸章完成先揭開
+  if(stg===4&&!wild104.mystery108&&!wild104.beast&&wild104.scene){ // v123特別人物保證出現,直接企喺主角前方視野內
     wild104.person132=person132(wild104.node?.terrain,st.helpers101.map(h=>h.name));
-    wild104.mystery108={mesh:wildPersonMesh108(14,-34),phase:1.7};
-    wild104.msg=`🥷遠處${wild104.person132.who}企定望住你，行近到入鏡先俘虜、招攬或者放行，結果會入返城結算。`; } }
+    const px=Math.max(-36,Math.min(36,(wild104.hero?.position.x||0)+3.2));
+    const pz=Math.max(-42,Math.min(44,(wild104.hero?.position.z||0)-8.5));
+    const pm=wildPersonMesh108(px,pz);
+    if(pm){
+      const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.48,8,8,1,true),new THREE.MeshBasicMaterial({color:0x7effc6,transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false}));
+      beacon.position.y=4; pm.add(beacon); pm.add(makeRecruitLabelSprite151("🥷 "+wild104.person132.who));
+    }
+    wild104.mystery108={mesh:pm,phase:1.7};
+    wild104.msg=`🥷${wild104.person132.who}企喺你右前方發光位置，行近就俘虜／招攬！`; } }
 function questTarget123(){ const stg=questStage123(), pts=wild104.quest123?.points||{};
   if(stg===0)return pts.clue1; if(stg===1)return pts.clue2;
   if(stg===2){ const open=(wild104.points||[]).filter(x=>x.kind==="res"&&!x.done);
     if(open.length&&wild104.hero) return open.sort((a,b)=>Math.hypot(a.x-wild104.hero.position.x,a.z-wild104.hero.position.z)-Math.hypot(b.x-wild104.hero.position.x,b.z-wild104.hero.position.z))[0]; return null; }
-  if(stg===3)return null; if(stg===4)return pts.person; if(stg===5)return pts.treasure; return null; }
+  if(stg===3){
+    if(wild104.beastMesh) return {x:wild104.beastMesh.position.x,z:wild104.beastMesh.position.z};
+    const r=(wild104.roam108||[]).filter(x=>x.mesh&&wild104.hero).sort((a,b)=>Math.hypot(a.x-wild104.hero.position.x,a.z-wild104.hero.position.z)-Math.hypot(b.x-wild104.hero.position.x,b.z-wild104.hero.position.z))[0];
+    return r?{x:r.x,z:r.z}:(wild104.hero?{x:wild104.hero.position.x-2.8,z:wild104.hero.position.z-8.5}:null);
+  }
+  if(stg===4)return pts.person; if(stg===5)return pts.treasure; return null; }
 function wildMapHtml104(){
   const nodes = wildNodesNow104(), slot = wildSlot104(Date.now());
   const revealed = st.wild104.scoutSlot===slot ? nodes.length : WILD_VISIBLE104;
@@ -1813,44 +1994,55 @@ function wildFade104(text, sec, done){ // 路程/載入畫面淡入淡出
   setTimeout(()=>{ el.style.opacity="0"; setTimeout(()=>{ el.style.display="none"; done&&done(); },420); }, Math.max(600,sec*1000));
 }
 function wildDispose104(){ cancelAnimationFrame(wild104.raf);
+  clearShockwave150();
   if(wild104.scene){ try{ wild104.scene.environment?.dispose?.(); wild104.scene.environment=null; }catch{} } // v141 dispose環境唔誤殺共用
   if(wild104.vrmCtl){ try{wild104.vrmCtl.dispose?.();}catch{} wild104.vrmCtl=null; }
   if(wild104.scene) dispose131(wild104.scene);
   if(wild104.renderer){ try{wild104.renderer.dispose(); wild104.renderer.forceContextLoss?.();}catch{} wild104.renderer.domElement.remove(); } dispatchEvent(new Event("resize"));
   document.getElementById("wildWrap104")?.remove();
-  wild104={...wild104,open:false,vrmCtl:null,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,busy:false,returning116:false,frozen148:false,err148:0};
+  wild104={...wild104,open:false,vrmCtl:null,npc133:"",npcKind133:"story",npcQueue133:[],npcUntil133:0,lastChat134:0,nextChat134:0,node:null,renderer:null,scene:null,camera:null,hero:null,points:[],beast:null,beastMesh:null,roam108:[],mystery108:null,bonusMystery150:null,shock150:null,stageCleared150:false,busy:false,returning116:false,frozen148:false,err148:0};
   if(wild104.keyHandler){removeEventListener("keydown",wild104.keyHandler);removeEventListener("keyup",wild104.keyHandler);}
   if(wild104.resizeHandler)removeEventListener("resize",wild104.resizeHandler);
   window.__aenoAdvOutside103=false; }
-function wildClearBeast105(){ if(wild104.beastMesh){ wild104.beastMesh.parent?.remove(wild104.beastMesh); dispose131(wild104.beastMesh); wild104.beastMesh=null; } wild104.beast=null; wild104.person132=null; wild104.huntSafeUntil109=Date.now()+HUNT109.cooldownMs; } // v109戰後喘息,下一隻唔即刻接住咬
+function wildClearBeast105(){ clearShockwave150(); if(wild104.beastMesh){ wild104.beastMesh.parent?.remove(wild104.beastMesh); dispose131(wild104.beastMesh); wild104.beastMesh=null; } wild104.beast=null; wild104.person132=null; wild104.huntSafeUntil109=Date.now()+HUNT109.cooldownMs; } // v109戰後喘息,下一隻唔即刻接住咬
 function wildHud104(){
   npcTick133();
   const el=document.getElementById("wildHud104"); if(!el||!wild104.node) return;
   const n=wild104.node, near=wild104.points.find(p=>!p.done && Math.hypot(p.x-wild104.hero.position.x,p.z-wild104.hero.position.z)<3.4);
-  const state109=(wild104.beast?("beast:"+wild104.beast.kind):near?"near":"roam")+":"+questStage123()+":"+(wild104.quest123?.res||0)+":"+wildSupplyNow104().n+":"+(wild104.npc133?"npc":"");
+  const curS150=getTerrainStage150(n.terrain).cur, stType150=stageType150(curS150);
+  const stBadge150=stType150==="boss"?`👑第${curS150}關(大佬)`:stType150==="elite"?`⚡第${curS150}關(精英)`:`🚩第${curS150}關`;
+  const rng151=curGunRange151();
+  const state109=(wild104.beast?("beast:"+wild104.beast.kind+(wild104.beast.bossType150||"")):near?"near":"roam")+":"+questStage123()+":"+(wild104.quest123?.res||0)+":"+wildSupplyNow104().n+":"+(wild104.npc133?"npc":"")+":"+curS150+":"+rng151;
   const sup123=wildSupplyNow104(), tgt123=questTarget123();
-  let dir123="跟獸叫聲行"; if(tgt123&&wild104.hero){ const dx=tgt123[0]!==undefined?tgt123[0]-wild104.hero.position.x:tgt123.x-wild104.hero.position.x;
+  let dir123="守護獸喺附近"; if(tgt123&&wild104.hero){ const dx=tgt123[0]!==undefined?tgt123[0]-wild104.hero.position.x:tgt123.x-wild104.hero.position.x;
     const dz=tgt123[1]!==undefined?tgt123[1]-wild104.hero.position.z:tgt123.z-wild104.hero.position.z;
     const dirs=["北↑","東北↗","東→","東南↘","南↓","西南↙","西←","西北↖"];
-    dir123=`${dirs[Math.round(((Math.atan2(dx,-dz)*180/Math.PI)+360)/45)%8]} 約${Math.round(Math.hypot(dx,dz))}步`; }
-  // v149近獸未入鏡主動方向:唔使撳半透明開槍掣先知獸喺邊;獸入鏡即清舊「未入鏡」訊息,同開槍掣狀態同源
+    dir123=`${dirs[Math.round(((Math.atan2(dx,-dz)*180/Math.PI)+360)/45)%8]} ${Math.round(Math.hypot(dx,dz))}步`; }
+  // v149近獸未入鏡主動方向 + bonus recruit NPC hint
   let nearHint149="";
   if(wild104.hero&&!wild104.beast){
     const roam149=(wild104.roam108||[]).filter(r=>r.mesh).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d)[0];
     const anyInFrame151=(wild104.roam108||[]).some(r=>r.mesh&&frameCheck132(r.mesh,wild104.camera)); // v151有獸入鏡可打就唔再出另一隻未入鏡提示,同開槍掣同源
-    if(roam149&&roam149.d<=14&&!anyInFrame151){
+    if(roam149&&roam149.d<=16&&!anyInFrame151){
       if(frameCheck132(roam149.r.mesh,wild104.camera)){ if((wild104.msg||"").includes("未入鏡")) wild104.msg=""; }
       else nearHint149=` · 👀${BEASTS101[roam149.r.kind]?.label||"🐺野獸"}喺${dirHint132(roam149.r.x-wild104.hero.position.x,roam149.r.z-wild104.hero.position.z)}（未入鏡）`;
+    } else if(wild104.bonusMystery150?.mesh){
+      const bm=wild104.bonusMystery150.mesh;
+      const bd=Math.round(Math.hypot(bm.position.x-wild104.hero.position.x,bm.position.z-wild104.hero.position.z));
+      if(bd<=32) nearHint149=` · 🥷可招攬幫手喺${dirHint132(bm.position.x-wild104.hero.position.x,bm.position.z-wild104.hero.position.z)}`;
     }
   } else if(wild104.beast&&wild104.beastMesh&&frameCheck132(wild104.beastMesh,wild104.camera)&&(wild104.msg||"").includes("未入鏡")) wild104.msg="";
-  const top109=`<b>${n.label}</b> ❤️${Math.max(0,Math.round(adv.hp))} 🎒${st.advCarry101}/${CARRY_CAP101} 🍖${sup123.n}份 Lv.${st.advLv101}<br>🎯${questObjective123(wild104.quest123)} · ${dir123}${nearHint149}`;
+  const top109=`<div style="font-size:15.5px;font-weight:800;line-height:1.45">${stBadge150} <b>${n.label}</b> · 🤝${st.helpers101.length}/${HELPER_CAP101}<br>❤️${Math.max(0,Math.round(adv.hp))} · 🎒${st.advCarry101}/${CARRY_CAP101} · 🍖${sup123.n} · Lv.${st.advLv101} · 🎯射程${rng151}</div><div style="font-size:16px;font-weight:900;color:#ffe699;margin-top:2px">🎯${questObjective123(wild104.quest123)} · ${dir123}${nearHint149}</div>`;
+  const bossPct=wild104.beast&&wild104.beastMax?Math.max(0,Math.min(100,Math.round(wild104.beastHp/wild104.beastMax*100))):0;
+  const phaseTxt=wild104.beast?.phase150===3?"🔥狂暴！":wild104.beast?.phase150===2?"⚡震盪狂怒":"";
+  const bossBarHtml=wild104.beast?`<div id="wildBossBar150" style="margin:4px 0"><div style="display:flex;justify-content:space-between;font-size:15px;font-weight:900"><span>${wild104.beast.label} ${phaseTxt}</span><span>${wild104.beastHp}/${wild104.beastMax}</span></div><div style="position:relative;height:12px;background:#261a22;border-radius:999px;overflow:hidden;border:1.5px solid #ffd166"><div id="wildBossFill150" style="height:100%;width:${bossPct}%;background:${wild104.beast.phase150===3?"linear-gradient(90deg,#ff1f4b,#ff7b00)":wild104.beast.bossType150==="boss"?"linear-gradient(90deg,#ff4d4d,#ffd166)":"#ff884d"};transition:width .18s"></div>${wild104.beast.bossType150==="boss"?`<span style="position:absolute;left:30%;top:0;bottom:0;width:2px;background:#fff"></span><span style="position:absolute;left:65%;top:0;bottom:0;width:2px;background:#fff"></span>`:""}</div></div>`:"";
   {const q=id=>document.getElementById(id),b=wild104.beast;
-   const nearRoam129=wild104.hero?(wild104.roam108||[]).some(r=>r.mesh&&Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)<11&&frameCheck132(r.mesh,wild104.camera)):false;
+   const nearRoam129=wild104.hero?(wild104.roam108||[]).some(r=>r.mesh&&Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)<rng151&&frameCheck132(r.mesh,wild104.camera)):false;
    const beastInFrame132=b?frameCheck132(wild104.beastMesh,wild104.camera):false;
    if(q("wildActShoot112")){q("wildActShoot112").style.opacity=(beastInFrame132||nearRoam129)?"1":".45";q("wildActShoot112").textContent="🔫開槍";q("wildActShoot112").title=(beastInFrame132||nearRoam129)?"":"目標未入鏡，行近啲先開到槍";}
    if(q("wildActCapture112")){q("wildActCapture112").style.opacity=(b?.kind==="mystery"&&beastInFrame132)?"1":".45";q("wildActCapture112").textContent="🤝捕捉";q("wildActCapture112").title="神秘人物入鏡先捕捉到";}
-   if(q("wildActRecruit112")){const person143=b?.kind==="mystery"||!!wild104.mystery108;
-     const inFrame143=b?.kind==="mystery"?beastInFrame132:(wild104.mystery108?frameCheck132(wild104.mystery108.mesh,wild104.camera):false);
+   if(q("wildActRecruit112")){const person143=b?.kind==="mystery"||!!wild104.mystery108||!!wild104.bonusMystery150;
+     const inFrame143=b?.kind==="mystery"?beastInFrame132:(wild104.mystery108?frameCheck132(wild104.mystery108.mesh,wild104.camera):(wild104.bonusMystery150?frameCheck132(wild104.bonusMystery150.mesh,wild104.camera):false));
      const pay143=recruitPay143(st.advCarry101,st.materials);
      q("wildActRecruit112").style.opacity=(person143&&inFrame143&&pay143.ok)?"1":".45";
      q("wildActRecruit112").textContent=recruitLabel143(st.advCarry101,st.materials);
@@ -1860,24 +2052,26 @@ function wildHud104(){
     el.querySelector("#wildHudTop109").innerHTML=top109;
     const m=el.querySelector("#wildHudMsg109"); if(m)m.textContent=wild104.msg||"";
     const npcEl133=el.querySelector("#wildNpc133"); if(npcEl133){npcEl133.textContent=wild104.npc133?wild104.npc133+"  ▶":"";npcEl133.style.display=wild104.npc133?"block":"none";}
-    const b=el.querySelector("#wildHudBeast109"); if(b&&wild104.beast)b.textContent=`${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} `;
+    const bEl=el.querySelector("#wildHudBeast109"); if(bEl&&wild104.beast)bEl.textContent=`${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} `;
+    const fill=el.querySelector("#wildBossFill150"); if(fill&&wild104.beast){ fill.style.width=`${bossPct}%`; if(wild104.beast.phase150===3) fill.style.background="linear-gradient(90deg,#ff1f4b,#ff7b00)"; }
     return;
   }
   el.dataset.state109=state109;
-  el.innerHTML=`<span id="wildHudTop109">${top109}</span><br>`+
-    `<span id="wildHudMsg109" style="color:#ffd166">${wild104.msg||""}</span><br>`+
+  const summonBtn=questStage123()===3&&!wild104.beast?`<button id="wildSummonBoss150" style="background:#7a2e9e;font-size:16px;padding:8px 14px;min-height:42px;border-radius:12px;border:2px solid #ffd166;color:#fff;font-weight:900">⚔️ ${stType150==="boss"?"直衝大佬！":stType150==="elite"?"召喚精英獸！":"召喚守護獸！"}</button>`:"";
+  el.innerHTML=`<span id="wildHudTop109">${top109}</span>`+
+    `<div id="wildHudMsg109" style="color:#ffd166;font-size:15px;font-weight:700;margin-top:2px">${wild104.msg||""}</div>`+
     `<div id="wildNpc133" style="display:${wild104.npc133?"block":"none"};background:rgba(255,248,230,.96);color:#26324a;border:2px solid #ffd166;border-radius:12px;padding:7px 10px;margin:4px 0;font-size:16px;line-height:1.45;font-weight:700;text-align:left">${wild104.npc133?wild104.npc133+"  ▶":""}</div>`+
-    (wild104.beast?`<span id="wildHudBeast109">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104">🔫開槍</button>`+
+    (wild104.beast?`${bossBarHtml}<span id="wildHudBeast109" style="display:none">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104">🔫開槍</button>`+
       (wild104.beast.kind==="mystery"?`<button id="wildRecruit108">🍖請食${recruitLabel143(st.advCarry101,st.materials).slice(2)}</button><button id="wildFlee104">放佢走</button>`:`<button id="wildFlee104">🏃逃走(跌一半負重)</button>`)
-      : near?`行到目標點自動處理緊… 返程撳右下🏠`
-      : `搖桿跟🎯目標行，隨時可返城唔卡死`);
+      : (summonBtn || (near?`<div style="font-size:14.5px;color:#b8ffe0">行到目標點自動處理緊…</div>`:`<div style="font-size:14px;color:#d6e6ff">搖桿跟🎯行，隨時可返城</div>`)));
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onpointerdown=ev=>{ev.preventDefault();fn();};};
   on("#wildShoot104",wildShoot104);
+  on("#wildSummonBoss150",()=>spawnStageGuardianNow150());
   on("#wildRecruit108",wildRecruit108);
   on("#wildFlee104",()=>{ if(wild104.beast?.kind==="mystery"){ const who144=wild104.person132?.who||"特別人物"; wildClearBeast105(); questAdvanceLive123("personRelease","放咗"+who144+"走，佢記住你冇落手，之後可能送情報。"); return; } // v144放走都帶名
     heroPose117("flee",420); const drop=fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
     const wasKing134=!!wild104.beast?.king134;
-    wildClearBeast105(); questAdvanceLive123("beastFlee",wasKing134?`🏃跑甩獸王，跌負重${drop}；未算擊敗，下次入原始森林再戰。`:`🏃跑甩守護獸，跌負重${drop}，劇情照推進，唔使硬打。`); });
+    wildClearBeast105(); questAdvanceLive123("beastFlee",wasKing134?`🏃跑甩獸王，跌負重${drop}；未算擊敗，下次再戰。`:`🏃跑甩守護獸，跌負重${drop}，劇情照推進，唔使硬打。`); });
   on("#wildHome104",wildReturn104);
   on("#wildNpc133",npcNext133);
 }
@@ -1934,9 +2128,15 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
   if(kind==="land"){ const ctl131=landBeast131(terrain,"wild");
     if(ctl131){ const g=new THREE.Group(); g.add(ctl131.object);
       beastPlate131(g,kind,opt134?.king134?"👑獸王":null); beastShadow131(g);
-      if(opt134?.king134){
+      if(opt134?.bossProfile150){
+        g.scale.setScalar(opt134.bossProfile150.scale);
+        if(opt134.bossProfile150.type==="boss"&&ctl131.material) ctl131.material.color.setHex(0xc8cede);
+        else if(opt134.bossProfile150.type==="elite"&&ctl131.material) ctl131.material.color.setHex(0xd4c298);
+      } else if(opt134?.king134){
         g.scale.setScalar(BEAST_KING134.scale);
         if(ctl131.material) ctl131.material.color.setHex(0xcfd6e4);
+      }
+      if(opt134?.king134||opt134?.bossProfile150?.type==="boss"){
         const plate134=g.children.find(x134=>x134.isSprite);
         if(plate134){ plate134.position.y=1.55; plate134.scale.set(1.15,0.29,1); }
       { const crown135=new THREE.Group(); const gold135=toonMaterial(0xffd166);
@@ -1945,7 +2145,7 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
         crown135.scale.setScalar(0.55); crown135.position.set(0,1.38,0.4); crown135.name="kingCrown135"; g.add(crown135); }
       }
       g.userData.ctl83=ctl131; g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
-      g.userData.baseScale117=opt134?.king134?BEAST_KING134.scale:1; g.userData.spawn117=Date.now();
+      g.userData.baseScale117=opt134?.bossProfile150?opt134.bossProfile150.scale:(opt134?.king134?BEAST_KING134.scale:1); g.userData.spawn117=Date.now();
       g.position.set(at?at.x:hero.position.x+2.5,(wild104.h146?wild104.h146(at?at.x:hero.position.x+2.5,at?at.z:hero.position.z-4.5):0),at?at.z:hero.position.z-4.5);
       g.name="wildBeast104"; sc.add(g); wild104.beastMesh=g; return g; } }
   if(kind==="sea"||kind==="bird"){
@@ -2013,17 +2213,39 @@ function wildCaptureBtn112(){ if(wild104.beast?.kind!=="mystery"){wild104.msg="�
 function heroPose117(type,ms){ if(wild104.hero)wild104.hero.userData.pose117={type,start117:Date.now(),until:Date.now()+ms}; } // v117主角姿態,到期回正唔累積
 function resolveWildHit149(dmg,sourceLabel=""){
   if(!wild104.beast) return true;
-  if(wild104.beast.king134&&wild104.beastHp>0&&wild104.beastHp<=wild104.beastMax/2&&!wild104.beast.enraged134){
-    wild104.beast.enraged134=true;
-    wild104.beast.dmg+=3;
-    if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xe8b4b8);
-    setNpc133(BEAST_KING134.lines.enrage,"story");
+  const b=wild104.beast;
+  // Multi-phase Boss / Elite mechanics
+  if(b.bossType150==="boss"||b.king134){
+    const pct=wild104.beastHp/Math.max(1,wild104.beastMax);
+    if(pct<=0.65 && (b.phase150||1)<2){
+      b.phase150=2; b.enraged134=true;
+      b.dmg+=1;
+      if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xf2b89b);
+      if(b.minions150>0 && wild104.beastMesh) spawnBossMinions150(b.minions150, wild104.beastMesh.position);
+      if(wild104.beastMesh) triggerShockwave150(wild104.beastMesh.position, 5.8, b.shockwaveDmg150||8);
+      setNpc133(`⚡ 大佬進入第2階段！召喚小狼並釋放震盪波，記得走位！`,"story");
+    }
+    if(pct<=0.30 && (b.phase150||1)<3){
+      b.phase150=3; b.enraged134=true;
+      b.dmg+=2; b.biteMs150=Math.max(2200,(b.biteMs150||2800)-400);
+      if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xff5252);
+      if(wild104.beastMesh) triggerShockwave150(wild104.beastMesh.position, 6.4, (b.shockwaveDmg150||8)+2);
+      setNpc133(`🔥 大佬狂暴！攻擊同速度提升，快集火！`,"story");
+    }
+  } else if(b.bossType150==="elite" && wild104.beastHp>0 && wild104.beastHp<=wild104.beastMax/2 && !b.enraged134){
+    b.enraged134=true; b.phase150=2; b.dmg+=1;
+    if(wild104.beastMesh?.userData?.ctl83?.material) wild104.beastMesh.userData.ctl83.material.color.setHex(0xf0b27a);
+    if(wild104.beastMesh) triggerShockwave150(wild104.beastMesh.position, 4.8, b.shockwaveDmg150||6);
+    setNpc133(`⚡ 精英獸狂怒！半血後咬得更快！`,"story");
   }
-  if(wild104.beast.kind==="mystery" && captureReady101(wild104.beastHp,wild104.beastMax)){
+  if(b.kind==="mystery" && captureReady101(wild104.beastHp,wild104.beastMax)){
     wildCapture108("俘虜"); return true;
   }
-  if(wild104.beastHp<=0){ const b=wild104.beast;
-    if(b.king134){
+  if(wild104.beastHp<=0){
+    const tRec150=getTerrainStage150(wild104.node?.terrain);
+    const curS150=tRec150.cur;
+    const isStoryGuardian=questStage123()===3 || !!b.bossType150;
+    if(b.king134 && !b.bossType150){
       st.beastKing134.defeated=true;
       const split134=kingRewardSplit134(BEAST_KING134.reward,st.advCarry101,st.pendingCarry110);
       st.advCarry101+=split134.toCarry;
@@ -2036,8 +2258,30 @@ function resolveWildHit149(dmg,sourceLabel=""){
       wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return true;
     }
     const prey=PREY101[b.kind]||"獵物"; st.prey101.push(prey);
-    const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take; save94();
-    const killMsg=`${sourceLabel?sourceLabel+"補刀":""}擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
+    const take=Math.min(4+wild104.node.tier,CARRY_CAP101-st.advCarry101); st.advCarry101+=take;
+    let killMsg=`${sourceLabel?sourceLabel+"補刀":""}擊倒${b.label}！${prey}+1 🎒+${take} · ${advXp(b.xp+wild104.node.tier*2,"遠征狩獵")}`;
+    // If stage guardian/elite/boss killed, award escalating stage reward & unlock next stage FOR THIS TERRAIN ONLY!
+    if(isStoryGuardian && !wild104.stageCleared150){
+      wild104.stageCleared150=true;
+      const rew=stageReward150(curS150, Math.random());
+      const addCarry=Math.min(rew.carry, Math.max(0, CARRY_CAP101-st.advCarry101));
+      st.advCarry101+=addCarry;
+      st.ores101[rew.oreGrade]=(st.ores101[rew.oreGrade]||0)+rew.oreCount;
+      advXp(rew.xp,`第${curS150}關過關`);
+      const nextS=curS150+1;
+      tRec150.cur=nextS;
+      if(nextS>tRec150.max) tRec150.max=nextS;
+      st.wild104.stage=tRec150.max;
+      st.wild104.curStage=tRec150.cur;
+      save94();
+      const oreLbl=ORE_GRADES101.find(x=>x.id===rew.oreGrade)?.label||"🪨凡礦";
+      killMsg=`🏆${wild104.node?.label||""} 第${curS150}關過關！${oreLbl}+${rew.oreCount} 🎒+${addCarry} ✨經驗+${rew.xp}`;
+      wildClearBeast105();
+      questAdvanceLive123("beastKill",killMsg);
+      showStageClearCard150(curS150, rew, nextS, stageType150(nextS));
+      return true;
+    }
+    save94();
     wildClearBeast105(); questAdvanceLive123("beastKill",killMsg); return true;
   }
   wild104.msg=`${sourceLabel||"射中"}-${dmg}，獸血${wild104.beastHp}`;
@@ -2046,10 +2290,11 @@ function resolveWildHit149(dmg,sourceLabel=""){
 }
 function wildShoot104(){ if(wild104.returning116){wild104.msg="🏠返程中，已脫離戰鬥";wildHud104();return;}
   if(!wild104.beast){
+    const rng151=curGunRange151();
     const allRoam132=(wild104.roam108||[]).filter(r=>r.mesh&&wild104.hero).map(r=>({r,d:Math.hypot(r.x-wild104.hero.position.x,r.z-wild104.hero.position.z)})).sort((a,b)=>a.d-b.d);
-    const cand129=allRoam132.find(c132=>c132.d<11&&frameCheck132(c132.r.mesh,wild104.camera));
+    const cand129=allRoam132.find(c132=>c132.d<rng151&&frameCheck132(c132.r.mesh,wild104.camera));
     if(!cand129){ const near132=allRoam132[0];
-      wild104.msg=near132&&near132.d<11?frameHint132(wild104.hero,near132.r.mesh.position,BEASTS101[near132.r.kind]?.label||"獸"):"🔫附近冇獸，行近啲先開到槍";wildHud104();return;}
+      wild104.msg=near132&&near132.d<rng151?frameHint132(wild104.hero,near132.r.mesh.position,BEASTS101[near132.r.kind]?.label||"獸"):`🔫目標超出射程(${rng151}步)，行近啲或用晶石加長射程`;wildHud104();return;}
     const r129=cand129.r;
     wild104.beast={kind:r129.kind,...BEASTS101[r129.kind]};
     wild104.beastHp=wild104.beastMax=wild104.beast.hp+Math.floor((st.advLv101-1)*4)+(wild104.node?.tier||0)*2;
@@ -2102,17 +2347,21 @@ function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫�
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
     wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠狩獵返城結算：${questDone123?"完整劇情完成（線索→資源→守護獸→特別人物→寶藏）":"中途返城，進度唔懲罰"}，自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · 補給返城即補滿100份 · ${advXp(6,"遠征返城")}`); }); }
-function wildStart104(index){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
+function wildStart104(index, continueStage=false){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
-  const waitS=advRecoverCheck();
-  if(waitS>0||adv.hp<100){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🩹受傷回血中，仲要約${waitS}秒滿血先出城`);
+  if(continueStage){ adv.hp=100; st.advHp101=100; save94(); }
+  const waitS=continueStage?0:advRecoverCheck();
+  if(!continueStage && (waitS>0||adv.hp<100)){ wild104.busy=false; panel.style.display="block"; tab94="adv"; huntToast116(`🩹受傷回血中，仲要約${waitS}秒滿血先出城`);
     render(`🩹受傷未100%復原，休息約${waitS}秒先再遠征`); return; }
   const deliverNote110=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"");
   if(deliverNote110) wild104.deliverMsg110=deliverNote110; // 撳狩獵已交貨嗰次訊息唔俾第二次空交貨覆蓋
   const refill123=supplyRefillCity123(); // v123入場唔收入場券唔限次,城內補滿100份
   if(refill123.granted>0) wild104.deliverMsg110=(wild104.deliverMsg110||"")+`🎒城內補給補滿100份（乾糧+藥水+箭矢，唔使等明日）。`;
   panel.style.display="none"; window.__aenoAdvOutside103=true;
-  wildFade104(`🧭出發去${n.label}（距離${n.tier}，補給100份，入場唔限次）…`, n.travelSec, ()=>{try{wildScene104(n);}catch(e){document.getElementById("wildWrap104")?.remove();wild104.open=false;wild104.busy=false;panel.style.display="block";render("⚠️野外載入失敗，已返主場景");}}); }
+  const tRec150=getTerrainStage150(n.terrain);
+  const curS=tRec150.cur, nextB=nextBossStage150(curS);
+  st.wild104.curStage=tRec150.cur; st.wild104.stage=tRec150.max; save94();
+  wildFade104(`${n.label} 第${curS}關 出發（下個大佬：第${nextB}關）…`, continueStage?1.0:n.travelSec, ()=>{try{wildScene104(n);}catch(e){document.getElementById("wildWrap104")?.remove();wild104.open=false;wild104.busy=false;panel.style.display="block";render("⚠️野外載入失敗，已返主場景");}}); }
 function wildHunt108(){ // v108一撳狩獵:系統隨機揀地點直接帶主角入場,唔使開地圖清單
   if(wild104.open) return;
   const huntDelivered110=autoDeliver110("hunt110"); // v111受傷都先卸貨入倉庫,唔卡負重
@@ -2154,22 +2403,56 @@ function huntPick125(){ // v125 Peter:入小遊戲先揀去邊個,2x2四卡兩�
   const nodes=wildNodesNow104(), sup=wildSupplyNow104();
   const today=dayKey(); if(st.story125.visitDay!==today){st.story125.visitDay=today;st.story125.visits={};}
   const cards=[["river","🌊河邊"],["sea","🏖️海邊"],["mountain","⛰️山礦"],["forest","🌲森林"]];
+  const gunLv151=Math.max(0,Math.floor(st.wild104?.gunRangeLv)||0);
+  const gunRng151=gunRangeForLv151(gunLv151);
+  const nextRngCost151=gunLv151<GUN_RANGE_MAX_LV151?GUN_RANGE_COSTS151[gunLv151]:null;
+  const nextRngOreLbl151=nextRngCost151?(ORE_GRADES101.find(x=>x.id===nextRngCost151.grade)?.label||nextRngCost151.grade):"";
+  const nextRngHave151=nextRngCost151?(st.ores101?.[nextRngCost151.grade]||0):0;
+  const canUpRng151=!!(nextRngCost151&&nextRngHave151>=nextRngCost151.need);
   const el=document.createElement("div"); el.id="wildPick113";
   el.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:min(94vw,440px);max-height:86dvh;overflow:auto;background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:14px;text-align:center;box-sizing:border-box";
   el.innerHTML=`<h3 style="margin:4px;color:#ffd166;font-size:22px">🧭想去邊度狩獵？</h3>
-   <div style="font-size:16px;margin-bottom:8px">撳一張卡即刻出發 · 補給${sup.n}/100份 · ❤️${Math.round(adv.hp)}/100</div>
+   <div style="font-size:14px;margin:4px 0 8px;color:#cde8ff">每張圖獨立關卡 · 每3關精英 · 每5關巨型大佬 · 🤝幫手${st.helpers101.length}/${HELPER_CAP101} · 補給${sup.n}/100 · ❤️${Math.round(adv.hp)}/100</div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(126,232,250,.12);border:1.5px solid #7ee8fa;border-radius:12px;padding:7px 10px;margin-bottom:8px;font-size:14px">
+     <span>🎯槍射程 <b>Lv.${gunLv151}/${GUN_RANGE_MAX_LV151}</b> (${gunRng151}步)</span>
+     <button id="pickUpRange151" ${canUpRng151?"":"disabled"} style="min-height:36px;padding:5px 10px;border-radius:10px;border:none;background:${canUpRng151?"linear-gradient(92deg,#46e6a0,#ffd76a)":"rgba(255,255,255,.18)"};color:${canUpRng151?"#10240f":"#cbd5e1"};font-weight:800;font-size:13px">${nextRngCost151?`💎+射程(${nextRngOreLbl151}×${nextRngCost151.need})`:"已頂級"}</button>
+   </div>
    ${deliverNote125?`<div style="font-size:15px;color:#ffd166;margin-bottom:8px">${deliverNote125}</div>`:""}
    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">`+
    cards.map(([id,label])=>{ const n=nodes.find(x=>x.terrain===id);
-     const risk=!n?"—":n.tier<=2?"低":n.tier===3?"中":"高";
+     const tRec=getTerrainStage150(id), tType=stageType150(tRec.cur);
+     const sBadge=`${tType==="boss"?"👑":tType==="elite"?"⚡":"🚩"}第${tRec.cur}/${tRec.max}關`;
      const last=st.story125.lastDest===id;
-     return `<button data-dest125="${id}" style="min-width:0;box-sizing:border-box;overflow-wrap:anywhere;min-height:140px;padding:12px 8px;font-size:17px;line-height:1.45;border-radius:16px;background:${last?"#7a3a12":"#a83a12"};color:#fff;border:${last?"4px":"2px"} solid #ffd166;text-align:center">
-      <b style="font-size:21px">${label}</b>${last?" ⭐上次":""}<br>👤${DEST125[id].resident}<br>🎒${n?n.res:""}<br>🐾${(DESTS101.find(d=>d.id===id)?.beastKinds||[]).map(k=>BEASTS101[k].label).join("＋")}<br>⚠️風險${risk} · 今日去過${st.story125.visits[id]||0}次</button>`; }).join("")+
+     return `<div style="min-width:0;box-sizing:border-box;background:${last?"#7a3a12":"#4a2a1e"};border:${last?"3px":"2px"} solid #ffd166;border-radius:16px;padding:8px 6px;display:flex;flex-direction:column;gap:5px">
+       <button data-dest125="${id}" style="min-width:0;width:100%;box-sizing:border-box;overflow-wrap:anywhere;min-height:92px;padding:8px 4px;font-size:15.5px;line-height:1.4;border-radius:12px;background:#a83a12;color:#fff;border:1.5px solid #ffd166;text-align:center">
+         <b style="font-size:19px">${label}</b>${last?" ⭐":""}<br><span style="color:#ffe699;font-weight:900" data-sbadge150="${id}">${sBadge}</span><br>🎒${n?n.res:""}<br>🐾${(DESTS101.find(d=>d.id===id)?.beastKinds||[]).map(k=>BEASTS101[k].label).join("+")}
+       </button>
+       <div style="display:flex;align-items:center;justify-content:center;gap:6px">
+         <button data-sprev150="${id}" style="min-width:36px;min-height:32px;border-radius:8px;background:#26324d;color:#fff;border:1px solid #ffd166;font-size:15px">◀</button>
+         <span style="font-size:13px;color:#dbeafe" data-slbl150="${id}">關${tRec.cur}</span>
+         <button data-snext150="${id}" style="min-width:36px;min-height:32px;border-radius:8px;background:#26324d;color:#fff;border:1px solid #ffd166;font-size:15px">▶</button>
+       </div>
+     </div>`; }).join("")+
    `</div>
    <button id="pickRandom125" style="display:block;width:100%;margin:12px 0 8px;padding:14px;font-size:18px;font-weight:800;border-radius:14px;background:#2a3f7d;color:#fff;border:2px solid #7aa2ff">🎲隨機去一個</button>
    <button id="pickCancel113" style="display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;border-radius:14px">取消，留喺城</button>`;
   document.body.appendChild(el);
-  // v125唔用GSAP pop:clearProps會清走translate(-50%,-50%)置中,面板移出畫面撳唔到卡
+  const refreshCardStage=id=>{
+    const r=getTerrainStage150(id), t=stageType150(r.cur);
+    const bEl=el.querySelector(`[data-sbadge150="${id}"]`);
+    if(bEl) bEl.textContent=`${t==="boss"?"👑":t==="elite"?"⚡":"🚩"}第${r.cur}/${r.max}關`;
+    const lEl=el.querySelector(`[data-slbl150="${id}"]`);
+    if(lEl) lEl.textContent=`關${r.cur}`;
+  };
+  el.querySelectorAll("[data-sprev150]").forEach(b=>b.onclick=()=>{ const id=b.dataset.sprev150, r=getTerrainStage150(id); if(r.cur>1){ r.cur--; save94(); refreshCardStage(id); } });
+  el.querySelectorAll("[data-snext150]").forEach(b=>b.onclick=()=>{ const id=b.dataset.snext150, r=getTerrainStage150(id); if(r.cur<r.max){ r.cur++; save94(); refreshCardStage(id); } });
+  el.querySelector("#pickUpRange151")?.addEventListener("click",()=>{
+    const r=upgradeGunRange151(st.ores101,st.wild104.gunRangeLv||0);
+    if(!r.ok){ huntToast116("💎"+r.reason); return; }
+    st.ores101=r.ores; st.wild104.gunRangeLv=r.lv; save94();
+    huntToast116(`🎯槍射程升到 Lv.${r.lv}（${r.range}步）！`);
+    el.remove(); huntPick125();
+  });
   el.querySelectorAll("[data-dest125]").forEach(b=>b.onclick=()=>{ const n=nodes.find(x=>x.terrain===b.dataset.dest125);
     el.remove(); if(!n){ huntToast116("🏹呢個地點暫時去唔到，揀第二個"); return; }
     if(adv.phase!=="idle"){ adv.phase="idle"; adv.beast=null; advClearBeast(); advClearPoints107(); adv.msg=""; advHudRender(); }
@@ -2400,24 +2683,39 @@ btnHunt108.onclick=huntPick125; // v125撳狩獵先揀目的地四卡
 function farLayer142(scene,terrain,rnd){
   const g=new THREE.Group(); g.name="farLayer142";
   if(terrain==="sea"){
-    for(const sd of[-1,1]){ const hill=new THREE.Mesh(new THREE.SphereGeometry(16+rnd()*7,18,10),
-      new THREE.MeshStandardMaterial({color:sd<0?0x3d7a86:0x4a8a7a,roughness:1}));
-      hill.scale.set(1.25,0.30+rnd()*0.10,0.62); hill.position.set(sd*(40+rnd()*8),-0.6,-50-rnd()*8); g.add(hill); }
+    for(const [ix,iz,iw,ih,id] of [[-46,-58,34,11,18],[44,-54,30,9,16],[8,-72,42,13,22]]){
+      const isl=makeRidge146(iw,ih,id,Math.floor(rnd()*900)+1,false,{base:0xcbb481,mid:0x4b8f64,high:0x2e6b4f,band:0x6e8575,snow:0xffffff});
+      isl.position.set(ix,ih*0.30-1.1,iz); isl.rotation.y=(rnd()-0.5)*0.5; g.add(isl);
+      const foam=new THREE.Mesh(new THREE.RingGeometry(iw*0.42,iw*0.50,24),new THREE.MeshBasicMaterial({color:0xd8f6ff,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false}));
+      foam.rotation.x=-Math.PI/2; foam.position.set(ix,0.12,iz); foam.scale.set(1,id/iw,1); g.add(foam);
+    }
   } else if(terrain!=="mountain"&&terrain!=="volcano"){
-    const cols={forest:[0x1d5233,0x2a6b42,0x3a7d52],river:[0x2a6b4a,0x3a7d58,0x4d8f66],
-      snow:[0x5a7d9a,0x7193b4,0x8fb0cc],grass:[0x3a7d44,0x4d8f52,0x63a55e],desert:[0xc9a15a,0xdcb36a,0xe8c47a]}[terrain]||[0x2a6b42,0x3a7d52,0x4d8f66];
-    const n=64, dummy=new THREE.Object3D();
-    const geo=terrain==="desert"?new THREE.SphereGeometry(1,12,8):new THREE.ConeGeometry(1,1,7);
-    const inst=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:1}),n);
-    for(let i=0;i<n;i++){ const t=i/(n-1), x=-58+t*116+(rnd()-0.5)*3;
-      const z=-58-Math.abs(t-0.5)*18-rnd()*8, h=terrain==="desert"?3+rnd()*3.5:4+rnd()*8; // v142遠景推遠縮細霧化
-      dummy.position.set(x,h*0.36,z);
-      dummy.scale.set(1.9+rnd()*1.9,h,1.9+rnd()*1.7);
-      dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix();
-      inst.setMatrixAt(i,dummy.matrix);
-      inst.setColorAt(i,new THREE.Color(cols[i%3])); }
-    if(inst.instanceColor) inst.instanceColor.needsUpdate=true;
-    g.add(inst);
+    const palMap={
+      forest:{base:0x1d5233,mid:0x2a6b42,high:0x3f8556,band:0x235c3b,snow:0xffffff},
+      river:{base:0x2a6b4a,mid:0x3d8259,high:0x589a6e,band:0x769478,snow:0xffffff},
+      snow:{base:0x5e7d9a,mid:0x86a3bf,high:0xb9cee3,band:0x738ea8,snow:0xf5f9ff},
+      grass:{base:0x3a7d44,mid:0x529656,high:0x72b068,band:0x8fa864,snow:0xffffff},
+      desert:{base:0xc9a15a,mid:0xdcb36a,high:0xe8c47a,band:0xb88f4c,snow:0xfff1d6}
+    };
+    const P=palMap[terrain]||palMap.forest;
+    for(let i=0;i<5;i++){
+      const w=34+rnd()*14, h=terrain==="desert"?7+rnd()*4:12+rnd()*7;
+      const r=makeRidge146(w,h,16+rnd()*6,400+i*29,terrain==="snow",P);
+      r.position.set(-56+i*28,h*0.28-1.4,-64-Math.abs(i-2)*7);
+      r.rotation.y=(rnd()-0.5)*0.3; g.add(r);
+    }
+    if(terrain!=="desert"){
+      const n=42, dummy=new THREE.Object3D();
+      const inst=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({roughness:0.95}),n);
+      for(let i=0;i<n;i++){
+        const t=i/(n-1), x=-56+t*112+(rnd()-0.5)*3, z=-52-Math.abs(t-0.5)*14-rnd()*6;
+        const sc=2.2+rnd()*2.2;
+        dummy.position.set(x,sc*0.58,z); dummy.scale.set(sc*1.15,sc*0.92,sc); dummy.rotation.set(0,rnd()*6.28,0); dummy.updateMatrix();
+        inst.setMatrixAt(i,dummy.matrix); inst.setColorAt(i,new THREE.Color(i%2?P.base:P.mid));
+      }
+      if(inst.instanceColor) inst.instanceColor.needsUpdate=true;
+      g.add(inst);
+    }
   }
   scene.add(g); return g;
 }
@@ -2495,13 +2793,13 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const T=WILD_TERRAINS104[n.terrain];
   const wrap=document.createElement("div"); wrap.id="wildWrap104";
   wrap.style.cssText="position:fixed;inset:0;z-index:70;background:#000";
-  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(8px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.82);color:#fff;border:2px solid #ffd166;border-radius:14px;padding:7px 10px;font-size:14px;line-height:1.4;text-align:center;max-width:94vw;width:min(94vw,430px);max-height:30dvh;overflow:auto;box-sizing:border-box"></div>
-  <div id="wildJoy104" style="position:fixed;left:24px;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:72;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.5);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.55);transform:translate(-50%,-50%)"></div></div>
-  <div id="wildActions112" style="position:fixed;right:10px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:120px 120px;gap:8px">
+  wrap.innerHTML=`<div id="wildHud104" style="position:fixed;left:0;right:0;margin:0 auto;top:calc(8px + env(safe-area-inset-top,0px));z-index:72;background:rgba(10,16,36,.88);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:9px 12px;font-size:15.5px;line-height:1.45;text-align:center;max-width:96vw;width:min(96vw,444px);max-height:36dvh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,.45)"></div>
+  <div id="wildJoy104" style="position:fixed;left:80px;bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.16);border:2.5px solid rgba(255,255,255,.65);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.72);transform:translate(-50%,-50%)"></div></div>
+  <div id="wildActions112" style="position:fixed;right:10px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:120px 120px;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>
   <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button></div>
-  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;box-sizing:border-box;width:100%;min-height:52px;font-size:17px;line-height:1.35;font-weight:800;padding:10px 4px;white-space:nowrap;overflow:hidden}#wildActRecruit112{font-size:15px;letter-spacing:-.5px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}@media (max-height:500px){#wildJoy104{width:96px!important;height:96px!important;left:28px!important;bottom:36px!important}#wildActions112{bottom:36px!important}#wildActions112 button{min-height:44px;padding:6px 4px}}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:48px;font-size:clamp(18px,5vw,21px);line-height:1.55;font-weight:800;padding:14px 18px}</style>`;
-  document.body.appendChild(wrap); // v148搖桿112px左34底56(右緣146)+行動掣108x2+8右10(左緣156@390寬),隔10px零重疊,向中向上,手遊慣例左搖桿右掣
+  <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;box-sizing:border-box;width:100%;min-height:52px;font-size:17px;line-height:1.35;font-weight:800;padding:10px 4px;white-space:nowrap;overflow:hidden}#wildActRecruit112{font-size:15px;letter-spacing:-.5px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}@media (max-height:500px){#wildJoy104{width:96px!important;height:96px!important;left:64px!important;bottom:52px!important}#wildActions112{bottom:36px!important}#wildActions112 button{min-height:44px;padding:6px 4px}}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:46px;font-size:clamp(16px,4.5vw,19px);line-height:1.4;font-weight:800}</style>`;
+  document.body.appendChild(wrap); // 搖桿移向中間(left:80px,bottom:152px)，避開底掣同側邊
   const softGl137=isSoftwareGl141(); // v141軟件降級：關影/pixel1，唔換走天空水面
   const env141=envPreset141(n.terrain); // v141逐地形明亮日間色板（forest/mountain/desert/volcano/snow/grass補齊）
   const renderer=new THREE.WebGLRenderer({antialias:!softGl137,powerPreference:"high-performance"});
@@ -2625,10 +2923,10 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     for(let i=0;i<26;i++){ const sd=i%2?1:-1;
       const cry=new THREE.Mesh(new THREE.OctahedronGeometry(0.16+rnd()*0.17),toonMaterial(0xb07fe8));
       cry.position.set(sd*(4.5+rnd()*15),0.14,-9+rnd()*20); cry.rotation.y=rnd()*3; scene.add(cry); } // v142紫礦細粒嵌入地面
-    const cave126=new THREE.Mesh(new THREE.CircleGeometry(3.2,20),new THREE.MeshBasicMaterial({color:0x120d0a}));
-    cave126.position.set(-28,2.4,-14); cave126.scale.setScalar(0.8); scene.add(cave126); // v143洞口移離任務路，唔好企喺鏡頭同主角之間成塊黑牆
-    const arch126=new THREE.Mesh(new THREE.TorusGeometry(3.3,0.45,8,20,Math.PI),toonMaterial(0x7a4a2b));
-    arch126.position.copy(cave126.position); scene.add(outlined112(arch126,1.04));
+    const cave126=new THREE.Mesh(new THREE.CircleGeometry(2.4,20),new THREE.MeshBasicMaterial({color:0x1b1614}));
+    cave126.position.set(-46,2.1,-66); cave126.rotation.y=0.35; scene.add(cave126); // Move cave far to distant mountain landmark so it never blocks camera
+    const arch126=new THREE.Mesh(new THREE.TorusGeometry(2.5,0.34,8,20,Math.PI),toonMaterial(0x6b6058));
+    arch126.position.copy(cave126.position); arch126.rotation.y=0.35; scene.add(outlined112(arch126,1.03));
   }
   if(n.terrain==="snow"){ for(let i=0;i<18;i++){ const a=rnd()*6.28,r=10+rnd()*44;
       flat(new THREE.CircleGeometry(1+rnd()*2.4,14),0xbfe4ff,Math.cos(a)*r,Math.sin(a)*r,0.07); } }
@@ -2724,7 +3022,20 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const spawn108=huntSpawn108(n,st.wild104.used[n.id]||0);
   const frontBeast113=[[-3.5,-24],[4,-28],[-8,-30],[8,-26],[0,-33]]; // v123守護獸深處遊走,唔入場貼身
   const roam108=spawn108.beasts.map((b,i)=>({kind:b.kind,phase:b.phase,mesh:null,x:frontBeast113[i%5][0],z:frontBeast113[i%5][1]})); // v113獸入鏡行走(距主角11-17,>觸發8,安全期唔咬)
-  Object.assign(wild104,{open:true,node:n,renderer,scene,camera,hero,points,quest123,supplyTick123:Date.now(),beast:null,roam108,mystery108:null,huntSafeUntil109:Date.now()+HUNT109.graceMs,msg:`到咗${n.label}，跟🎯目標追蹤線索，完整一局唔再幾秒完`,busy:false});
+  // Spawn 1 wandering recruitable NPC DIRECTLY in the opening camera corridor so players always see and can recruit them!
+  let bonusMystery150=null;
+  if(st.helpers101.length<HELPER_CAP101){
+    const bx=(rnd()<0.5?-3.2:3.2), bz=5.0-Math.round(rnd()*2.5);
+    const bm=wildPersonMesh108(bx,bz);
+    if(bm){
+      const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.52,9,8,1,true),new THREE.MeshBasicMaterial({color:0x7effc6,transparent:true,opacity:0.38,side:THREE.DoubleSide,depthWrite:false}));
+      beacon.position.y=4.5; bm.add(beacon);
+      bm.add(makeRecruitLabelSprite151("🥷 可招攬幫手"));
+      bonusMystery150={mesh:bm,phase:rnd()*6.28,x:bx,z:bz};
+    }
+  }
+  const entryStage150=getTerrainStage150(n.terrain).cur;
+  Object.assign(wild104,{open:true,node:n,renderer,scene,camera,hero,points,quest123,supplyTick123:Date.now(),beast:null,roam108,mystery108:null,bonusMystery150,shock150:null,stage3EnterAt150:0,stageCleared150:false,huntSafeUntil109:Date.now()+HUNT109.graceMs,msg:`${n.label} 第${entryStage150}關 · 前方發光係可招攬幫手！`,busy:false});
   refreshQuestPoints123();
   const joyEl=wrap.querySelector("#wildJoy104"), knob=wrap.querySelector("#wildKnob104");
   const setJoy=e=>{ const r=joyEl.getBoundingClientRect();
@@ -2818,34 +3129,88 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         wild104.roam108=wild104.roam108.filter(x=>x!==r);
         clearChat134();
         wild104.msg=`⚠️${b.label}追住你，開槍射佢或者跑甩！`; wildHud104(); } }
+    // Auto-stage/spawn guardian beast on stage 3 so player NEVER waits forever
+    if(questStage123()===3 && !wild104.beast && !wild104.returning116 && Date.now()-(wild104.stage3EnterAt150||0)>1500){
+      wild104.stage3EnterAt150=Date.now()+999999;
+      stageGuardian137();
+    }
+    // Bonus wandering recruitable NPC interaction
+    if(wild104.bonusMystery150 && !wild104.beast){
+      const bm=wild104.bonusMystery150.mesh;
+      bm.position.x+=Math.sin(now/2600+wild104.bonusMystery150.phase)*0.6*dt;
+      bm.position.z+=Math.cos(now/3000+wild104.bonusMystery150.phase)*0.6*dt;
+      bm.position.y=h146(bm.position.x,bm.position.z);
+      const md=Math.hypot(hero.position.x-bm.position.x,hero.position.z-bm.position.z);
+      bm.lookAt(hero.position.x,bm.position.y,hero.position.z);
+      if(md<9.5 && (frameCheck132(bm,camera) || md<5.5)){
+        wild104.person132=person132(n.terrain,st.helpers101.map(h=>h.name));
+        wild104.beast={kind:"mystery",label:"🥷"+wild104.person132.who,hp:36,xp:18,dmg:4};
+        wild104.beastHp=wild104.beastMax=36; wild104.beastMesh=bm; wild104.bonusMystery150=null;
+        wild104.lastBite=Date.now()+3500;
+        clearChat134();
+        setNpc133(`🥷${wild104.person132.who}：「帶埋我一齊打大佬啦！」（射到殘血俘虜，或請食招攬）`,"story");
+        wild104.msg=wild104.person132.who+"現身！可俘虜或招攬做幫手"; wildHud104();
+      }
+    }
     if(wild104.mystery108 && !wild104.beast){ const mm=wild104.mystery108.mesh;
       mm.position.x+=Math.sin(now/2400+wild104.mystery108.phase)*0.8*dt;
       mm.position.z+=Math.cos(now/2800+wild104.mystery108.phase)*0.8*dt; mm.position.y=h146(mm.position.x,mm.position.z);
       const md=Math.hypot(hero.position.x-mm.position.x,hero.position.z-mm.position.z);
       mm.lookAt(hero.position.x,mm.position.y,hero.position.z);
-      if(md<7 && Date.now()>=(wild104.huntSafeUntil109||0) && frameCheck132(mm,camera)){
+      if(md<9.5 && (frameCheck132(mm,camera) || md<5.5)){
         if(!wild104.person132) wild104.person132=person132(n.terrain,st.helpers101.map(h=>h.name));
-        wild104.beast={kind:"mystery",label:"🥷"+wild104.person132.who,hp:40,xp:15,dmg:5};
-        wild104.beastHp=wild104.beastMax=40; wild104.beastMesh=mm; wild104.mystery108=null;
-        wild104.lastBite=Date.now()+2500;
+        wild104.beast={kind:"mystery",label:"🥷"+wild104.person132.who,hp:36,xp:15,dmg:4};
+        wild104.beastHp=wild104.beastMax=36; wild104.beastMesh=mm; wild104.mystery108=null;
+        wild104.lastBite=Date.now()+3200;
         clearChat134();
         setNpc133(mysteryLine117()); wild104.msg=wild104.person132.who+"入鏡出現，射到殘血俘虜認主，或者請食招攬做幫手"; wildHud104(); } }
+    // Shockwave ring telegraph animation & resolution
+    if(wild104.shock150){
+      const sw=wild104.shock150;
+      const u=Math.min(1,(Date.now()-sw.startAt)/sw.durMs);
+      sw.inner.scale.setScalar(0.5+u*(sw.radius*2-0.5));
+      sw.mat.opacity=0.35+Math.sin(u*Math.PI*6)*0.18;
+      if(u>=1){
+        const sd=Math.hypot(hero.position.x-sw.x,hero.position.z-sw.z);
+        if(sd<=sw.radius){
+          adv.hp=Math.max(1,adv.hp-sw.dmg); st.advHp101=Math.round(adv.hp); save94();
+          heroPose117("hurt",320);
+          wildFloatText149(wrap,camera,hero.position.clone().add(new THREE.Vector3(0,2.2,0)),`震盪波 -${sw.dmg}`,"#ff5566");
+          wild104.msg=`💥中咗震盪波 -${sw.dmg}血！`;
+          if(woundReturn101(adv.hp,100)){
+            clearShockwave150();
+            recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
+            wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return;
+          }
+        } else {
+          wildFloatText149(wrap,camera,hero.position.clone().add(new THREE.Vector3(0,2.2,0)),`✨閃避成功！`,"#7effc6");
+        }
+        clearShockwave150(); wildHud104();
+      }
+    }
     if(wild104.beast && wild104.beastMesh){ const bm=wild104.beastMesh;
       if(L<=0.08) hero.rotation.y=Math.atan2(bm.position.x-hero.position.x,bm.position.z-hero.position.z);
       const bdx=hero.position.x-bm.position.x, bdz=hero.position.z-bm.position.z, bd=Math.hypot(bdx,bdz);
-      if(bd>16){ const isPerson123=wild104.beast.kind==="mystery"; const wasKing134=!!wild104.beast.king134; const drop=isPerson123?0:fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
-        wildClearBeast105(); questAdvanceLive123(isPerson123?"personRelease":"beastEscape",wasKing134?"🏃跑甩獸王，未算擊敗，下次入原始森林再戰":drop?`🏃跑甩咗，跌負重${drop}，劇情照推進`:"🏃跑甩咗，劇情照推進"); }
+      const leash151=Math.max(20,curGunRange151()+5);
+      if(bd>leash151){ const isPerson123=wild104.beast.kind==="mystery"; const wasKing134=!!wild104.beast.king134; const drop=isPerson123?0:fleeDrop102(st.advCarry101); st.advCarry101-=drop; save94();
+        wildClearBeast105(); questAdvanceLive123(isPerson123?"personRelease":"beastEscape",wasKing134?"🏃跑甩大佬，未算過關，可再挑戰！":drop?`🏃跑甩咗，跌負重${drop}，劇情照推進`:"🏃跑甩咗，劇情照推進"); }
       else { const tx117=hero.position.x-(wild104.beast.king134?4.2:2.0),tz117=hero.position.z-(wild104.beast.king134?1.8:3.4),td117=Math.hypot(tx117-bm.position.x,tz117-bm.position.z);
-        if(wild104.beast.king134){ bm.position.x+=(tx117-bm.position.x)*0.22; bm.position.z+=(tz117-bm.position.z)*0.22; } else if(td117>0.35){ const speed134=wild104.beast.enraged134?3.6:2.8; bm.position.x+=(tx117-bm.position.x)/td117*speed134*dt; bm.position.z+=(tz117-bm.position.z)/td117*speed134*dt; } // v117戰鬥獸企主角左前方鏡頭內,唔俾主角身體遮住睇唔到
-      bm.position.y=h146(bm.position.x,bm.position.z)+(bm.userData.ctl83?0:Math.abs(Math.sin(now/260))*0.15); bm.lookAt(hero.position.x,bm.position.y,hero.position.z); animateBeast112(bm,now,0,bd>2.4);
+        if(wild104.beast.king134){ bm.position.x+=(tx117-bm.position.x)*0.12; bm.position.z+=(tz117-bm.position.z)*0.12; } else if(td117>0.35){ const speed134=wild104.beast.enraged134?3.6:2.8; bm.position.x+=(tx117-bm.position.x)/td117*speed134*dt; bm.position.z+=(tz117-bm.position.z)/td117*speed134*dt; } // v117戰鬥獸企主角左前方鏡頭內,唔俾主角身體遮住睇唔到
+      bm.position.y=h146(bm.position.x,bm.position.z)+(bm.userData.ctl83?0:Math.abs(Math.sin(now/260+0))*0.15); bm.lookAt(hero.position.x,bm.position.y,hero.position.z); animateBeast112(bm,now,0,bd>2.4);
         if(bm.userData.ctl83){ bm.userData.ctl83.play(bd>2.4?"run":"idle"); bm.userData.ctl83.update(dt); }
-      if(Date.now()>=wild104.lastBite && bd<(wild104.beast.king134?6.0:5.4) && frameCheck132(bm,camera)){ wild104.lastBite=Date.now()+(wild104.beast.king134?(wild104.beast.enraged134?2800:3600):HUNT109.biteMs); // v134獸王咬間隔長啲,畀玩家反應
+      // Periodic Boss shockwave attacks
+      if((wild104.beast.bossType150==="boss"||wild104.beast.king134) && !wild104.shock150 && Date.now()>=(wild104.beast.nextShock150||9e15)){
+        wild104.beast.nextShock150=Date.now()+(wild104.beast.phase150===3?8000:10500);
+        triggerShockwave150(bm.position, wild104.beast.phase150===3?6.4:5.6, wild104.beast.shockwaveDmg150||8);
+      }
+      if(Date.now()>=wild104.lastBite && bd<(wild104.beast.king134?6.0:5.4) && frameCheck132(bm,camera)){ wild104.lastBite=Date.now()+(wild104.beast.biteMs150||(wild104.beast.king134?(wild104.beast.enraged134?2400:3200):HUNT109.biteMs));
         const heal=helperBonus101(st.helpers101).heal;
-        adv.hp=Math.max(1,adv.hp-wild104.beast.dmg+heal); st.advHp101=Math.round(adv.hp); save94();
+        const netDmg=Math.max(1,wild104.beast.dmg-heal);
+        adv.hp=Math.max(1,adv.hp-netDmg); st.advHp101=Math.round(adv.hp); save94();
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
           recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
-        heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${wild104.beast.dmg}血，開槍還擊！`; wildHud104(); }
+        heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${netDmg}血${heal?`（藥師減傷-${heal}）`:""}，開槍還擊！`; wildHud104(); }
       // v149 幫手自動瞄準射擊 + 藥師主動治療光環
       const nowMs149=Date.now();
       for(let hi=0;hi<helpers.length;hi++){
@@ -2855,7 +3220,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         const hk=HELPER_KINDS101.find(x=>x.kind===hData.kind)||HELPER_KINDS101[0];
         const lvMul=1+Math.min(1,(Math.max(1,hData.lv||1)-1)*0.15);
         if(hData.kind==="healer"&&adv.hp<100&&nowMs149>=(hu.nextHeal149||0)){
-          hu.nextHeal149=nowMs149+4200;
+          hu.nextHeal149=nowMs149+4000;
           const hAmt=Math.max(2,Math.round((hk.heal||3)*lvMul));
           adv.hp=Math.min(100,adv.hp+hAmt); st.advHp101=Math.round(adv.hp); save94();
           healPulse149(scene,hero.position);
@@ -2863,7 +3228,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
           wildFloatText149(wrap,camera,hpPos,`+${hAmt} 治療`,"#6bffc6");
           wildHud104();
         }
-        if(nowMs149>=(hu.nextFire149||0)&&bd<18){
+        if(nowMs149>=(hu.nextFire149||0)&&bd<Math.max(18,curGunRange151()+2)){
           const isMystery149=wild104.beast.kind==="mystery";
           const floorHp=isMystery149?Math.ceil(wild104.beastMax*0.38):0;
           if(isMystery149&&wild104.beastHp<=floorHp) continue;
@@ -2992,6 +3357,7 @@ function render(msg = "") {
   ${tab94==="dna" ? `<h3>🏯主城煉石室 · DNA精石</h3><div>${oreInfo()}</div>
   <div>礦石：${ORE_GRADES101.map(g=>`${g.label}×${st.ores101[g.id]||0}`).join(" ")}</div>
   <div>${ORE_GRADES101.filter(g=>g.refineTo).map(g=>`<button data-refine101="${g.id}" ${(st.ores101[g.id]||0)>=g.need?"":"disabled"}>🔥煉${g.label}×${g.need}→${ORE_GRADES101.find(x=>x.id===g.refineTo).label}（成功${Math.round(g.chance*100)}%${st.helpers101.some(h=>h.kind==="miner")?"+礦工幫手":""}，失敗退1粒）</button>`).join("")}</div>
+  <div style="margin:6px 0">${(()=>{ const lv=Math.max(0,Math.floor(st.wild104?.gunRangeLv)||0), rng=gunRangeForLv151(lv), c=lv<GUN_RANGE_MAX_LV151?GUN_RANGE_COSTS151[lv]:null, cl=c?(ORE_GRADES101.find(x=>x.id===c.grade)?.label||c.grade):"", ok=c&&(st.ores101[c.grade]||0)>=c.need; return `<button id="upGunRange151" ${ok?"":"disabled"}>🎯晶石加長槍射程 Lv.${lv}/${GUN_RANGE_MAX_LV151}（${rng}步${c?` → ${+(rng+c.add).toFixed(1)}步 · 要${cl}×${c.need}`:" · 已頂級"}）</button>`; })()}</div>
   <button id="mutate94" ${st.ore && Date.now()-(st.lastMutateAt||0)>=MUTATE_CD_MS ? "" : "disabled"}>🧬異變一代（測試：現代2日一次${st.ore&&st.lastMutateAt?`，下次 ${new Date((st.lastMutateAt||0)+MUTATE_CD_MS).toLocaleDateString()}`:""}）</button>
   <button id="mutateOre101" ${st.ore && bestOre101(st.ores101) && Date.now()-(st.lastMutateAt||0)>=MUTATE_CD_MS ? "" : "disabled"}>🧬食礦異變（用最高級礦，翻位更多，power仍封頂）</button>
   <button id="socket94" ${st.ore ? "" : "disabled"}>${st.socketed ? "拆下精石" : "鑲入武器"}</button>
@@ -3128,11 +3494,17 @@ function render(msg = "") {
     render(`🧬異變第${st.gen}代，翻咗${m.flips}個位點（下次2日後）`); });
   panel.querySelectorAll("[data-refine101]").forEach(b => b.onclick = () => {
     const miners=st.helpers101.filter(h=>h.kind==="miner").length;
-    const r=refineOre101(st.ores101,b.dataset.refine101,Math.random(),miners);
+    const pity=st.wild104?.orePity||0;
+    const r=refineOre101(st.ores101,b.dataset.refine101,Math.random(),miners,pity);
     if(!r.ok) return render(r.reason);
-    st.ores101=r.ores; save94();
-    render(r.success?`🔥煉石成功！${ORE_GRADES101.find(x=>x.id===r.to).label}+1（成功率${Math.round(r.chance*100)}%）`
-      :`💨煉石失敗，退返1粒（成功率${Math.round(r.chance*100)}%，未必成功，再採礦再煉）`); });
+    st.ores101=r.ores; st.wild104.orePity=r.pityNext??0; save94();
+    render(r.success?`🔥煉石成功！${ORE_GRADES101.find(x=>x.id===r.to).label}+1（成功率${Math.round(r.chance*100)}%，保底已重置）`
+      :`💨煉石失敗，退返1粒（成功率${Math.round(r.chance*100)}%，保底累積+${Math.min(20,(r.pityNext||0)*4)}%）`); });
+  on("#upGunRange151", () => {
+    const r=upgradeGunRange151(st.ores101,st.wild104?.gunRangeLv||0);
+    if(!r.ok) return render("💎"+r.reason);
+    st.ores101=r.ores; st.wild104.gunRangeLv=r.lv; save94();
+    render(`🎯晶石加長槍射程成功！現為 Lv.${r.lv}/${GUN_RANGE_MAX_LV151}（${r.range}步）`); });
   on("#mutateOre101", () => { const og=bestOre101(st.ores101);
     if(!og||!st.ore) return render("未有礦石，去城外山礦採集");
     const wait=MUTATE_CD_MS-(Date.now()-(st.lastMutateAt||0));

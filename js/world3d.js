@@ -6,6 +6,7 @@ import { createHeightField, buildTerrain } from "./terrain.js"; // 新第 2 步�
 import { makeClouds } from "./clouds.js";
 import { seasonalPlanet, seasonForPlanet } from "./seasons.js";
 import { makeInstanced83, modelReady83 } from "./models83.js"; // v83 Bob裝飾（小屋/雪松/灌木instancing） // 新第 3 步：大朵積雲（billboard puffs，舊球形雲已換走）
+import { makeRidge146 } from "./env.js";
 
 const SKY_VERT = `
 varying vec3 vPos;
@@ -22,37 +23,62 @@ uniform vec3 sunColor;
 uniform vec3 horizonWarm;
 uniform float offset;
 varying vec3 vPos;
+float skyH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float skyN(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(skyH(i), skyH(i + vec2(1.0, 0.0)), u.x),
+    mix(skyH(i + vec2(0.0, 1.0)), skyH(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+float skyFbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    s += a * skyN(p);
+    p = p * 2.04 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
 void main() {
-  float h = normalize(vPos + vec3(0.0, offset, 0.0)).y;
-  vec3 col = mix(bottomColor, topColor, max(pow(max(h, 0.0), 0.6), 0.0));
   vec3 dir = normalize(vPos);
-  float sunAmt = max(dot(dir, sunDir), 0.0);
-  // 地平線附近加暖色帶：太陽嗰邊最暖，對面地平線都有 0.30 底色，唔會得一邊暖
-  // （第 6 輪微調：v24 驗收話暖色只喺太陽嗰邊，對面地平線係冷灰）
-  float band = (1.0 - smoothstep(0.0, 0.35, h)) * (0.30 + 0.70 * smoothstep(0.2, 0.9, sunAmt));
-  col = mix(col, horizonWarm, band * 0.38);
-  // 柔和太陽光暈——唔要硬圓盤
-  col += sunColor * (pow(sunAmt, 24.0) * 0.9 + pow(sunAmt, 6.0) * 0.22);
-  // Phase2 手繪雲帶：地平線上幾條扁長雲紋（動漫背景常見），按方位角拉長
+  float h = normalize(vPos + vec3(0.0, offset * 0.35, 0.0)).y;
+  float grad = clamp(pow(max(dir.y, 0.0), 0.52), 0.0, 1.0);
+  // 清晰動漫藍天漸層：地平線保住明亮海藍，唔會半天變白霧
+  vec3 midBlue = mix(bottomColor, topColor, 0.45);
+  vec3 col = mix(bottomColor, midBlue, smoothstep(0.0, 0.14, max(dir.y, 0.0)));
+  col = mix(col, topColor, smoothstep(0.08, 0.46, max(dir.y, 0.0)));
+  // 地平線以下柔滑海平藍色（就算低角度望都唔會見白底）
+  if (dir.y < 0.0) {
+    col = mix(bottomColor, mix(bottomColor, topColor, 0.35) * 0.68, smoothstep(0.0, -0.25, dir.y));
+  }
+  float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
+  // 輕柔暖色暈光（只貼近太陽方向，唔將成個地平線洗白）
+  float band = (1.0 - smoothstep(0.0, 0.24, max(h, 0.0))) * smoothstep(0.35, 0.96, sunAmt);
+  col = mix(col, horizonWarm, band * 0.26);
+  col += sunColor * (pow(sunAmt, 28.0) * 0.42 + pow(sunAmt, 8.0) * 0.10);
+  // FBM 柔和積雲：細朵有立體明暗，留返大片藍天
+  if (dir.y > 0.03) {
+    vec2 cuv = dir.xz / (dir.y + 0.22) * 2.55;
+    float cl = skyFbm(cuv);
+    float det = skyFbm(cuv * 2.25 + vec2(3.1, -1.7));
+    float density = cl * 0.72 + det * 0.28;
+    float cMask = smoothstep(0.55, 0.71, density) * smoothstep(0.03, 0.12, dir.y) * (1.0 - smoothstep(0.45, 0.78, dir.y));
+    float lit = smoothstep(-0.08, 0.16, skyFbm(cuv + vec2(0.06, 0.07)) - cl + 0.08);
+    vec3 cloudCol = mix(vec3(0.76, 0.87, 0.98), vec3(1.0, 0.99, 0.97), clamp(lit * 0.78 + 0.22, 0.0, 1.0));
+    col = mix(col, cloudCol, cMask * 0.78);
+  }
+  // 遠方極淡圓潤山脈輪廓（平滑 FBM，無鋸齒尖三角）
   float az = atan(dir.z, dir.x);
-  float streak = sin(az * 7.0 + h * 22.0) * sin(az * 3.0 - h * 9.0);
-  float cloudBand = smoothstep(0.62, 0.95, streak) * smoothstep(0.42, 0.16, h) * smoothstep(0.015, 0.07, h);
-  col = mix(col, vec3(1.0, 0.96, 0.90), cloudBand * 0.55);
-  float streak2 = sin(az * 11.0 - h * 30.0 + 2.0);
-  float cloudBand2 = smoothstep(0.75, 0.98, streak2) * smoothstep(0.65, 0.35, h) * smoothstep(0.10, 0.22, h);
-  col = mix(col, vec3(1.0, 0.98, 0.94), cloudBand2 * 0.35);
-  // v87 遠山剪影：兩層鋸齒山脊＋雪帽，地平線唔再一條白線，主角白髮有深色背景襯
-  float ridge = 0.075 + 0.065 * abs(sin(az * 5.0 + 1.3)) + 0.038 * abs(sin(az * 11.0)) + 0.02 * abs(sin(az * 23.0)); // v146山脊高低錯落
-  float mtn = smoothstep(ridge, ridge - 0.012, h) * smoothstep(-0.02, 0.015, h);
-  col = mix(col, vec3(0.38, 0.50, 0.72), mtn * 0.58); // v146遠山層次加強
-  float cap = smoothstep(ridge - 0.018, ridge - 0.004, h) * mtn;
-  col = mix(col, vec3(0.92, 0.96, 1.0), cap * 0.5);
-  float ridge2 = 0.028 + 0.030 * abs(sin(az * 7.0 + 4.0)) + 0.016 * abs(sin(az * 15.0 + 2.0));
-  float mtn2 = smoothstep(ridge2, ridge2 - 0.010, h) * smoothstep(-0.02, 0.01, h);
-  col = mix(col, vec3(0.26, 0.38, 0.58), mtn2 * 0.55);
-  // 飽和提升：霧＋分級會將天空沖到灰白，推返出動漫藍
+  float smoothMtn = skyFbm(vec2(cos(az) * 2.6 + 5.0, sin(az) * 2.6 + 5.0));
+  float ridge = 0.025 + smoothMtn * 0.068;
+  float mtnMask = smoothstep(ridge, ridge - 0.015, dir.y) * smoothstep(-0.015, 0.008, dir.y);
+  col = mix(col, mix(topColor * 0.56, vec3(0.32, 0.48, 0.70), 0.5), mtnMask * 0.42);
+  // 柔和對比與飽和控制，避免過曝變白
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = mix(vec3(lum), col, 1.85);
+  col = clamp(mix(vec3(lum), col, 1.24), 0.0, 1.0);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -149,32 +175,135 @@ function makeSky(planet, horizon) {
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
     side: THREE.BackSide,
-    depthWrite: false
+    depthWrite: false,
+    fog: false
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), mat);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 36, 22), mat);
+  dome.renderOrder = -10;
+  return dome;
 }
 
-// 遠景樹影環：最平嘅深度提示——一圈霧中深色樹影，等地平線唔係一條硬線
-// （Forest Stroll 做法：錐體放 62–90 單位外，溶入霧；呢度 66–94，一個 InstancedMesh 一個 draw call）
-function makeTreeline(season = seasonForPlanet(null)) {
-  // Phase3：灰三角形圓錐換 3 層畫好嘅森林／山丘剪影環帶（canvas 鋸齒樹線貼圖），
-  // 越遠越淡、越偏藍紫（大氣透視）；每層一個 cylinder draw call，合共 3 個
-  const g = new THREE.Group();
-  const layers = [
-    { r: 54, h: 15, y: 0.5, color: season.treeline[0], rep: 6, v: 0 },
-    { r: 68, h: 19, y: 2.5, color: season.treeline[1], rep: 8, v: 1 },
-    { r: 86, h: 24, y: 5.0, color: season.treeline[2], rep: 10, v: 2 }
-  ];
-  for (const L of layers) {
-    const tex = treelineTexture(L.color, L.v).clone();
-    tex.needsUpdate = true; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(L.rep, -1); // cylinder UV 上下反轉，剪影唔好變冰柱
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, alphaTest: 0.35, side: THREE.BackSide, depthWrite: false, fog: false // 色已預先大氣透視，唔再俾霧沖走
-    });
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(L.r, L.r, L.h, 64, 1, true), mat);
-    ring.position.y = L.y;
-    g.add(ring);
+// 柔和有機樹冠幾何體（使用 indexed SphereGeometry，法線平滑無三角硬邊）
+function makeCanopyBlobGeo(seed = 1, _detail = 2, squashY = 0.84) {
+  const geo = new THREE.SphereGeometry(1, 18, 12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const n = 1 + 0.13 * Math.sin(x * 3.1 + seed) * Math.cos(z * 2.9 - seed * 0.7)
+      + 0.08 * Math.sin(y * 4.2 + x * 2.0 + seed * 1.4);
+    x *= n;
+    y *= n * squashY;
+    z *= n;
+    if (y < -0.2) y *= 0.65;
+    pos.setXYZ(i, x, y, z);
   }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 柔和圓潤岩石幾何體（indexed SphereGeometry 變形，徹底消除三角平面感）
+function makeSmoothBoulderGeo(seed = 7) {
+  const geo = new THREE.SphereGeometry(0.76, 20, 14);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const n = 0.88 + 0.13 * Math.sin(x * 2.7 + seed) * Math.cos(z * 2.4 + y * 1.9)
+      + 0.07 * Math.cos(x * 4.6 - z * 3.4 + seed * 0.5);
+    x *= n * 1.08;
+    y *= n * 0.78;
+    z *= n * 0.96;
+    if (y < -0.22) y = -0.22 + (y + 0.22) * 0.35;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 遠景山脈＋圓潤層疊森林環：取代舊版平面鋸齒 cylinder 貼圖環
+function makeTreeline(season = seasonForPlanet(null)) {
+  const g = new THREE.Group();
+  let s = 31337 + (season.id === "winter" ? 11 : season.id === "spring" ? 23 : season.id === "autumn" ? 37 : 5);
+  const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822507); s ^= s >>> 13; return ((s ^= s >>> 16) >>> 0) / 4294967296; };
+
+  // 1) 環繞地平線的 20 座重疊平滑 FBM 3D 山脈（無缺口露出白邊、無三角硬邊）
+  const mountainPalettes = {
+    winter: { base: 0x26445e, mid: 0x3d6180, high: 0x5c809e, band: 0x4c6b86, snow: 0xc9dbed },
+    spring: { base: 0x2f594a, mid: 0x487a68, high: 0x6b948a, band: 0x7a8b78, snow: 0xdfe9f2 },
+    summer: { base: 0x265242, mid: 0x3f705f, high: 0x5f8a80, band: 0x6d846d, snow: 0xdfe8ef },
+    autumn: { base: 0x52372c, mid: 0x744f3d, high: 0x947258, band: 0xa67a50, snow: 0xe6dfd6 }
+  };
+  const pal = mountainPalettes[season.id] || mountainPalettes.winter;
+  const hasSnowCap = season.id === "winter" || season.id === "spring";
+  const mtnCount = 20;
+  for (let i = 0; i < mtnCount; i++) {
+    const a = (i / mtnCount) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+    const r = 80 + rnd() * 16;
+    const w = 54 + rnd() * 18;
+    const h = 17 + rnd() * 14;
+    const d = 22 + rnd() * 10;
+    const ridge = makeRidge146(w, h, d, 200 + i * 7, hasSnowCap, pal);
+    ridge.castShadow = false;
+    ridge.receiveShadow = false;
+    ridge.position.set(Math.cos(a) * r, -2.2 + h * 0.34, Math.sin(a) * r);
+    ridge.rotation.y = -a + Math.PI / 2 + (rnd() - 0.5) * 0.2;
+    g.add(ridge);
+  }
+
+  // 2) 兩層圓潤立體遠樹冠環（各 1 個 InstancedMesh = 合共只係 2 個 draw calls，取代平面三角鋸齒）
+  const crownGeoA = makeCanopyBlobGeo(2.3, 2, 0.88);
+  const crownGeoB = makeCanopyBlobGeo(5.7, 2, 0.94);
+  const crownMatA = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0, flatShading: false });
+  const crownMatB = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.0, flatShading: false });
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+  const innerPalette = season.id === "winter" ? [0x2b574d, 0x35685d, 0x467978, 0x628c9c]
+    : season.id === "autumn" ? [0x8c4529, 0xb55d30, 0xd17e3c, 0x4e6b3f]
+    : season.id === "spring" ? [0x3c8f5a, 0x52aa69, 0xe89ab8, 0x489c62]
+    : [0x2e7a48, 0x3b8f55, 0x4ca362, 0x2f6e44];
+  const outerPalette = season.id === "winter" ? [0x3c637a, 0x4f7894, 0x6c91ab, 0x8fb0c7]
+    : season.id === "autumn" ? [0x784938, 0x9c6244, 0xb57b52, 0x62735c]
+    : season.id === "spring" ? [0x467f68, 0x5f9b7e, 0xd8a8bc, 0x538c72]
+    : [0x356f58, 0x48876a, 0x619d80, 0x3c7960];
+
+  const nInner = 68, nOuter = 64;
+  const instA = new THREE.InstancedMesh(crownGeoA, crownMatA, nInner);
+  for (let i = 0; i < nInner; i++) {
+    const a = (i / nInner) * Math.PI * 2 + (rnd() - 0.5) * 0.08;
+    const r = 50 + rnd() * 5.5;
+    const sx = 2.6 + rnd() * 1.9, sy = 2.4 + rnd() * 2.2, sz = 2.6 + rnd() * 1.9;
+    dummy.position.set(Math.cos(a) * r, sy * 0.55 - 0.4, Math.sin(a) * r);
+    dummy.rotation.set((rnd() - 0.5) * 0.14, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.14);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    instA.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(innerPalette[Math.floor(rnd() * innerPalette.length)]);
+    if (season.id === "winter" && rnd() > 0.72) cTmp.lerp(new THREE.Color(0xcde2f2), 0.35);
+    instA.setColorAt(i, cTmp);
+  }
+  instA.instanceMatrix.needsUpdate = true;
+  if (instA.instanceColor) instA.instanceColor.needsUpdate = true;
+  instA.castShadow = false; instA.receiveShadow = false;
+  g.add(instA);
+
+  const instB = new THREE.InstancedMesh(crownGeoB, crownMatB, nOuter);
+  for (let i = 0; i < nOuter; i++) {
+    const a = (i / nOuter) * Math.PI * 2 + (rnd() - 0.5) * 0.09;
+    const r = 56.5 + rnd() * 7.5;
+    const sx = 3.4 + rnd() * 2.4, sy = 3.1 + rnd() * 2.6, sz = 3.4 + rnd() * 2.4;
+    dummy.position.set(Math.cos(a) * r, sy * 0.58 - 0.5, Math.sin(a) * r);
+    dummy.rotation.set((rnd() - 0.5) * 0.12, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.12);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    instB.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(outerPalette[Math.floor(rnd() * outerPalette.length)]);
+    if (season.id === "winter" && rnd() > 0.65) cTmp.lerp(new THREE.Color(0xd9e8f5), 0.32);
+    instB.setColorAt(i, cTmp);
+  }
+  instB.instanceMatrix.needsUpdate = true;
+  if (instB.instanceColor) instB.instanceColor.needsUpdate = true;
+  instB.castShadow = false; instB.receiveShadow = false;
+  g.add(instB);
+
   return g;
 }
 
@@ -257,7 +386,7 @@ function decorateIsland(group, rawPlanet) {
   group.add(island);
   // v148 白色倒錐底面刪走:冇玩法用途,鏡頭拉低就佔半版(Peter問白色有乜用)
   // 改海面填地平線以下:領地係海中島,鏡頭極限都唔見天空包住領地
-  const sea148 = new THREE.Mesh(new THREE.CircleGeometry(430, 48), toon(0x2f7fc4));
+  const sea148 = new THREE.Mesh(new THREE.CircleGeometry(430, 64), new THREE.MeshBasicMaterial({ color: 0x1e609e, fog: true }));
   sea148.rotation.x = -Math.PI / 2;
   sea148.position.y = -2.2;
   sea148.name = "sea148";
@@ -686,33 +815,46 @@ function decorateIsland(group, rawPlanet) {
     decor.userData.ring99 = { pine: pines99.length, shrub: shrubs99.length, rock: rocks99.length, rMin: 24, rMax: 42 };
     const pineInst99 = makeInstanced83("pine", pines99);
     if (pineInst99) { pineInst99.name = "v99_ring_pine"; decor.add(pineInst99); }
-    else { // 後備：兩層錐+幹，各一個InstancedMesh
+    else { // 後備：兩層圓潤有機樹冠+樹幹（取代生硬錐體），各一個InstancedMesh
       const dummy99 = new THREE.Object3D();
-      const cone99 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 3.4, 8), painted(season.leafDark, "leaf"), pines99.length);
-      const cone299 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85, 2.4, 8), painted(season.leaf[0], "leaf"), pines99.length);
-      const trunk99 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.22, 1.1, 7), trunkMat, pines99.length);
+      const crownLowGeo = makeCanopyBlobGeo(1.7, 2, 0.72);
+      const crownTopGeo = makeCanopyBlobGeo(4.1, 2, 0.85);
+      const crownLowMat = new THREE.MeshStandardMaterial({ color: season.leafDark, roughness: 0.88, flatShading: false });
+      const crownTopMat = new THREE.MeshStandardMaterial({ color: season.id === "winter" ? 0x5c8b82 : season.leaf[0], roughness: 0.86, flatShading: false });
+      const cone99 = new THREE.InstancedMesh(crownLowGeo, crownLowMat, pines99.length);
+      const cone299 = new THREE.InstancedMesh(crownTopGeo, crownTopMat, pines99.length);
+      const trunk99 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 1.3, 8), trunkMat, pines99.length);
       pines99.forEach((t, i) => { const k = t.s / 5.2;
-        dummy99.rotation.set(0, t.rot, 0); dummy99.scale.setScalar(k);
-        dummy99.position.set(t.x, t.y + 2.35 * k, t.z); dummy99.updateMatrix(); cone99.setMatrixAt(i, dummy99.matrix);
-        dummy99.position.set(t.x, t.y + 3.9 * k, t.z); dummy99.updateMatrix(); cone299.setMatrixAt(i, dummy99.matrix);
-        dummy99.position.set(t.x, t.y + 0.55 * k, t.z); dummy99.updateMatrix(); trunk99.setMatrixAt(i, dummy99.matrix); });
+        dummy99.rotation.set(0, t.rot, 0);
+        dummy99.scale.set(1.35 * k, 1.25 * k, 1.35 * k);
+        dummy99.position.set(t.x, t.y + 1.95 * k, t.z); dummy99.updateMatrix(); cone99.setMatrixAt(i, dummy99.matrix);
+        dummy99.scale.set(0.95 * k, 1.05 * k, 0.95 * k);
+        dummy99.position.set(t.x, t.y + 3.05 * k, t.z); dummy99.updateMatrix(); cone299.setMatrixAt(i, dummy99.matrix);
+        dummy99.scale.setScalar(k);
+        dummy99.position.set(t.x, t.y + 0.65 * k, t.z); dummy99.updateMatrix(); trunk99.setMatrixAt(i, dummy99.matrix); });
       for (const m99 of [cone99, cone299, trunk99]) { m99.instanceMatrix.needsUpdate = true; m99.castShadow = true; m99.name = "v99_ring_pine_fallback"; decor.add(m99); }
     }
     const shrubInst99 = makeInstanced83("shrub", shrubs99);
     if (shrubInst99) { shrubInst99.name = "v99_ring_shrub"; decor.add(shrubInst99); }
     else {
       const dummy99 = new THREE.Object3D();
-      const shrub99 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.75, 1), painted(season.leaf[0], "leaf"), shrubs99.length);
-      shrubs99.forEach((t, i) => { dummy99.rotation.set(0, t.rot, 0); dummy99.scale.set(t.s, t.s * 0.72, t.s);
-        dummy99.position.set(t.x, t.y + 0.45 * t.s, t.z); dummy99.updateMatrix(); shrub99.setMatrixAt(i, dummy99.matrix); });
+      const shrub99 = new THREE.InstancedMesh(makeCanopyBlobGeo(9.2, 2, 0.72), new THREE.MeshStandardMaterial({ color: season.leaf[0], roughness: 0.9, flatShading: false }), shrubs99.length);
+      shrubs99.forEach((t, i) => { dummy99.rotation.set(0, t.rot, 0); dummy99.scale.set(t.s, t.s * 0.75, t.s);
+        dummy99.position.set(t.x, t.y + 0.42 * t.s, t.z); dummy99.updateMatrix(); shrub99.setMatrixAt(i, dummy99.matrix); });
       shrub99.instanceMatrix.needsUpdate = true; shrub99.castShadow = true; shrub99.name = "v99_ring_shrub_fallback"; decor.add(shrub99);
     }
     { const dummy99 = new THREE.Object3D();
-      const rock99 = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.7, 0), painted(0x71809a, "rock"), rocks99.length); // v99 藍灰岩同雪地拉開對比
-      rocks99.forEach((t, i) => { const k = 0.7 + rnd99() * 1.3;
-        dummy99.rotation.set(rnd99() * 0.6, t.rot, rnd99() * 0.6); dummy99.scale.set(k, k * 0.75, k);
-        dummy99.position.set(t.x, t.y + 0.28 * k, t.z); dummy99.updateMatrix(); rock99.setMatrixAt(i, dummy99.matrix); });
-      rock99.instanceMatrix.needsUpdate = true; rock99.castShadow = true; rock99.receiveShadow = true; rock99.name = "v99_ring_rock"; decor.add(rock99); }
+      const rockMat99 = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90, metalness: 0.04, flatShading: false });
+      const rock99 = new THREE.InstancedMesh(makeSmoothBoulderGeo(7.3), rockMat99, rocks99.length); // 圓潤層次藍灰岩，取代生硬 Dodecahedron
+      const rc99 = new THREE.Color();
+      rocks99.forEach((t, i) => { const k = 0.72 + rnd99() * 1.18;
+        dummy99.rotation.set((rnd99() - 0.5) * 0.35, t.rot, (rnd99() - 0.5) * 0.35); dummy99.scale.set(k * (0.9 + rnd99() * 0.3), k * (0.62 + rnd99() * 0.25), k * (0.9 + rnd99() * 0.3));
+        dummy99.position.set(t.x, t.y + 0.16 * k, t.z); dummy99.updateMatrix(); rock99.setMatrixAt(i, dummy99.matrix);
+        rc99.setHex(0x64758e).lerp(new THREE.Color(0x98acc2), rnd99() * 0.5);
+        rock99.setColorAt(i, rc99); });
+      rock99.instanceMatrix.needsUpdate = true;
+      if (rock99.instanceColor) rock99.instanceColor.needsUpdate = true;
+      rock99.castShadow = true; rock99.receiveShadow = true; rock99.name = "v99_ring_rock"; decor.add(rock99); }
   }
   // v87 水晶簇收細兼避開出生點/開場鏡頭：舊版前景一支巨大藍錐遮畫面，
   // 同全場風格唔夾。而家細簇三支、半埋地、遠離中心，做遠景點綴。
@@ -765,14 +907,15 @@ function decorateIsland(group, rawPlanet) {
     }
     pGeo.attributes.position.needsUpdate = true;
   };
-  if (season.groundSnow) { // 雪堆／雪人點綴（純裝飾，唔加碰撞）
-    const snowMat = toon(0xffffff);
+  if (season.groundSnow) { // 柔和雪堆點綴（唔再刺眼純白荷包蛋）
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xc2d5e8, roughness: 0.96, metalness: 0.0, flatShading: false });
     for (let i = 0; i < 18; i++) {
       const a = rand() * Math.PI * 2, r = rng(4, 22);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const mound = ball(rng(0.45, 1.05), snowMat, 12);
-      mound.scale.y = 0.32;
-      mound.position.set(x, heightAt(x, z) + 0.05, z);
+      const mound = ball(rng(0.45, 0.95), snowMat, 14);
+      mound.scale.set(rng(0.95, 1.35), 0.22, rng(0.85, 1.2));
+      mound.position.set(x, heightAt(x, z) - 0.02, z);
+      mound.castShadow = false; mound.receiveShadow = true;
       decor.add(mound);
     }
   }

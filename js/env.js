@@ -173,33 +173,43 @@ export function makeUndulatingGround146(terrain,material,seed=146,size=150,seg=7
   return mesh;
 }
 // 山脊：拉長抖動多面體+頂點色岩層/雪頂，唔係錐體。回傳 mesh，caller 擺位。
-export function makeRidge146(w,h,d,seed=1,snow=true){
-  // v146真山脊：沿長軸多峰剖面條帶，唔係圓錐；岩層帶+雪只喺峰頂
+export function makeRidge146(w,h,d,seed=1,snow=true,palette=null){
+  // Smooth FBM mountain ridge with natural rock/moss/strata/snow slope shading
   let s=seed*7919+13; const rnd=()=>{ s=(s*16807)%2147483647; return s/2147483647; };
-  const NX=10, prof=[[-0.5,0],[-0.34,0.42],[-0.16,0.78],[0,1],[0.15,0.72],[0.33,0.4],[0.5,0]];
-  const verts=[], cols=[];
-  const rockA=new THREE.Color(0x3d5266),rockB=new THREE.Color(0x5f7a8c),band=new THREE.Color(0x9a7d5c),snowC=new THREE.Color(0xffffff),c=new THREE.Color();
-  const peak=[]; for(let i=0;i<=NX;i++){ const t=i/NX;
-    peak.push(0.45+0.55*Math.abs(Math.sin(t*Math.PI*(1.6+rnd()*0.9)+seed%3))*(0.75+rnd()*0.45)); }
-  const pt=(i,j)=>{ const t=i/NX, x=(t-0.5)*w+(rnd()-0.5)*w*0.02;
-    const z=prof[j][0]*d+(rnd()-0.5)*d*0.06;
-    const y=prof[j][1]*h*peak[i]*(j===3?1:0.92+rnd()*0.16)-h*0.5;
-    return [x,y,z,prof[j][1]*peak[i]]; };
-  const grid=[]; for(let i=0;i<=NX;i++){ grid.push([]); for(let j=0;j<prof.length;j++) grid[i].push(pt(i,j)); }
-  const push=(p)=>{ verts.push(p[0],p[1],p[2]);
-    const t=p[3];
-    c.copy(rockA).lerp(rockB,fbm146(p[0]*0.35,p[2]*0.35,seed));
-    if(Math.sin(t*26+seed)>0.45) c.lerp(band,0.6);
-    if(snow&&t>0.97) c.lerp(snowC,Math.min(1,(t-0.97)*14)); // v146雪只峰尖,唔好成座白
-    cols.push(c.r,c.g,c.b); };
-  for(let i=0;i<NX;i++) for(let j=0;j<prof.length-1;j++){
-    const a=grid[i][j],b=grid[i+1][j],cc=grid[i+1][j+1],dd=grid[i][j+1];
-    push(a);push(b);push(dd); push(b);push(cc);push(dd); }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
-  geo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));
+  const NX=28, NZ=12;
+  const P=palette||{base:0x4b5d54,mid:0x6e7b86,high:0x8b95a1,band:0x9f8b73,snow:0xf4f8fc};
+  const cBase=new THREE.Color(P.base), cMid=new THREE.Color(P.mid), cHigh=new THREE.Color(P.high), cBand=new THREE.Color(P.band), cSnow=new THREE.Color(P.snow);
+  const geo=new THREE.PlaneGeometry(w,d,NX,NZ);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position, cols=new Float32Array(pos.count*3), c=new THREE.Color();
+  const ridgeFreq=1.3+rnd()*1.1, phaseA=seed*0.7+rnd()*2.0, phaseB=seed*1.3+rnd()*3.0;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), z=pos.getZ(i);
+    const u=x/w+0.5, v=z/d+0.5;
+    const ex=Math.pow(Math.sin(Math.max(0,Math.min(1,u))*Math.PI),0.72);
+    const ez=Math.pow(Math.sin(Math.max(0,Math.min(1,v))*Math.PI),1.28);
+    const env=ex*ez;
+    const n1=fbm146(x*0.095+phaseA,z*0.095+phaseB,seed);
+    const n2=fbm146(x*0.24-phaseB,z*0.24+phaseA,seed+7);
+    const crest=0.58+0.42*Math.sin(u*Math.PI*ridgeFreq+phaseA)*0.5+0.25*Math.cos(u*Math.PI*ridgeFreq*2.1+phaseB);
+    const ridged=1-Math.abs(n1*2-1)*0.72;
+    const normH=Math.max(0,Math.min(1.18,env*(0.42+0.58*ridged)*(0.72+0.48*crest)+(n2-0.5)*0.16*env));
+    const y=normH*h-h*0.48;
+    pos.setY(i,y);
+    // Natural altitude + strata color blend
+    const hT=Math.max(0,Math.min(1,normH));
+    c.copy(cBase).lerp(cMid,Math.min(1,hT*1.6)).lerp(cHigh,Math.max(0,(hT-0.45)*1.4));
+    const strata=Math.sin(hT*18+n2*2.2+seed*0.4);
+    if(strata>0.55&&hT>0.18&&hT<0.85) c.lerp(cBand,0.32*(strata-0.55));
+    if(snow&&hT>0.84){
+      const sAmt=Math.max(0,Math.min(1,(hT-0.84+(n2-0.5)*0.06)*4.8));
+      c.lerp(cSnow,sAmt*0.66);
+    }
+    cols[i*3]=c.r; cols[i*3+1]=c.g; cols[i*3+2]=c.b;
+  }
+  geo.setAttribute("color",new THREE.BufferAttribute(cols,3));
   geo.computeVertexNormals();
-  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:0.95,side:THREE.DoubleSide}));
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:0.94,metalness:0.0,side:THREE.DoubleSide}));
   mesh.castShadow=true; mesh.receiveShadow=true; mesh.name="ridge146";
   return mesh;
 }
