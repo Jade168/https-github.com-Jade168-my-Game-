@@ -1,18 +1,18 @@
 // js/player3d.js — 主角公仔
-// 首選：VRM 動漫公仔（assets/models/player.vrm，有面孔/頭髮/衣服/骨骼）
-//   VRM 檔冇內嵌動畫，行走/跑/眨眼/表情全部由程式驅動骨骼（J_Bip 人形骨架）
-// 後備：GLB 骨骼模型（assets/models/player.glb，內嵌 idle/walk/run 動畫）
-// 兩者都載入失敗會 throw，main.js 自動退回舊程式角色，唔會整爛遊戲。
-// 換公仔：用任何 VRM 1.0 人形檔改名 player.vrm 覆蓋即可（骨骼行走自動適用）；
-//         或用內嵌 idle/walk/run 動畫嘅 GLB 改名 player.glb。
+// 首選：雪凛 VRM（assets/models/xuelin.vrm.b64.00..15，約6.4MB，比 player.vrm 細 4MB 更適合手機）
+// 第二備援：倉庫 VRM（assets/models/player.vrm，VRM 1.0，同樣走 MToon＋描邊＋手機瘦身）
+// 最後後備：GLB 骨骼模型（assets/models/player.glb，內嵌 idle/walk/run 動畫）
+// 動物唔用 Humanoit，繼續沿用 js/models83.js 嘅 wolf/fox GLB。
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TOON_RAMP } from "./toon.js"; // 第 2 步：GLB 後備公仔同世界共用同一條 3 段 ramp
 
 const XUELIN_B64_PARTS = 16; // v52 分檔同源並行載入顯示進度（connector 唔推二進制）
+const VRM_URL = "./assets/models/player.vrm";
 const GLB_URL = "./assets/models/player.glb";
 const TARGET_HEIGHT = 2.05; // v85 Peter：主角太細，放大突出（建築唔放大、工人縮到屋高三分一）
+const IS_MOBILE = typeof window !== "undefined" && (window.innerWidth < 768 || (navigator.maxTouchPoints || 0) > 0);
 // v84 主角金圈突出雪凛（唔取代模型）
 function goldRing84(root){ const ring=new THREE.Mesh(new THREE.RingGeometry(0.5,0.66,32),new THREE.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.06; ring.name="heroGoldRing84"; root.add(ring); } // v87 金圈收細，唔搶主角
 
@@ -75,32 +75,53 @@ async function fetchXuelin() {
   p.catch(() => { if (window.__aenoXuelinBufPromise === p) window.__aenoXuelinBufPromise = null; });
   return p;
 }
-async function createVrmPlayer() {
-  const [{ VRMLoaderPlugin, VRMUtils }, buffer] = await Promise.all([importVrmLib(), fetchXuelin()]);
+async function fetchPlayerVrm() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const r = await fetch(VRM_URL, { signal: ctl.signal, cache: "force-cache" });
+    if (!r.ok) throw new Error("player.vrm HTTP " + r.status);
+    return await r.arrayBuffer();
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function createVrmPlayer(source = "xuelin") {
+  const [{ VRMLoaderPlugin, VRMUtils }, buffer] = await Promise.all([
+    importVrmLib(),
+    source === "file" ? fetchPlayerVrm() : fetchXuelin()
+  ]);
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
   const gltf = await loader.parseAsync(buffer, "");
   const vrm = gltf.userData.vrm;
   if (!vrm) throw new Error("player.vrm 解析唔到 VRM 資料");
+  try { VRMUtils.removeUnnecessaryVertices?.(gltf.scene); } catch {}
+  try { VRMUtils.removeUnnecessaryJoints?.(gltf.scene); } catch {}
   if (vrm.meta && vrm.meta.metaVersion === "0") VRMUtils.rotateVRM0(vrm); // 0.x 模型面向修正
 
+  const maxAniso = IS_MOBILE ? 2 : 4;
   const model = vrm.scene;
   model.traverse(o => {
-    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
-    // v87 主角光影：實測頭髮材質 outline=none、衫/皮膚 outlineWidth 只有0.0008，
-    // 手機上等於冇外框，白髮撞白天空似冇頭。頭髮/衫/皮膚開返世界座標外框
-    // 加粗到0.007，面/眼唔加（免糊面）；alphaTest材質強制depthWrite減雜點；
-    // MToon陰影階加硬、邊緣光保留，唔取代雪凛模型。
     const mats87 = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    const isFaceTiny = mats87.length > 0 && mats87.every(m => m && /face|eye|brow|mouth|highlight/i.test(m.name || ""));
+    if (o.isMesh) {
+      o.castShadow = !isFaceTiny; // 細小五官/眼眉唔參與陰影 pass，減手機 GPU 負擔
+      o.receiveShadow = false;
+      o.frustumCulled = false;
+    }
+    // v87 主角光影：頭髮/衫/皮膚開返世界座標外框，面/眼唔加（免糊面）；
+    // alphaTest 強制 depthWrite 減雜點；MToon 陰影階加硬、邊緣光保留。
     for (const m of mats87) {
       if (!m) continue;
       try {
+        if (m.map) { m.map.anisotropy = Math.min(m.map.anisotropy || maxAniso, maxAniso); m.map.generateMipmaps = true; }
         if (m.alphaTest > 0) { m.depthWrite = true; if (/hair/i.test(m.name || "")) m.alphaTest = Math.max(m.alphaTest, 0.5); }
         const nm87 = m.name || "";
         if (/hair|cloth|skin|body|tops|bottoms|shoes/i.test(nm87) && !/face|eye/i.test(nm87)
             && "outlineWidthFactor" in m) {
           m.outlineWidthMode = "worldCoordinates";
-          m.outlineWidthFactor = 0.009; // v98再加粗少少,手機睇到雪凛外框 // 頭髮原值0.5係screen模式殘值，轉world要定死，唔可以max
+          m.outlineWidthFactor = 0.009; // v98再加粗少少,手機睇到雪凛外框
           if (m.outlineColorFactor && m.outlineColorFactor.setRGB) m.outlineColorFactor.setRGB(0.16, 0.10, 0.16);
         }
         if ("shadingToonyFactor" in m) m.shadingToonyFactor = Math.max(m.shadingToonyFactor || 0, 0.9);
@@ -110,14 +131,14 @@ async function createVrmPlayer() {
     }
   });
 
-  // v87 頭髮外框：原材質outline=none，載入器冇生成外框mesh，改參數唔會自己生。
-  // 複製頭髮skinned mesh做BackSide深色外框（同貼圖alphaTest，唔變實心 blob），
-  // 法線外擴0.008跟骨骼郁，白髮同天空分得開。
+  // v87 頭髮外框：只在頭髮材質原本冇有效 outline 時先複製 skinned mesh 補深色外框，避免雙重 draw call
   try {
     const hairMeshes87 = [];
     model.traverse(o => {
       if (o.isSkinnedMesh && (Array.isArray(o.material) ? o.material : [o.material])
-          .some(m => m && /hair/i.test(m.name || ""))) hairMeshes87.push(o);
+          .some(m => m && /hair/i.test(m.name || "") && (!m.outlineWidthMode || m.outlineWidthMode === "none" || !(m.outlineWidthFactor > 0.002)))) {
+        hairMeshes87.push(o);
+      }
     });
     for (const hm of hairMeshes87) {
       const src87 = (Array.isArray(hm.material) ? hm.material : [hm.material])
@@ -233,6 +254,7 @@ async function createVrmPlayer() {
       emoteUntil = clock + ms / 1000;
     },
     update(dt) {
+      dt = Math.min(dt, 0.05);
       clock += dt;
       blend += (blendTarget - blend) * Math.min(1, dt * 7);
       // 步頻對齊實際移動速度，唔再「平移滑行」：
@@ -320,18 +342,39 @@ async function createGlbPlayer() {
 
   const model = gltf.scene;
   normalizeHeight(model, 1.75);
-  const toonFor = (name, y=0.5) => new THREE.MeshToonMaterial({
-    color: new THREE.Color(/joint/i.test(name || "") ? 0x51486e : y > 0.82 ? 0xe8eef7 : y > 0.45 ? 0x6e1423 : y > 0.18 ? 0x24304d : 0x5c1a2a),
-    gradientMap: TOON_RAMP
-  });
-  model.traverse(o => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.frustumCulled = false;
-      const bb = new THREE.Box3().setFromObject(o); const yy = Math.max(0, Math.min(1, (bb.min.y + bb.max.y) / 2 / 1.75));
-      o.material = Array.isArray(o.material) ? o.material.map(m => toonFor(m.name, yy)) : toonFor(o.material.name, yy);
+  // 手機瘦身：共用 5 隻卡通材質（唔逐個 mesh new 材質），加薄 BackSide 外框統一畫風
+  const toonPalette = {
+    joint: new THREE.MeshToonMaterial({ color: 0x51486e, gradientMap: TOON_RAMP }),
+    head: new THREE.MeshToonMaterial({ color: 0xe8eef7, gradientMap: TOON_RAMP }),
+    torso: new THREE.MeshToonMaterial({ color: 0x6e1423, gradientMap: TOON_RAMP }),
+    legs: new THREE.MeshToonMaterial({ color: 0x24304d, gradientMap: TOON_RAMP }),
+    boots: new THREE.MeshToonMaterial({ color: 0x5c1a2a, gradientMap: TOON_RAMP })
+  };
+  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x2b2118, side: THREE.BackSide });
+  outlineMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\ntransformed += normal * 0.012;");
+  };
+  const toonFor = (name, y = 0.5) => /joint/i.test(name || "") ? toonPalette.joint
+    : y > 0.82 ? toonPalette.head : y > 0.45 ? toonPalette.torso : y > 0.18 ? toonPalette.legs : toonPalette.boots;
+  const fullBox = new THREE.Box3().setFromObject(model);
+  const fullH = Math.max(fullBox.max.y - fullBox.min.y, 0.001);
+  const meshes = [];
+  model.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    o.castShadow = true;
+    o.receiveShadow = false;
+    o.frustumCulled = false;
+    const bb = o.geometry ? (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox)) : fullBox;
+    const yy = Math.max(0, Math.min(1, ((bb.min.y + bb.max.y) * 0.5 - fullBox.min.y) / fullH));
+    o.material = Array.isArray(o.material) ? o.material.map(m => toonFor(m.name, yy)) : toonFor(o.material && o.material.name, yy);
+    if (o.isSkinnedMesh && !o.userData.glbOutline) {
+      const om = new THREE.SkinnedMesh(o.geometry, outlineMat);
+      om.bind(o.skeleton, o.bindMatrix);
+      om.frustumCulled = false; om.userData.glbOutline = true;
+      o.parent.add(om);
     }
-  });
+  }
 
   const root = new THREE.Group();
   root.add(model); goldRing84(root);
@@ -377,20 +420,29 @@ async function createGlbPlayer() {
       mixer.stopAllAction();
       model.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
       });
+      Object.values(toonPalette).forEach(m => m.dispose());
+      outlineMat.dispose();
     }
   };
 }
 
-// ---------- 入口：VRM 優先，GLB 後備 ----------
+// ---------- 入口：雪凛 VRM 優先 → 倉庫 player.vrm → player.glb 後備 ----------
 export async function createPlayer() {
   let err;
   for (let i = 0; i < 2; i++) {
-    try { const ctl = await createVrmPlayer(); window.__aenoPlayerKind = "xuelin-vrm"; return ctl; }
-    catch (e) { err = e; console.warn("雪凛載入第" + (i+1) + "次失敗，重試：", e); }
+    try { const ctl = await createVrmPlayer("xuelin"); window.__aenoPlayerKind = "xuelin-vrm"; return ctl; }
+    catch (e) { err = e; console.warn("雪凛載入第" + (i + 1) + "次失敗，重試：", e); }
   }
-  console.warn("雪凛重試仍失敗，改用彩色 GLB 後備（唔再全白）：", err);
+  try {
+    const ctl = await createVrmPlayer("file");
+    window.__aenoPlayerKind = "player-vrm";
+    return ctl;
+  } catch (e) {
+    err = e;
+    console.warn("player.vrm 後備載入失敗，改用 player.glb：", e);
+  }
+  console.warn("VRM 載入失敗，改用彩色 GLB 後備（唔再全白）：", err);
   window.__aenoPlayerKind = "glb-fallback";
   return await createGlbPlayer();
 }

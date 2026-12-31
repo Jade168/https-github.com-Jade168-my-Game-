@@ -8,7 +8,7 @@ import { expeditionMap, settleExpedition, socketBonus } from "./expedition.js";
 import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
 import { leafCardTexture, grassCardTexture, beastFurMaterial, painted } from "../paint.js"; // v125狩獵畫面手繪貼片
-import { makeSkinned83, makeInstanced83, whenModels83 } from "../models83.js";
+import { makeSkinned83, makeInstanced83, whenModels83, modelReady83 } from "../models83.js";
 import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { createPlayer } from "../player3d.js";
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, markSharedEnv141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "../env.js"; // v146起伏地形 // v141共用明亮日間環境
@@ -579,14 +579,50 @@ const HELPER_STYLE149={
   miner:{coat:0xc97b2a,trim:0x543822,accent:0x4a5768,gold:0xffcf5c,hair:0x4d3424,eye:0xa66328,pants:0x2d333d,skin:0xfddbbf,tracer:0xffbe54,fireMs:2050},
   healer:{coat:0x3ab8a2,trim:0xf4faf8,accent:0x66e8c2,gold:0xf2cc63,hair:0xd1f2eb,eye:0x2ea89a,pants:0x2d424b,skin:0xffe8d6,tracer:0x6bffd2,fireMs:2250}
 };
-function buildHelper3D149(kind="swordsman",seed=0){
-  // Sleek cel-shaded anime companion (~1.72u = 84% of Xuelin VRM's 2.05u height)
+function buildHelper3D149(kind="swordsman",seed=0,ctx="mainhelper"){
+  // 優先沿用倉庫現有輕量 GLB（bob83/worker.glb.b64，3192面、卡通Toon+外框、idle/walk骨骼），未載完退回程序人仔；動物唔用 Humanoit
   const S=HELPER_STYLE149[kind]||HELPER_STYLE149.swordsman;
   const g=new THREE.Group(); g.name="helper3d149_"+kind;
   const coatMat=toonMaterial(S.coat);
-  const trimMat=toonMaterial(S.trim);
   const accentMat=toonMaterial(S.accent);
   const goldMat=toonMaterial(S.gold);
+  const gun=gun134(0.42);
+  gun.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  const ctl83=modelReady83("worker")?makeSkinned83("worker",{h:1.45,ctx}):null;
+  if(ctl83){
+    if(ctl83.material?.color){
+      ctl83.material.color.lerp(new THREE.Color(S.coat),0.45);
+      ctl83.material.needsUpdate=true;
+    }
+    ctl83.play("idle",0);
+    g.add(ctl83.object);
+    const gunPivot=new THREE.Group(); gunPivot.position.set(0.28,0.88,0.08);
+    gun.position.set(0,0.01,0.22);
+    gunPivot.add(gun);
+    g.add(gunPivot);
+    let healGlow=null;
+    if(kind==="healer"){
+      const halo=new THREE.Group(); halo.position.set(0,1.76,0);
+      const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.085),new THREE.MeshBasicMaterial({color:0x6bffd2}));
+      const ring1=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.015,6,18),goldMat);
+      ring1.rotation.x=Math.PI/2;
+      halo.add(gem,ring1); g.add(halo);
+      healGlow=halo;
+    }
+    const roleRing=new THREE.Mesh(new THREE.RingGeometry(0.38,0.48,22),new THREE.MeshBasicMaterial({color:S.accent,transparent:true,opacity:0.72,side:THREE.DoubleSide,depthWrite:false}));
+    roleRing.rotation.x=-Math.PI/2; roleRing.position.y=0.035; g.add(roleRing);
+    const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),new THREE.MeshBasicMaterial({map:softShadowTex137(),transparent:true,depthWrite:false,opacity:0.55}));
+    sh.rotation.x=-Math.PI/2; sh.position.y=0.025; g.add(sh);
+    g.userData={
+      kind149:kind, body:ctl83.object, ctl83, gunPivot, gun117:gun, healGlow,
+      tracerColor:S.tracer, fireMs:S.fireMs,
+      nextFire149:Date.now()+900+seed*420,
+      nextHeal149:Date.now()+2600+seed*600,
+      recoilUntil149:0, phase149:seed*1.7, lastAnimMs157:Date.now()
+    };
+    return g;
+  }
+  const trimMat=toonMaterial(S.trim);
   const skinMat=toonMaterial(S.skin);
   const hairMat=toonMaterial(S.hair);
   const pantsMat=toonMaterial(S.pants);
@@ -635,8 +671,7 @@ function buildHelper3D149(kind="swordsman",seed=0){
   arMesh.rotation.x=Math.PI/2; arMesh.position.set(0,0,0.13); arMesh.castShadow=true; gunPivot.add(outlined112(arMesh,1.05));
   const handR=new THREE.Mesh(new THREE.SphereGeometry(0.052,8,8),skinMat);
   handR.position.set(0,-0.01,0.29); gunPivot.add(handR);
-  const gun=gun134(0.46); gun.position.set(0,0.015,0.36);
-  gun.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  gun.position.set(0,0.015,0.36);
   gunPivot.add(gun);
   body.add(gunPivot);
   // Role-specific back & side gear
@@ -721,12 +756,19 @@ function buildHelper3D149(kind="swordsman",seed=0){
 function animateHelper3D149(g,now,moving=false,combat=false){
   const u=g?.userData; if(!u?.body) return;
   const t=now/1000+u.phase149;
-  u.body.position.y=moving?Math.abs(Math.sin(t*8.5))*0.065:Math.sin(t*2.4)*0.02;
-  if(u.head) u.head.rotation.z=Math.sin(t*1.9)*0.035;
-  if(u.legL&&u.legR){
-    const sw=moving?Math.sin(t*8.5)*0.48:0;
-    u.legL.rotation.x=sw; u.legR.rotation.x=-sw;
-    u.armL.rotation.x=combat?-0.18:(-sw*0.75);
+  if(u.ctl83){
+    const dt=Math.min(0.05,Math.max(0.001,(now-(u.lastAnimMs157||now))/1000));
+    u.lastAnimMs157=now;
+    u.ctl83.play(moving?"walk":"idle");
+    u.ctl83.update(dt);
+  } else {
+    u.body.position.y=moving?Math.abs(Math.sin(t*8.5))*0.065:Math.sin(t*2.4)*0.02;
+    if(u.head) u.head.rotation.z=Math.sin(t*1.9)*0.035;
+    if(u.legL&&u.legR){
+      const sw=moving?Math.sin(t*8.5)*0.48:0;
+      u.legL.rotation.x=sw; u.legR.rotation.x=-sw;
+      u.armL.rotation.x=combat?-0.18:(-sw*0.75);
+    }
   }
   if(u.gunPivot){
     const rec=u.recoilUntil149&&Date.now()<u.recoilUntil149?((u.recoilUntil149-Date.now())/180):0;
@@ -1642,13 +1684,17 @@ function advRecruit(){ if(adv.phase!=="fight"||adv.beast?.kind!=="mystery") retu
   const note143=`（請食扣🎒${pay143.fromCarry}${pay143.fromMaterials?"+材料"+pay143.fromMaterials:""}）`;
   if(Math.random()<0.75) advCapture101("招攬",note143);
   else { adv.msg=(adv.person132?.who||"神秘人物")+"：「……我仲未信你。下次帶啲誠意嚟。」食完走咗，冇認主"+note143; adv.person132=null; adv.beast=null; advClearBeast(); adv.phase="at"; advHudRender(); } }
+let _helperGlbSwapped157=false;
 function spawnHelpers101(){ const sc=window.__aenoScene; if(!sc) return;
-  for(const m of adv.helperMeshes) m.parent?.remove(m);
+  for(const m of adv.helperMeshes){ try{ m.userData?.ctl83?.dispose?.(); }catch{} m.parent?.remove(m); }
+  const readyW=modelReady83("worker");
+  if(readyW) _helperGlbSwapped157=true;
   adv.helperMeshes=st.helpers101.map((h,i)=>{
-    const g=buildHelper3D149(h.kind,i);
+    const g=buildHelper3D149(h.kind,i,"mainhelper");
     sc.scene.add(g); return g; }); }
+whenModels83(["worker"],()=>{ if(!_helperGlbSwapped157&&st.helpers101.length) try{ spawnHelpers101(); }catch{} });
 function spawnHelpersTick101(){ const av=avatar101(); if(!av) return;
-  if(adv.helperMeshes.length!==st.helpers101.length) spawnHelpers101();
+  if(adv.helperMeshes.length!==st.helpers101.length||(!_helperGlbSwapped157&&modelReady83("worker"))) spawnHelpers101();
   const sc=window.__aenoScene, w=sc?.getWorld?.(), now=Date.now();
   adv.helperMeshes.forEach((g,i)=>{ const a=av.rotation.y+Math.PI+(i-(adv.helperMeshes.length-1)/2)*0.68;
     const tx=av.position.x+Math.sin(a)*2.25, tz=av.position.z+Math.cos(a)*2.25;
@@ -3024,7 +3070,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     wild104.vrmCtl=ctl;
   }).catch(()=>{ if(hero.userData.gun117) hero.userData.gun117.visible=true; }); // v144VRM載入失敗出返槍,唔好冇槍打
   const helpers=st.helpers101.map((h,i)=>{
-    const g=buildHelper3D149(h.kind,i);
+    const g=buildHelper3D149(h.kind,i,"wild");
     const side=i%2?-1:1, rank=Math.floor(i/2);
     const hx=side*(2.3+rank*1.15), hz=15.6+rank*1.2;
     g.position.set(hx,h146(hx,hz),hz);
@@ -3395,10 +3441,16 @@ const byokCur100 = () => { const b=loadByok98(); if(!b) return null;
   return { provider, endpoint:provider==="custom"?(b.endpoints?.custom||b.endpoint||""):pr.endpoint,
     model:(b.models&&b.models[provider])||(pr.models&&pr.models[0])||"", key:b.keys[provider]||"", keys:b.keys, models:b.models||{} }; };
 const matLine98 = () => `材料 ${st.materials}（今日四來源共用池已賺 ${st.eco.earnedToday}/${ECO.dailyMaterialCap}${st.eco.earnedToday>=ECO.dailyMaterialCap?" ⚠️今日已撞頂，明日再賺":""}${st.pendingCarry110>0?` · 🏠倉庫待交${st.pendingCarry110}/${WAREHOUSE_CAP110}明日自動入池`:""}）· 城防勝 ${st.wins} · 下一波 ${st.wave}`;
+function gemStatus94() {
+  if (!st.ore) return { hasOre: false, socketed: false, orePower: 0, socketMul: 1 };
+  const p = Math.min(100, Math.max(0, decodeGenome("ore", st.ore).power || 0));
+  const mul = st.socketed ? socketBonus(p) : 1;
+  return { hasOre: true, socketed: !!st.socketed, orePower: p, socketMul: +mul.toFixed(4) };
+}
 function oreInfo() {
   if (!st.ore) return "未有精石，去城外山礦冒險採集";
-  const d = decodeGenome("ore", st.ore);
-  return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${d.power}/100 鑲嵌倍率×${socketBonus(Math.min(100, d.power))}${st.socketed ? "（已鑲武器）" : ""}`;
+  const g = gemStatus94();
+  return `精石 ${st.ore.bits}位 DNA 第${st.gen}代 power ${g.orePower}/100 鑲嵌倍率×${socketBonus(g.orePower).toFixed(2)}${g.socketed ? "（已鑲武器·城防＋射擊場傷害生效）" : "（未鑲武器）"}`;
 }
 function render(msg = "") {
   for(const id119 of ["tutorial47","offline47"]){ const el119=document.getElementById(id119);
@@ -3584,6 +3636,6 @@ function render(msg = "") {
     const best=p1>=p2?m1:m2; st.ore=best.genome; st.lastMutateAt=Date.now(); save94();
     render(`🧬食${ORE_GRADES101.find(x=>x.id===og).label}異變第${gen}代，兩次擇優 power ${Math.max(p1,p2)}/100（封頂不變，下次2日後）`); });
   on("#export94", async () => { try{ await navigator.clipboard.writeText(JSON.stringify(st)); render("城防存檔已複製，貼去安全地方備份"); }catch{ render("複製失敗：瀏覽器唔俾剪貼簿權限"); } });
-  on("#socket94", () => { st.socketed = !st.socketed; save94(); render(st.socketed ? "精石已鑲入武器，城防加成生效" : "已拆下精石"); });
+  on("#socket94", () => { st.socketed = !st.socketed; save94(); const g = gemStatus94(); render(st.socketed ? `精石已鑲入武器，城防與射擊場傷害加成生效（×${g.socketMul.toFixed(2)}）` : "已拆下精石"); });
 }
-window.__aenoDefense94 = () => ({ materials: st.materials, wave: st.wave, wins: st.wins, eco: st.eco, hasOre: !!st.ore, gen: st.gen, helpers: (st.helpers101 || []).map(h => ({ name: h.name, kind: h.kind, lv: h.lv || 1 })) });
+window.__aenoDefense94 = () => { const g = gemStatus94(); return { materials: st.materials, wave: st.wave, wins: st.wins, eco: st.eco, hasOre: g.hasOre, gen: st.gen, socketed: g.socketed, orePower: g.orePower, socketMul: g.socketMul, helpers: (st.helpers101 || []).map(h => ({ name: h.name, kind: h.kind, lv: h.lv || 1 })) }; };

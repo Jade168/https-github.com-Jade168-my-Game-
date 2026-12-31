@@ -99,7 +99,7 @@ function handTexture83() {
   for (let y = 0; y < 256; y += 32) { x.beginPath(); x.moveTo(0, y + rnd() * 4); x.lineTo(256, y + rnd() * 4); x.stroke(); }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = (typeof window !== "undefined" && (window.innerWidth < 768 || (navigator.maxTouchPoints || 0) > 0)) ? 2 : 4;
   return t;
 }
 const _handTex = handTexture83();
