@@ -5,6 +5,8 @@
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
 const CACHE = "aeno-v3-151-hintsrc";
+const SW_REV = "v156-20261231b";
+const META_CACHE = "aeno-sw-meta";
 const IS_PREVIEW_HOST = /(^localhost$|^127\.0\.0\.1$|\.run\.app$)/i.test(self.location.hostname || "");
 const ASSETS = [
   "./", "./index.html", "./style.css",
@@ -19,18 +21,32 @@ const BIG_FILE = /(\.(glb|vrm|png|jpe?g|webp|mp3|ogg|wav)|\.b64(\.\d+)?)(\?|$)/i
 self.addEventListener("install", e => {
   if (!IS_PREVIEW_HOST) {
     e.waitUntil(caches.open(CACHE)
-      .then(c => Promise.allSettled(ASSETS.map(a => c.add(a))))
+      .then(c => Promise.allSettled(ASSETS.map(a =>
+        fetch(new Request(a, { cache: "no-cache" })).then(r => (r.ok ? c.put(a, r) : null))
+      )))
       .catch(() => {}));
   }
   self.skipWaiting();
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(
-    caches.keys()
-      .then(ks => Promise.all(ks.map(k => k !== CACHE ? caches.delete(k) : null)))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const ks = await caches.keys();
+    await Promise.all(ks.map(k => (k !== CACHE && k !== META_CACHE) ? caches.delete(k) : null));
+    const mc = await caches.open(META_CACHE);
+    const prev = await mc.match("./__sw_rev").then(r => (r ? r.text() : "")).catch(() => "");
+    if (prev !== SW_REV) {
+      await caches.delete(CACHE);
+      await mc.put("./__sw_rev", new Response(SW_REV));
+      if (!IS_PREVIEW_HOST) {
+        const c = await caches.open(CACHE);
+        await Promise.allSettled(ASSETS.map(a =>
+          fetch(new Request(a, { cache: "no-cache" })).then(r => (r.ok ? c.put(a, r) : null))
+        ));
+      }
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", e => {
@@ -46,8 +62,9 @@ self.addEventListener("fetch", e => {
     );
   } else {
     e.respondWith((async () => {
-      const cached = await caches.match(e.request).catch(() => null);
-      const network = fetch(e.request).then(resp => {
+      const sameOrigin = url.startsWith(self.location.origin);
+      const cached = await caches.match(e.request, { ignoreSearch: true }).catch(() => null);
+      const network = fetch(sameOrigin ? new Request(url, { cache: "no-cache" }) : e.request).then(resp => {
         if (resp.ok && resp.status === 200) {
           const copy = resp.clone();
           caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
@@ -57,11 +74,11 @@ self.addEventListener("fetch", e => {
       network.catch(() => {});
       if (!cached) {
         try { return await network; }
-        catch { return (await caches.match("./index.html")) || Response.error(); }
+        catch { return (await caches.match("./index.html", { ignoreSearch: true })) || Response.error(); }
       }
       return Promise.race([
         network.then(resp => (resp.ok ? resp : cached)).catch(() => cached),
-        new Promise(resolve => setTimeout(() => resolve(cached), 4500))
+        new Promise(resolve => setTimeout(() => resolve(cached), 8000))
       ]);
     })());
   }

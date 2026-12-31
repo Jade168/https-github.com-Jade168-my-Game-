@@ -937,18 +937,18 @@ body:has(#menuPanel:not(.hidden)) #edgeHint47{visibility:hidden!important;pointe
 #expandInfo50 b,.list72-h,.master-sec74 b{font-size:16.5px!important}
 #edgeHint47,#tutorial47,#offline47{font-size:14.5px!important}
 #coreQuick button,.assist-modes button,.expand-btns button{font-size:13px!important}
-#arenaHud63,#arenaInfo63{font-size:14.5px!important;line-height:1.45!important}
-#arenaDir96{font-size:16.5px!important;padding:5px 12px!important}
-#arenaHint63{font-size:14px!important}
-#arenaBtns78 button small{font-size:12.5px!important}
-.arenaCards78 button b{font-size:17.5px!important}
-.arenaSettleCard78{font-size:16px!important}
-.arenaSettleCard78 h2{font-size:26px!important}
-.arenaSettleBtns78 button{font-size:17px!important}
+#arenaHud63,#arenaInfo63{font-size:15.5px!important;line-height:1.45!important}
+#arenaDir96{font-size:17px!important;padding:5px 12px!important}
+#arenaHint63{font-size:14.5px!important}
+#arenaBtns78 button small{font-size:13px!important}
+.arenaCards78 button b{font-size:18px!important}
+.arenaSettleCard78{font-size:17px!important}
+.arenaSettleCard78 h2{font-size:27px!important}
+.arenaSettleBtns78 button{font-size:17.5px!important}
 @media (max-width:560px){
-  .stat{font-size:12.5px!important;padding:4px 7px}
-  .brand{font-size:16px!important}
-  #arenaInfo63{font-size:13.5px!important}
-  #arenaDir96{font-size:15.5px!important}
+  .stat{font-size:13.5px!important;padding:4px 7px}
+  .brand{font-size:16.5px!important}
+  #arenaInfo63{font-size:14.5px!important}
+  #arenaDir96{font-size:16.5px!important}
 }
 
