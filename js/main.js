@@ -20,6 +20,7 @@ scene.fog = new THREE.Fog(0x4b8fd6, 120, 380); // 深藍遠霧，島嶼同山脈
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 1200);
 camera.position.set(4.2, 5.2, 15.4); // v99 出生點(0,7)全身跟隨：距離約10、俯角約65°，唔再貼頭頂/只見頭
 
+window.__aenoBootStage = "main:webgl";
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight); // 第 1 步：手機直屏效能上限 1.5
@@ -494,6 +495,7 @@ if (window.visualViewport) window.visualViewport.addEventListener("resize", onRe
 onResize(); // v97啟動即同步camera/renderer/composer尺寸,橫屏唔好黑屏偏移
 
 // 啟動
+window.__aenoBootStage = "main:world";
 const offlineGain = loadState();
 world = buildWorld(currentPlanet());
 applyLighting(); // v32 初始季節光照
@@ -598,6 +600,7 @@ function toast(msg, type) {
 }
 
 // 首次載入即隱藏 loading（3D 已就緒）
+window.__aenoBootStage = "main:done";
 hideLoading();
 
 // 驗收診斷 ?petdebug=1：畫面左下角顯示寵物模型狀態＋載入錯誤＋fox.glb 探測結果
@@ -627,7 +630,12 @@ saveState();
 // PWA
 if ("serviceWorker" in navigator) {
   // v122 唔等 window load：boot 慢/子資源卡住都要先攞到新 SW，唔好舊快取邏輯永遠換唔走。
-  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(reg => { try { reg.update(); } catch {} }).catch(() => {});
+  const isPrevHost = /(^localhost$|^127\.0\.0\.1$|\.run\.app$)/i.test(location.hostname || "");
+  if (isPrevHost) {
+    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister().catch(() => {}))).catch(() => {});
+  } else {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(reg => { try { reg.update(); } catch {} }).catch(() => {});
+  }
 }
 
 // v106 防瀏覽器手勢縮放推走功能表（iOS gesturestart / 雙擊縮放）；遊戲鏡頭縮放由 OrbitControls 處理

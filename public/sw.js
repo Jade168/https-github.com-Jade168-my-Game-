@@ -5,7 +5,7 @@
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
 const CACHE = "aeno-v3-151-hintsrc";
-const SW_REV = "v156-20261231b";
+const SW_REV = "v157-20261231";
 const META_CACHE = "aeno-sw-meta";
 const IS_PREVIEW_HOST = /(^localhost$|^127\.0\.0\.1$|\.run\.app$)/i.test(self.location.hostname || "");
 const ASSETS = [
@@ -19,13 +19,6 @@ const ASSETS = [
 const BIG_FILE = /(\.(glb|vrm|png|jpe?g|webp|mp3|ogg|wav)|\.b64(\.\d+)?)(\?|$)/i;
 
 self.addEventListener("install", e => {
-  if (!IS_PREVIEW_HOST) {
-    e.waitUntil(caches.open(CACHE)
-      .then(c => Promise.allSettled(ASSETS.map(a =>
-        fetch(new Request(a, { cache: "no-cache" })).then(r => (r.ok ? c.put(a, r) : null))
-      )))
-      .catch(() => {}));
-  }
   self.skipWaiting();
 });
 
@@ -38,19 +31,13 @@ self.addEventListener("activate", e => {
     if (prev !== SW_REV) {
       await caches.delete(CACHE);
       await mc.put("./__sw_rev", new Response(SW_REV));
-      if (!IS_PREVIEW_HOST) {
-        const c = await caches.open(CACHE);
-        await Promise.allSettled(ASSETS.map(a =>
-          fetch(new Request(a, { cache: "no-cache" })).then(r => (r.ok ? c.put(a, r) : null))
-        ));
-      }
     }
     await self.clients.claim();
   })());
 });
 
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  if (IS_PREVIEW_HOST || e.request.method !== "GET") return;
   const url = e.request.url;
   if (BIG_FILE.test(url)) {
     e.respondWith(

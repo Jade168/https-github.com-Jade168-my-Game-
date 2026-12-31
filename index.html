@@ -29,19 +29,74 @@
 <script>
 // v122 boot watchdog：inline classic script，唔等 module；網絡 stall / boot throw 都唔再無限對住啟動中。
 (function(){
+  var isPrev=/(^localhost$|^127\.0\.0\.1$|\.run\.app$)/i.test(location.hostname||"");
+  var hadSwCtrl=false;
+  window.__aenoBootStage="html";
+  window.__aenoBootErrs=[];
+  function pushErr(s){
+    s=String(s||"").slice(0,220);
+    if(window.__aenoBootErrs.length<5) window.__aenoBootErrs.push(s);
+  }
+  function swKill(){
+    if(!isPrev||!("serviceWorker" in navigator)) return;
+    hadSwCtrl=!!navigator.serviceWorker.controller;
+    var p1=navigator.serviceWorker.getRegistrations().then(function(rs){
+      return Promise.all(rs.map(function(r){ return r.unregister().catch(function(){}); }));
+    }).catch(function(){});
+    var p2=(window.caches&&caches.keys)?caches.keys().then(function(ks){
+      return Promise.all(ks.map(function(k){ return /^aeno-/i.test(k)?caches.delete(k).catch(function(){}):null; }));
+    }).catch(function(){}):Promise.resolve();
+    Promise.all([p1,p2]).then(function(){
+      if(hadSwCtrl){
+        try{
+          if(!sessionStorage.getItem("aeno_swclr_v157")){
+            sessionStorage.setItem("aeno_swclr_v157","1");
+            location.reload();
+          }
+        }catch(e){}
+      }
+    });
+  }
+  swKill();
   var shown=false;
+  function renderDiag(){
+    var el=document.getElementById("loading"); if(!el) return;
+    var box=document.getElementById("loadingDiag157");
+    if(!box){
+      box=document.createElement("div");
+      box.id="loadingDiag157";
+      box.style.cssText="margin-top:12px;max-width:92vw;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#ffd27a;font:12px/1.45 monospace;text-align:left;word-break:break-all;white-space:pre-wrap;";
+      el.appendChild(box);
+    }
+    var lines=["階段: "+(window.__aenoBootStage||"?")+" | SW控頁: "+(hadSwCtrl?"係(已清)":"無")];
+    if(window.__aenoBootErrs.length) lines.push("錯誤:\n"+window.__aenoBootErrs.join("\n"));
+    else lines.push("錯誤: 未捉到JS錯（可能下載卡住）");
+    box.textContent=lines.join("\n");
+  }
   function show(msg){
-    var el=document.getElementById("loading"); if(!el||shown) return; shown=true;
+    var el=document.getElementById("loading"); if(!el) return;
     var hint=document.getElementById("loadingHint122"), btn=document.getElementById("loadingRetry122");
-    if(hint){ if(msg) hint.innerHTML=msg; hint.classList.remove("hidden"); }
-    if(btn){ btn.classList.remove("hidden"); btn.onclick=function(){
-      var u=new URL(location.href); u.searchParams.set("v","122boot"+Date.now()); location.replace(u.toString());
-    }; }
+    if(!shown){
+      shown=true;
+      if(hint){ if(msg) hint.innerHTML=msg; hint.classList.remove("hidden"); }
+      if(btn){ btn.classList.remove("hidden"); btn.onclick=function(){
+        var u=new URL(location.href); u.searchParams.set("v","122boot"+Date.now()); location.replace(u.toString());
+      }; }
+    }
+    renderDiag();
   }
   window.addEventListener("error",function(e){
+    var tgt=e&&e.target;
+    if(tgt&&(tgt.tagName==="SCRIPT"||tgt.tagName==="LINK")){
+      pushErr("載入失敗: "+(tgt.src||tgt.href||tgt.tagName));
+    } else {
+      pushErr((e&&e.message?e.message:"Script error")+(e&&e.filename?" @ "+e.filename.split("/").pop()+":"+(e.lineno||0):""));
+    }
     if(document.getElementById("loading")) show("載入出錯，可能網絡或快取卡住。<br>撳下面重新載入，唔好清網站資料，存檔喺度。");
-  });
-  window.addEventListener("unhandledrejection",function(){
+  },true);
+  window.addEventListener("unhandledrejection",function(e){
+    var r=e&&e.reason;
+    pushErr("Promise: "+(r&&r.message?r.message:String(r||"rejected")));
     if(document.getElementById("loading")) show("載入出錯，可能網絡或快取卡住。<br>撳下面重新載入，唔好清網站資料，存檔喺度。");
   });
   setTimeout(function(){ if(document.getElementById("loading")) show(); },12000);
@@ -123,7 +178,7 @@
 <script defer src="./vendor/gsap.min.js"></script>
 <script defer src="./js/fx121.js"></script>
 <script type="module" src="./js/main.js?v=156"></script>
-<script type="module" src="./js/core34.js?v=156"></script>
+<script type="module" src="./js/core34.js?v=157"></script>
 <script type="module" src="./js/defense/live94.js?v=156"></script>
 </body>
 </html>

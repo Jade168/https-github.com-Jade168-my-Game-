@@ -2966,7 +2966,7 @@ function arenaSafeHelperPos155(h,idx,total){
   const radii=[46,34,62];
   for(const rad of radii){
     for(const off of [0,0.5,-0.5,1.0,-1.0,Math.PI/2,-Math.PI/2,Math.PI]){
-      const ang=(h.face??-Math.PI/2)+Math.PI+spread+off;
+      const ang=(h.face??-Math.PI/2)+spread+off;
       const p={x:base.x+Math.cos(ang)*rad,y:base.y+Math.sin(ang)*rad,r:16};
       arenaCollide63(p);
       if(Math.hypot(p.x-base.x,p.y-base.y)<18) continue;
@@ -3490,12 +3490,23 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
         h.hp=Math.min(h.maxhp,h.hp+healAmt);
         fxText78(h.x,h.y-70,`💚+${healAmt}`,"#46e6a0",18);
       }
+      // 前排護衛陣：面向最近威脅（冇怪就面向主角方向），幫主角企前面擋子彈
+      let guardAng=h.face, threatD=460;
+      for(const a of arena.animals){
+        if(a.dead) continue;
+        const ad=Math.hypot(a.x-h.x,a.y-h.y);
+        if(ad<threatD&&arenaLos63(h.x,h.y,a.x,a.y)){ threatD=ad; guardAng=Math.atan2(a.y-h.y,a.x-h.x); }
+      }
       for(let hi=0;hi<arena.helpers.length;hi++){
         const hf=arena.helpers[hi];
-        const slotAng=h.face+Math.PI+(hi-(arena.helpers.length-1)/2)*0.62;
-        const slotR=46+Math.floor(hi/3)*26;
+        const span=Math.min(0.56,1.7/Math.max(1,arena.helpers.length-1));
+        const slotAng=guardAng+(hi-(arena.helpers.length-1)/2)*span;
+        const slotR=54+Math.floor(hi/3)*24;
         let tx=h.x+Math.cos(slotAng)*slotR, ty=h.y+Math.sin(slotAng)*slotR;
-        if(!arenaLos63(h.x,h.y,tx,ty)){ tx=h.x; ty=h.y; }
+        if(!arenaLos63(h.x,h.y,tx,ty)){
+          const tx2=h.x+Math.cos(slotAng)*34, ty2=h.y+Math.sin(slotAng)*34;
+          if(arenaLos63(h.x,h.y,tx2,ty2)){ tx=tx2; ty=ty2; } else { tx=h.x; ty=h.y; }
+        }
         const dHero=Math.hypot(h.x-hf.x,h.y-hf.y);
         const losHero=arenaLos63(hf.x,hf.y,h.x,h.y);
         const hdx=tx-hf.x, hdy=ty-hf.y, hd=Math.hypot(hdx,hdy);
@@ -3653,7 +3664,17 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
     arena.animals=arena.animals.filter(a=>!a.dead);
     for(const p of arena.eproj){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt;
       if(MAZE63.some(([x,y,w2,h2])=>p.x>x&&p.x<x+w2&&p.y>y&&p.y<y+h2)) p.life=0;
-      if(Math.hypot(h.x-p.x,h.y-p.y)<h.r+10){ p.life=0;
+      if(p.life>0&&arena.helpers&&arena.helpers.length){
+        for(const hf of arena.helpers){
+          if(Math.hypot(hf.x-p.x,hf.y-p.y)<hf.r+14){
+            p.life=0;
+            burst78(p.x,p.y,0x7ef0ff,5,130);
+            fxText78(hf.x,hf.y-42,"🛡️擋彈","#7ef0ff",15);
+            break;
+          }
+        }
+      }
+      if(p.life>0&&Math.hypot(h.x-p.x,h.y-p.y)<h.r+10){ p.life=0;
         if(now>=arena.invulnUntil) hurtHero78(p.dmg,now); } }
     for(const p of arena.eproj) if(p.life<=0&&p.mesh){ view.scene.remove(p.mesh); p.mesh.geometry?.dispose?.(); p.mesh.material?.dispose?.(); p.mesh=null; }
     arena.eproj=arena.eproj.filter(p=>p.life>0);
