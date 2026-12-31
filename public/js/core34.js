@@ -2558,7 +2558,8 @@ function spawnBeast(){ const king=tide.spawned===tide.total-1;
     mutName:lastRec&&S.dna.gen>0?lastRec.name:"",
     x:40+Math.random()*(innerWidth-80),y:-30,r:(king?44:30+Math.random()*10)*sizeMul,flash:0,mesh:null,sx:0,sy:-99,sr:30});
   const nb=tide.beasts[tide.beasts.length-1];
-  try{ nb.mesh=buildAnimal78(king?"king":(tide.spawned%5===4?"elite":"fast"),nb.hue);
+  nb.drift156=(Math.random()-0.5)*34; nb.weave156=14+Math.random()*26; nb.weaveSpd156=0.7+Math.random()*0.9;
+  try{ nb.mesh=buildAnimal78(king?"king":(tide.spawned%5===4?"elite":"fast"),nb.hue,Math.max(1,tide.wave||1));
     nb.mesh.rotation.y=-Math.PI/2; // 面向城牆跑近
     if(nb.mesh.userData.label) nb.mesh.userData.label.scale.set(1.7,0.37,1);
     nb.mesh.scale.multiplyScalar((king?1.9:1.45)*sizeMul); // v146獸群遠處都要睇得清
@@ -2574,7 +2575,9 @@ function tideLoop(now){ if(!tide||tide.over) return;
 function tideLoopBody148(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)/1000); tide.last=now;
   const W=innerWidth,H=innerHeight, wallY=H*0.78, S146=tide.scene146;
   if(tide.spawned<tide.total && now-(tide.lastSpawn||0)>900 && tide.beasts.length<7){ spawnBeast(); tide.lastSpawn=now; }
-  for(const b of [...tide.beasts]){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700); b.x+=Math.sin(now/600+b.maxhp)*0.4;
+  for(const b of [...tide.beasts]){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700);
+    b.x+=((b.drift156||0)+Math.sin(now/750*(b.weaveSpd156||1)+b.maxhp)*(b.weave156||18))*dt;
+    b.x=Math.max(32,Math.min(W-32,b.x));
     if(b.y>wallY-10){ tide.wall-=b.dmg*(1-security58().def); b.y=wallY-40; b.hp-=999; tide.beasts=tide.beasts.filter(x=>x!==b);
       if(b.mesh){ S146.scene.remove(b.mesh); b.mesh=null; } } }
   // v146真3D：獸由遠山荒野跑近城牆，投影返屏幕座標畀瞄準判定（玩法數值唔改）
@@ -2946,6 +2949,57 @@ function buildHero78(){ const g=new THREE.Group(); // 雪凛造型：白髮雙�
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.28,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2; shadow.position.y=0.03; g.add(shadow);
   g.userData={legL,legR,armL,armR,gun}; return g; }
+function arenaReadHelpers154(){
+  try{
+    const live=window.__aenoDefense94?.()?.helpers;
+    if(Array.isArray(live)&&live.length) return live.slice(0,8);
+  }catch{}
+  try{
+    const raw=JSON.parse(localStorage.getItem("aeno_defense94")||"null");
+    if(Array.isArray(raw?.helpers101)) return raw.helpers101.slice(0,8).map(h=>({name:h.name||"幫手",kind:h.kind||"hunter",lv:Math.max(1,Math.floor(+h.lv)||1)}));
+  }catch{}
+  return [];
+}
+function arenaSafeHelperPos155(h,idx,total){
+  const base={x:h.x,y:h.y,r:h.r||22}; arenaCollide63(base);
+  const spread=(idx-(total-1)/2)*0.68;
+  const radii=[46,34,62];
+  for(const rad of radii){
+    for(const off of [0,0.5,-0.5,1.0,-1.0,Math.PI/2,-Math.PI/2,Math.PI]){
+      const ang=(h.face??-Math.PI/2)+Math.PI+spread+off;
+      const p={x:base.x+Math.cos(ang)*rad,y:base.y+Math.sin(ang)*rad,r:16};
+      arenaCollide63(p);
+      if(Math.hypot(p.x-base.x,p.y-base.y)<18) continue;
+      if(arenaLos63(base.x,base.y,p.x,p.y)) return {x:p.x,y:p.y};
+    }
+  }
+  return {x:base.x,y:base.y};
+}
+function buildArenaHelper154(hData,idx){
+  const kindCol={hunter:0x3b82f6,fighter:0xef4444,healer:0x22c55e,miner:0xf59e0b,scout:0xa855f7,gather:0x14b8a6};
+  const bodyCol=kindCol[hData.kind]||0x3b82f6;
+  const g=new THREE.Group();
+  const legL=new THREE.Group(), legR=new THREE.Group(); legL.position.set(0,0.62,0.13); legR.position.set(0,0.62,-0.13);
+  for(const leg of [legL,legR]){ aCyl78(leg,0.09,0.08,0.56,0x334155,0,-0.28,0); aBox78(leg,0.26,0.11,0.16,0x1e293b,0.06,-0.56,0); g.add(leg); }
+  aCyl78(g,0.26,0.34,0.68,bodyCol,0,0.96,0,10);
+  aSph78(g,0.33,0xf6d5b8,0,1.56,0);
+  aSph78(g,0.35,idx%2?0x4b5563:0x7c4a2d,-0.05,1.66,0,1,0.88,1);
+  const gun=new THREE.Group(); gun.position.set(0.32,1.16,-0.26);
+  aBox78(gun,0.54,0.12,0.12,0x334155,0.16,0,0); aCyl78(gun,0.04,0.04,0.38,0x0f172a,0.54,0.02,0).rotation.z=Math.PI/2;
+  aSph78(g,0.07,0x46e6a0,0.96,1.18,-0.26); g.add(gun);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.58,20),new THREE.MeshBasicMaterial({color:bodyCol,transparent:true,opacity:0.65,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.04; g.add(ring);
+  const cv=document.createElement("canvas"); cv.width=192; cv.height=46;
+  const ctx=cv.getContext("2d"); ctx.fillStyle="rgba(8,16,32,0.78)"; ctx.fillRect(4,4,184,38);
+  ctx.font="bold 24px sans-serif"; ctx.fillStyle="#7ef0ff"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(`🤝${String(hData.name||"幫手").slice(0,4)}`,96,24);
+  const tex=new THREE.CanvasTexture(cv);
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+  label.scale.set(2.55,0.64,1); label.position.y=2.36; g.add(label);
+  g.scale.setScalar(0.92);
+  g.userData={legL,legR,gun,label,bodyCol};
+  return g;
+}
 const ANIMAL_STYLE78={ // 角色造型：體色/頭/耳角/甲/體型
  fast:{body:0x6b7c94,belly:0xdfe8f2,ear:"point",tail:1.1,scale:0.92},
  tank:{body:0x8a6a4a,belly:0xc9a87a,ear:"round",tail:0.4,scale:1.3,tusks:true},
@@ -2955,37 +3009,62 @@ const ANIMAL_STYLE78={ // 角色造型：體色/頭/耳角/甲/體型
  spitter:{body:0x5e8a3a,belly:0xd8e8a8,ear:"none",tail:1.2,scale:1,sac:true},
  elite:{body:0x7a4a8a,belly:0xd8b8e8,ear:"point",tail:1,scale:1.55,spikes:true},
  king:{body:0x3a3f5e,belly:0x8a94c9,ear:"point",tail:1.3,scale:2.15,spikes:true,crown:true}};
-function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.fast, g=new THREE.Group();
+const STAGE_THEME156=[
+ {prefix:"",tint:null,accent:0xffd76a,ring:0xffd76a,kind:"base"},
+ {prefix:"冰霜",tint:0x88d4ff,accent:0xdff6ff,ring:0x7ef0ff,kind:"antler"},
+ {prefix:"熔岩",tint:0xff6a45,accent:0xffae42,ring:0xff5f3d,kind:"crystal"},
+ {prefix:"毒棘",tint:0x5ce08d,accent:0xc8ff57,ring:0x46e6a0,kind:"venom"},
+ {prefix:"雷甲",tint:0xffcf59,accent:0xfff1a8,ring:0xffb830,kind:"armor"},
+ {prefix:"星夜",tint:0xb282ff,accent:0x8ce8ff,ring:0xa855f7,kind:"wings"}];
+function buildAnimal78(role,hue,stage156=1){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.fast, g=new THREE.Group();
+  const th=STAGE_THEME156[Math.max(0,(Math.floor(+stage156)||1)-1)%STAGE_THEME156.length];
   const ctl83=modelReady83("wolf")?makeSkinned83("wolf",{h:1.5,ctx:"arena"}):null; // v146模型未載完用程序獸,唔好得血條冇身 // v83 Bob狼骨骼入射擊（自己context幾何，唔同主場景共用）
   let legs83=[], bodyMat;
   if(ctl83){ ctl83.object.rotation.y=Math.PI/2; g.add(ctl83.object); // GLB面向+z，轉到舊動物面向+x
     ctl83.play(["fast","dash","elite","king"].includes(role)?"run":"walk",0);
     bodyMat=ctl83.material;
-    if(role!=="fast") bodyMat.color.setHex(st.body).lerp(new THREE.Color(0xffffff),0.5); // 角色tint分工種，配件照舊疊
+    if(th.tint) bodyMat.color.setHex(th.tint).lerp(new THREE.Color(st.body),role==="fast"?0.25:0.42);
+    else if(role!=="fast") bodyMat.color.setHex(st.body).lerp(new THREE.Color(0xffffff),0.5); // 角色tint分工種，配件照舊疊
     if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.2,0.05,0);
   } else {
-  bodyMat=aMat78(st.body); if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.35,0.08,0);
+  bodyMat=aMat78(th.tint?th.tint:st.body); if(S.dna.gen>0) bodyMat.color.offsetHSL(((hue%360)/360)*0.35,0.08,0);
   const body=new THREE.Mesh(new THREE.SphereGeometry(0.72,16,12),bodyMat);
   body.scale.set(1.35,0.88,0.85); body.position.y=0.82; g.add(body);
-  aSph78(g,0.55,st.belly,0.12,0.62,0,1.25,0.7,0.78);
-  const head=aSph78(g,0.44,st.body,1.02,1.08,0); head.material=bodyMat;
-  aCone78(g,0.24,0.62,st.belly,1.48,0.98,0,8).rotation.z=-Math.PI/2; // 口鼻
+  aSph78(g,0.55,th.tint?th.accent:st.belly,0.12,0.62,0,1.25,0.7,0.78);
+  const head=aSph78(g,0.44,th.tint?th.tint:st.body,1.02,1.08,0); head.material=bodyMat;
+  aCone78(g,0.24,0.62,th.tint?th.accent:st.belly,1.48,0.98,0,8).rotation.z=-Math.PI/2; // 口鼻
   aSph78(g,0.1,0x222222,1.78,1.02,0);
   for(const s of [-1,1]){ aSph78(g,0.09,0x1a1a2e,1.34,1.24,s*0.24); // 眼
-    if(st.ear==="point") aCone78(g,0.16,0.55,st.body,0.88,1.58,s*0.26,6);
+    if(st.ear==="point") aCone78(g,0.16,0.55,th.tint?th.tint:st.body,0.88,1.58,s*0.26,6);
     else if(st.ear==="long"){ const e=aCone78(g,0.14,0.95,0xffffff,0.82,1.85,s*0.22,6); e.rotation.x=s*0.18; }
-    else if(st.ear==="round") aSph78(g,0.17,st.body,0.86,1.46,s*0.3);
+    else if(st.ear==="round") aSph78(g,0.17,th.tint?th.tint:st.body,0.86,1.46,s*0.3);
     if(st.tusks){ const t=aCone78(g,0.07,0.5,0xfff6dd,1.52,0.82,s*0.3,6); t.rotation.z=-0.7; } }
   for(const lx of [-0.58,0.58]) for(const s of [-1,1]){ const leg=new THREE.Group(); leg.position.set(lx,0.62,s*0.34);
-    aCyl78(leg,0.11,0.09,0.62,st.body,0,-0.3,0); g.add(leg); legs83.push(leg); }
-  const tail=aCyl78(g,0.06,0.13,1.0*st.tail,st.body,-1.12,1.0,0,6); tail.rotation.z=1.05; }
+    aCyl78(leg,0.11,0.09,0.62,th.tint?th.tint:st.body,0,-0.3,0); g.add(leg); legs83.push(leg); }
+  const tail=aCyl78(g,0.06,0.13,1.0*st.tail,th.tint?th.tint:st.body,-1.12,1.0,0,6); tail.rotation.z=1.05; }
+  // v156 每關唔同造型配件：鹿角/熔岩晶棘/毒囊背鰭/雷甲肩板/幻翼
+  if(th.kind==="antler"){
+    for(const s of [-1,1]){ const h1=aCone78(g,0.1,0.72,th.accent,0.82,1.62,s*0.26,6); h1.rotation.z=0.35; h1.rotation.x=s*0.42;
+      const h2=aCone78(g,0.07,0.42,0xffffff,0.68,1.84,s*0.42,5); h2.rotation.x=s*0.8; }
+  } else if(th.kind==="crystal"){
+    for(let i=0;i<5;i++){ const c=aCone78(g,0.13,0.55+(i%2)*0.18,i%2?th.accent:0xff4422,-0.62+i*0.28,1.42,0,5); c.rotation.z=0.22; }
+  } else if(th.kind==="venom"){
+    for(const s of [-1,1]){ aSph78(g,0.2,th.accent,0.08,0.98,s*0.44,1.25,0.85,0.85); }
+    for(let i=0;i<4;i++) aCone78(g,0.11,0.46,0x22c55e,-0.55+i*0.32,1.48,0,6);
+  } else if(th.kind==="armor"){
+    for(const s of [-1,1]){ aBox78(g,0.62,0.22,0.28,th.accent,0.18,1.22,s*0.42); }
+    aCyl78(g,0.28,0.34,0.18,th.accent,0.78,1.52,0,6);
+  } else if(th.kind==="wings"){
+    const wm=new THREE.MeshBasicMaterial({color:th.accent,transparent:true,opacity:0.72,side:THREE.DoubleSide});
+    for(const s of [-1,1]){ const wg=new THREE.Mesh(new THREE.ConeGeometry(0.46,1.35,4),wm); wg.position.set(-0.08,1.38,s*0.62); wg.rotation.x=s*1.08; wg.rotation.z=0.25; g.add(wg); }
+  }
   if(st.shell){ const shell=aSph78(g,0.82,0x3d5a4c,-0.05,1.02,0,1.3,0.72,0.92);
     for(let i=0;i<5;i++) aCone78(g,0.13,0.34,0xd8e8dd,-0.55+i*0.28,1.62,0,5); }
   if(st.spots) for(let i=0;i<7;i++) aSph78(g,0.13,0x6b4a1e,Math.cos(i*2.2)*0.7,1.05+(i%3)*0.16,Math.sin(i*2.2)*0.5);
   if(st.sac) aSph78(g,0.34,0xa8e063,0.72,0.62,0); // 毒囊
   if(st.halo){ const ring=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.06,8,24),
       new THREE.MeshBasicMaterial({color:0x7ee787})); ring.position.set(0.95,1.95,0); ring.rotation.x=Math.PI/2.4; g.add(ring); }
-  if(st.spikes) for(let i=0;i<6;i++) aCone78(g,0.14,0.55,0xc9d4ff,-0.75+i*0.3,1.58,0,5);
+  if(st.spikes) for(let i=0;i<6;i++) aCone78(g,0.14,0.55,th.kind!=="base"?th.accent:0xc9d4ff,-0.75+i*0.3,1.58,0,5);
   if(st.crown){ aCyl78(g,0.34,0.4,0.26,0xffd76a,0.95,1.72,0,8);
     for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; aCone78(g,0.09,0.34,0xffd76a,0.95+Math.cos(a)*0.3,1.98,Math.sin(a)*0.3,5); } }
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.95,20),
@@ -2997,13 +3076,15 @@ function buildAnimal78(role,hue){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.
   const fg=new THREE.Mesh(new THREE.PlaneGeometry(1.44,0.11),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:role==="healer"?0x7ee787:0x46e6a0,depthTest:false}));
   fg.position.z=0.01; bar.add(bg,fg); bar.renderOrder=5; g.add(bar);
   let label=null;
-  if(role==="elite"||role==="king"){ const cv=document.createElement("canvas"); cv.width=256; cv.height=56;
-    const c=cv.getContext("2d"); c.font="bold 30px sans-serif"; c.textAlign="center";
-    c.fillStyle="rgba(10,16,34,.78)"; c.beginPath(); c.roundRect(18,4,220,46,14); c.fill();
-    c.fillStyle=role==="king"?"#ff8fa3":"#e3c8ff"; c.fillText(role==="king"?"👑 獸王·夜魘":"⭐ 精英獸",128,38);
+  if(role==="elite"||role==="king"){ const cv=document.createElement("canvas"); cv.width=288; cv.height=62;
+    const c=cv.getContext("2d"); c.font="bold 32px sans-serif"; c.textAlign="center";
+    c.fillStyle="rgba(10,16,34,.82)"; c.beginPath(); c.roundRect(14,4,260,52,14); c.fill();
+    c.fillStyle=role==="king"?"#ff8fa3":"#e3c8ff";
+    const nm156=th.prefix?(role==="king"?`👑 ${th.prefix}·獸王`:`⭐ ${th.prefix}·精英`):(role==="king"?"👑 獸王·夜魘":"⭐ 精英獸");
+    c.fillText(nm156,144,41);
     label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));
-    label.scale.set(3.4,0.74,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
-  const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:0xffd76a,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
+    label.scale.set(3.6,0.78,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
+  const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:th.ring,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.14); // v141真影後假AO減淡
   g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
@@ -3091,14 +3172,14 @@ function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePre
   const st=arenaEnsure63(); let pickStage=st.stage||1;
   const el=document.createElement("div"); el.id="battlePrep112";
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;background:rgba(10,16,36,.97);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:14px;text-align:center";
-  const renderPrep=()=>{ const cfg=arenaStageCfg152(pickStage);
+  const renderPrep=()=>{ const cfg=arenaStageCfg152(pickStage), hCnt=arenaReadHelpers154().length;
     el.innerHTML=`<b style="font-size:18px">⚔️ 射擊場 · 關卡準備</b>
     <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 6px">
       <button id="arenaStagePrev152" style="min-width:42px;min-height:42px;border-radius:10px;border:1px solid #ffd166;background:#1a2548;color:#fff;font-size:18px"${pickStage<=1?" disabled":""}>◀</button>
       <div style="min-width:140px"><b style="font-size:20px;color:#ffd166">第 ${pickStage} 關${cfg.isBoss?" 👑":""}</b><br><small style="color:#bfe3ff">已解鎖 1–${st.maxStage} 關 · 目標 ${cfg.quota} 隻${cfg.isBoss?"（含獸王）":cfg.eliteQuota?`（含精英×${cfg.eliteQuota}）`:""}</small></div>
       <button id="arenaStageNext152" style="min-width:42px;min-height:42px;border-radius:10px;border:1px solid #ffd166;background:#1a2548;color:#fff;font-size:18px"${pickStage>=st.maxStage?" disabled":""}>▶</button>
     </div>
-    <div style="margin:6px 0 10px;line-height:1.45;font-size:13px;color:#dce8ff">每關怪物數量有限，清晒即過關解鎖下一關！每第3關出現獸王。材料入每日120池，AENO模擬普通0.0015/精英0.015/獸王0.075（入碎片路）。</div>
+    <div style="margin:6px 0 10px;line-height:1.5;font-size:15px;color:#dce8ff">🤝 隨行幫手：<b>${hCnt}</b> 人${hCnt?"（會一齊入場自動開槍支援！）":"（去打獵招攬即可一齊入場）"}<br>每關怪物數量有限兼有唔同造型，近距離先會發現你，清晒過關解鎖下一關！每第3關出獸王。材料入每日120共用池（今日 <b>${st.got}/120</b>），AENO模擬普通0.0015/精英0.015/獸王0.075（入碎片路）。${st.got>=120?`<br><span style="color:#ffd166;font-weight:700">⚠️ 今日四來源共用池已滿（120/120），本局仍照計 XP、過關解鎖同模擬 AENO；材料明日重置。</span>`:""}</div>
     <button id="battleStart112" style="min-height:52px;padding:10px 18px;border-radius:12px;border:none;background:linear-gradient(92deg,#46e6a0,#ffd76a);font:800 16px var(--font)">開始第 ${pickStage} 關</button>
     <button id="battleCancel112" style="min-height:52px;padding:10px 18px;border-radius:12px">取消</button>`;
     el.querySelector("#arenaStagePrev152").onclick=()=>{ if(pickStage>1){ pickStage--; renderPrep(); } };
@@ -3114,7 +3195,7 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
   const wrap=document.createElement("div"); wrap.id="arenaWrap63";
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
     <div id="arenaHud63"><span id="arenaInfo63"></span>
-      <span id="arenaDir96" style="position:absolute;left:50%;top:64px;transform:translateX(-50%);background:rgba(10,16,36,.8);color:#ffd166;border:1px solid #ffd166;border-radius:12px;padding:4px 10px;font-size:15px;pointer-events:none"></span><span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
+      <span id="arenaDir96" style="position:absolute;left:50%;top:68px;transform:translateX(-50%);background:rgba(10,16,36,.84);color:#ffd166;border:1.5px solid #ffd166;border-radius:12px;padding:5px 12px;font-size:16.5px;font-weight:800;pointer-events:none"></span><span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
       <button id="arenaQuit63">離開</button></span></div>
     <div id="arenaBar78"><div id="arenaHp78"></div><div id="arenaXp78"></div></div>
     <div id="arenaJoy63"><div id="arenaKnob63"></div></div>
@@ -3142,7 +3223,18 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
     quota:cfg.quota,budget:cfg.quota,regularQuota:cfg.regularQuota,regularSpawned:0,eliteQuota:cfg.eliteQuota,elitesSpawned:0,
     isBossStage:cfg.isBoss,aliveCap:cfg.aliveCap,stageHpScale:cfg.hpScale,stageDmgScale:cfg.dmgScale,
     spawned:0,emptySince95:0,farSince95:0,eliteAt:[],kingSpawned:false,kingDead:false,clearAt153:0,matGot0:st.got,aenoUnits79:0,
+    helpers:[],helperHealAt154:0,
     camX:600,camY:820,walkPhase:0,moving:false,novice99,grade99:"",survival99:0};
+  { const rawH=arenaReadHelpers154();
+    arena.helpers=rawH.map((hd,i)=>{
+      const pos=arenaSafeHelperPos155(arena.hero,i,rawH.length);
+      const mesh=buildArenaHelper154(hd,i);
+      mesh.position.set(a3x78(pos.x),0,a3z78(pos.y));
+      view.scene.add(mesh);
+      return {name:hd.name||"幫手",kind:hd.kind||"hunter",lv:Math.max(1,Math.floor(+hd.lv)||1),
+        x:pos.x,y:pos.y,r:16,face:-Math.PI/2,fireAt:performance.now()+400+i*180,lastShot:0,moving:false,walkPhase:i*1.1,stuckMs:0,mesh};
+    });
+  }
   const setWep=i=>{ arena.weapon=i;
     wrap.querySelector("#arenaWep78").innerHTML=`${WEAPONS63[i].icon}<small>${WEAPONS63[i].name}</small>`; };
   arena.setWep78=setWep; setWep(0);
@@ -3176,8 +3268,8 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
   arena.keyUp=e=>{ arena.keys[e.key.toLowerCase()]=false; };
   addEventListener("keydown",arena.keyDown); addEventListener("keyup",arena.keyUp);
   const initCount=Math.min(4,cfg.regularQuota);
-  for(let i=0;i<initCount;i++) spawnArenaAnimal63(); // 開局即刷第一批有限獸群
-  toast34(`🏹 ${view.pal.label}射擊場 第${stage}關：共${cfg.quota}隻怪${cfg.isBoss?"（尾聲獸王降臨！）":""}，清晒即過關解鎖下一關${novice99?" · 🛡️新手保護60秒唔死":""}`);
+  for(let i=0;i<initCount;i++) spawnArenaAnimal63(null,false,i<2); // 開局2隻喺前方視線內，其餘自然巡邏
+  toast34(`🏹 ${view.pal.label}射擊場 第${stage}關：共${cfg.quota}隻怪${cfg.isBoss?"（尾聲獸王降臨！）":""}${arena.helpers.length?` · 🤝${arena.helpers.length}位幫手一齊開槍支援！`:""}${novice99?" · 🛡️新手保護60秒唔死":""}`);
   requestAnimationFrame(arenaLoop63); }
 function castNova78(){ if(!arena||arena.paused||!arena.unlockNova) return; const now=performance.now();
   if(now<arena.novaCdUntil) return; arena.novaCdUntil=now+12000;
@@ -3198,7 +3290,7 @@ function burst78(x,y,color,n=12,spd=260){ if(!arena) return;
       t:performance.now(),life:420+Math.random()*320,color}); } }
 function fxText78(x,y,txt,col="#fff",size=17){ if(!arena) return;
   arena.fx.push({x,y,t:performance.now(),txt,col,size}); if(arena.fx.length>26) arena.fx.shift(); }
-function spawnArenaAnimal63(forceRole,isSummon){
+function spawnArenaAnimal63(forceRole,isSummon,nearFront){
   const boss=forceRole==="king", elite=forceRole==="elite";
   if(!isSummon){
     if(boss){ if(arena.kingSpawned&&arena.spawned>=arena.quota+3) return null; }
@@ -3213,21 +3305,24 @@ function spawnArenaAnimal63(forceRole,isSummon){
   const agg=dnaParamsAgg();
   const hpMul=(arena.stageHpScale||1)*agg.hpMul*(boss?9.5:elite?4.5:1.15);
   let x=600,y=200,tries=0,ok96=false;
-  while(tries<40&&!ok96){ const north=Math.random()<0.7; // v96可見扇區:直屏北809/南287/東西151,70%北240-340見到打到
-    const ang=north?-Math.PI/2+(Math.random()-0.5)*1.9:Math.random()*Math.PI*2;
-    const dist=north?240+Math.random()*100:210+Math.random()*50;
+  while(tries<40&&!ok96){
+    const front=nearFront||boss||isSummon;
+    const ang=front?-Math.PI/2+(Math.random()-0.5)*1.6:Math.random()*Math.PI*2;
+    const dist=front?(230+Math.random()*110):(290+Math.random()*280);
     x=Math.max(70,Math.min(ARENA_W63-70,arena.hero.x+Math.cos(ang)*dist));
     y=Math.max(70,Math.min(ARENA_H63-70,arena.hero.y+Math.sin(ang)*dist)); tries++;
-    ok96=Math.hypot(x-arena.hero.x,y-arena.hero.y)>=190&&arenaLos63(x,y,arena.hero.x,arena.hero.y)&&
+    ok96=Math.hypot(x-arena.hero.x,y-arena.hero.y)>=200&&(!front||arenaLos63(x,y,arena.hero.x,arena.hero.y))&&
       !MAZE63.some(([rx,ry,rw,rh])=>x>rx-26&&x<rx+rw+26&&y>ry-26&&y<ry+rh+26); }
-  if(!ok96) return null; // 搵唔到可見位跳過,唔扣spawned唔刷牆後獸
+  if(!ok96) return null; // 搵唔到合適位置跳過,唔扣spawned
   const a={...base,role,x,y,r:(boss?52:elite?44:role==="tank"||role==="armor"?36:29)*agg.sizeMul,
     hp:Math.round(base.hp*(role==="healer"?0.8:role==="spitter"?0.9:1)*hpMul),
     spd:base.spd*9.5*agg.spdMul*(role==="fast"?1.28:elite?0.88:boss?0.9:1),
     dmg:Math.round(base.dmg*(arena.stageDmgScale||1)*agg.dmgMul*(boss?1.5:elite?1.35:1)),
     flash:0,atkAt:0,dashAt:0,healAt:0,spitAt:0,slamAt:0,vx:0,vy:0,phase:Math.random()*6.28,
+    alerted:!!isSummon||boss,lastSeenAt:isSummon||boss?performance.now():0,
+    wanderAng:Math.random()*Math.PI*2,wanderUntil:performance.now()+1800+Math.random()*2200,
     orbit:(Math.random()<0.5?-1:1),hue:(agg.hue+arena.kills*47)%360,dead:false};
-  a.maxhp=a.hp; a.obj=buildAnimal78(role,a.hue);
+  a.maxhp=a.hp; a.obj=buildAnimal78(role,a.hue,stg);
   a.obj.position.set(a3x78(x),0,a3z78(y)); arena.view.scene.add(a.obj);
   arena.animals.push(a); arena.spawned++;
   if(isSummon){ arena.quota++; arena.budget=arena.quota; }
@@ -3269,6 +3364,10 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
   if(weapon==="shotgun"&&Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y)<160) mul*=1.35;
   mul*=1+arena.markBonus;
   const real=Math.max(1,Math.round(dmg*mul)); a.hp-=real; a.flash=now;
+  // 被打中即警戒反擊，並驚動150像素內嘅同伴
+  if(!a.alerted){ a.alerted=true; fxText78(a.x,a.y-a.r-24,"!","#ffd166",20); }
+  a.lastSeenAt=now;
+  if(arena){ for(const o of arena.animals){ if(o!==a&&!o.dead&&!o.alerted&&Math.hypot(o.x-a.x,o.y-a.y)<150){ o.alerted=true; o.lastSeenAt=now; } } }
   if(arena.knock){ const d=Math.max(1,Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y));
     a.vx+=(a.x-arena.hero.x)/d*arena.knock; a.vy+=(a.y-arena.hero.y)/d*arena.knock; }
   fxText78(a.x,a.y-a.r-10,(crit?"暴擊 ":"")+real,crit?"#ffd76a":"#ffffff",crit?26:16);
@@ -3373,14 +3472,93 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
         if(now-arena.emptySince95>900){ for(let i=arena.animals.length;i<3&&arena.regularSpawned<arena.regularQuota;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
       else arena.emptySince95=0;
       for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
-        if(d>700){ const ang=-Math.PI/2+(Math.random()-0.5)*1.6,dist=280+Math.random()*60;
+        if(d>760&&arena.regularSpawned>=arena.regularQuota&&arena.elitesSpawned>=arena.eliteQuota&&arena.animals.length<=2){
+          const ang=-Math.PI/2+(Math.random()-0.5)*1.4,dist=340+Math.random()*60;
           a.x=h.x+Math.cos(ang)*dist;a.y=h.y+Math.sin(ang)*dist;a.vx=0;a.vy=0;arenaCollide63(a); } }
-      } // v96遠獸全體回收北扇區,搬現有唔新增零刷獎
+      }
     if(now>arena.spawnAt&&arena.animals.length<aliveCap&&arena.regularSpawned<arena.regularQuota){
       const burstN=arena.stage>=4?2:1;
       for(let i=0;i<burstN&&arena.animals.length<aliveCap&&arena.regularSpawned<arena.regularQuota;i++) spawnArenaAnimal63();
       arena.spawnAt=now+Math.max(550,1300-arena.stage*75); }
     arenaFire63(now);
+    // 隨行奴隸／幫手：自動跟隨主角走位＋開槍射怪＋治療幫手回血
+    if(arena.helpers&&arena.helpers.length){
+      const healers=arena.helpers.filter(hf=>hf.kind==="healer").length;
+      if(healers>0&&now>(arena.helperHealAt154||0)&&h.hp<h.maxhp){
+        arena.helperHealAt154=now+6000;
+        const healAmt=healers*5;
+        h.hp=Math.min(h.maxhp,h.hp+healAmt);
+        fxText78(h.x,h.y-70,`💚+${healAmt}`,"#46e6a0",18);
+      }
+      for(let hi=0;hi<arena.helpers.length;hi++){
+        const hf=arena.helpers[hi];
+        const slotAng=h.face+Math.PI+(hi-(arena.helpers.length-1)/2)*0.62;
+        const slotR=46+Math.floor(hi/3)*26;
+        let tx=h.x+Math.cos(slotAng)*slotR, ty=h.y+Math.sin(slotAng)*slotR;
+        if(!arenaLos63(h.x,h.y,tx,ty)){ tx=h.x; ty=h.y; }
+        const dHero=Math.hypot(h.x-hf.x,h.y-hf.y);
+        const losHero=arenaLos63(hf.x,hf.y,h.x,h.y);
+        const hdx=tx-hf.x, hdy=ty-hf.y, hd=Math.hypot(hdx,hdy);
+        let vx=0, vy=0;
+        hf.moving=hd>14;
+        if(hf.moving){
+          if(!arenaLos63(hf.x,hf.y,tx,ty)){
+            const fd=arenaFlowDir83(hf,h,now);
+            if(fd){ vx=fd.tx; vy=fd.ty; }
+            else { vx=hdx/hd; vy=hdy/hd; }
+          } else { vx=hdx/hd; vy=hdy/hd; }
+          for(let hj=0;hj<arena.helpers.length;hj++){
+            if(hj===hi) continue;
+            const oh=arena.helpers[hj], sx=hf.x-oh.x, sy=hf.y-oh.y, sd=Math.hypot(sx,sy);
+            if(sd>0.1&&sd<28){ vx+=sx/sd*0.45; vy+=sy/sd*0.45; }
+          }
+          const vL=Math.hypot(vx,vy)||1;
+          const hsp=Math.min(h.speed*1.12,Math.max(hd*4.2,dHero>110?h.speed*1.08:0));
+          const px=hf.x, py=hf.y;
+          hf.x+=vx/vL*hsp*dt; hf.y+=vy/vL*hsp*dt;
+          arenaCollide63(hf);
+          const movedD=Math.hypot(hf.x-px,hf.y-py);
+          if(movedD<hsp*dt*0.25&&dHero>56) hf.stuckMs=(hf.stuckMs||0)+dt*1000;
+          else hf.stuckMs=Math.max(0,(hf.stuckMs||0)-dt*2000);
+          hf.walkPhase+=dt*10;
+        } else {
+          hf.stuckMs=0;
+        }
+        // 防止幫手被迷宮牆隔開或走失：自動繞牆唔得就傳送返主角身邊
+        if(dHero>300||(!losHero&&dHero>165&&(hf.stuckMs||0)>800)||(hf.stuckMs||0)>1300){
+          const rp=arenaSafeHelperPos155(h,hi,arena.helpers.length);
+          hf.x=rp.x; hf.y=rp.y; hf.stuckMs=0;
+          burst78(hf.x,hf.y,0x7ef0ff,6,110);
+        }
+        // 搵最近有視線目標開槍協助主角（唔好對牆亂射）
+        let best=null, bd=390;
+        for(const a of arena.animals){
+          if(a.dead) continue;
+          const ad=Math.hypot(a.x-hf.x,a.y-hf.y);
+          if(ad<bd&&arenaLos63(hf.x,hf.y,a.x,a.y)){ bd=ad; best=a; }
+        }
+        if(best){
+          hf.face=Math.atan2(best.y-hf.y,best.x-hf.x);
+          if(now>=hf.fireAt){
+            hf.fireAt=now+Math.max(580,980-(hf.lv-1)*55);
+            hf.lastShot=now;
+            const col=0x46e6a0;
+            const mesh=new THREE.Group();
+            const core=new THREE.Mesh(new THREE.SphereGeometry(0.11,8,6),new THREE.MeshBasicMaterial({color:col}));
+            mesh.add(core);
+            const trail=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.06,0.06),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.6}));
+            trail.position.x=-0.38; mesh.add(trail); mesh.rotation.y=-hf.face;
+            view.scene.add(mesh);
+            const hdmg=Math.round((8+(hf.lv-1)*3)*(hf.kind==="hunter"?1.3:hf.kind==="healer"?0.75:1)*(0.85+0.15*arena.dmgMul));
+            arena.bullets.push({x:hf.x+Math.cos(hf.face)*22,y:hf.y+Math.sin(hf.face)*22,
+              vx:Math.cos(hf.face)*760,vy:Math.sin(hf.face)*760,
+              dmg:hdmg,pierce:0,splash:0,weapon:"assault",life:0.65,hit:new Set(),mesh,fromHelper:true});
+          }
+        } else if(hf.moving&&(vx||vy)){
+          hf.face=Math.atan2(vy,vx);
+        }
+      }
+    }
     // 動物助手/咆哮
     if(arena.petDps&&now>arena.petAt&&arena.animals.length){ arena.petAt=now+700;
       let near=null,nd=1e18; for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y); if(d<nd){nd=d;near=a;}}
@@ -3400,16 +3578,38 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
           if(b.pierce>0)b.pierce--; else b.life=0; break; } } }
     for(const b of arena.bullets) if(b.life<=0&&b.mesh){ view.scene.remove(b.mesh); b.mesh.geometry?.dispose?.(); b.mesh.material?.dispose?.(); b.mesh=null; } // v148真dispose唔累積GPU
     arena.bullets=arena.bullets.filter(b=>b.life>0);
-    // 敵人行為：包圍/衝刺預警/遠程吐毒/回血/精英獸王紅圈大招
+    // 敵人行為：近距離／視線內先會發現主角，遠處只會巡邏；發現後先追擊/衝刺/吐毒/大招
     for(const a of arena.animals){ if(a.dead) continue;
       const dx=h.x-a.x,dy=h.y-a.y,d=Math.max(1,Math.hypot(dx,dy));
-      let sp=a.spd*(1-arena.slow)*(d>540?1.75:d>420?1.35:1), tx=dx/d, ty=dy/d; // 潮水遠處加速埋身，唔俾迷宮困到畫面空
+      const sightR=a.role==="king"?380:a.role==="elite"?320:280;
+      const hearR=a.role==="king"?250:a.role==="elite"?210:175;
+      const loseR=a.role==="king"?560:480;
+      const hasLos=(d<sightR&&arenaLos63(a.x,a.y,h.x,h.y))||d<hearR;
+      if(hasLos){
+        if(!a.alerted){ a.alerted=true; fxText78(a.x,a.y-a.r-24,"!","#ffd166",20); }
+        a.lastSeenAt=now;
+      } else if(a.alerted&&d>loseR&&now-(a.lastSeenAt||0)>3500){
+        a.alerted=false;
+        a.wanderAng=Math.random()*Math.PI*2;
+        a.wanderUntil=now+2000;
+      }
+      if(!a.alerted){
+        if(now>(a.wanderUntil||0)){ a.wanderAng=Math.random()*Math.PI*2; a.wanderUntil=now+1800+Math.random()*2400; }
+        const wsp=a.spd*(1-arena.slow)*0.42;
+        const wtx=Math.cos(a.wanderAng||0), wty=Math.sin(a.wanderAng||0);
+        const px=a.x, py=a.y;
+        a.vx=(a.vx||0)*0.82+wtx*wsp*0.18; a.vy=(a.vy||0)*0.82+wty*wsp*0.18;
+        a.x+=a.vx*dt; a.y+=a.vy*dt; arenaCollide63(a);
+        if(Math.hypot(a.x-px,a.y-py)<Math.abs(wsp)*dt*0.25){ a.wanderAng=(a.wanderAng||0)+Math.PI*0.7+(Math.random()-0.5)*0.8; a.wanderUntil=now+1400; }
+        continue;
+      }
+      let sp=a.spd*(1-arena.slow), tx=dx/d, ty=dy/d;
       if(a.role==="fast"&&d>130){ const oa=Math.atan2(dy,dx)+a.orbit*0.55; tx=Math.cos(oa); ty=Math.sin(oa); } // 包圍繞側
       if(a.role==="dash"&&d<320&&d>130&&now>a.dashAt&&!a.teleUntil){ a.teleUntil=now+600; a.teleAng=Math.atan2(dy,dx); }
       if(a.teleUntil&&now>=a.teleUntil){ a.teleUntil=0; a.dashAt=now+2600;
         a.vx=Math.cos(a.teleAng)*460; a.vy=Math.sin(a.teleAng)*460; }
       if(a.role==="spitter"){ if(d<270){ tx=-dx/d; ty=-dy/d; } else if(d<380){ tx=-dy/d*a.orbit; ty=dx/d*a.orbit; }
-        if(d<560&&now>a.spitAt&&arenaLos63(a.x,a.y,h.x,h.y)){ a.spitAt=now+2100;
+        if(d<440&&now>a.spitAt&&arenaLos63(a.x,a.y,h.x,h.y)){ a.spitAt=now+2100;
           const mesh=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8),
             new THREE.MeshBasicMaterial({color:0xa8e063})); view.scene.add(mesh);
           arena.eproj.push({x:a.x,y:a.y,vx:dx/d*330,vy:dy/d*330,dmg:a.dmg,life:2.2,mesh}); } }
@@ -3430,10 +3630,10 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
           for(const o of arena.animals) if(o!==a&&!o.dead&&Math.hypot(o.x-a.x,o.y-a.y)<200)
             o.hp=Math.min(o.maxhp,o.hp+8); }
         if(d<240) sp*=-0.55; }
-      // v83 繞牆：視線俾牆擋就跟flow-field行（spitter/healer退避唔跟，照自己邏輯）
+      // v83 繞牆：只喺警戒追擊時先繞牆搵主角
       if(a.role!=="spitter"&&a.role!=="healer"){
         const fd=arenaFlowDir83(a,h,now);
-        if(fd){ tx=fd.tx; ty=fd.ty; sp=Math.max(sp,a.spd*1.15); } }
+        if(fd){ tx=fd.tx; ty=fd.ty; sp=Math.max(sp,a.spd*1.12); } }
       a.vx=(a.vx||0)*0.82+tx*sp*0.18; a.vy=(a.vy||0)*0.82+ty*sp*0.18;
       // v83 防停滯：想行但實際郁得慢（頂牆/俾獸群擠），切線推一把+短暫加速
       const spdNow83=Math.hypot(a.vx,a.vy);
@@ -3463,12 +3663,14 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       if(d<42&&!dr.got){ dr.got=true;
         if(dr.kind==="xp"){ arena.xp+=dr.amt; }
         else { const b98=window.__aenoMat98; // v98單一池橋接,橋未載入fail-closed amt0唔另開120
-          const amt=b98?b98.grantArena(Math.round(dr.amt)):0;
-          if(b98) st.got=b98.earnedToday();
+          const curGot=b98?b98.earnedToday():0;
+          if(b98) st.got=curGot;
+          const amt=b98&&curGot<120?b98.grantArena(Math.round(dr.amt)):0;
+          if(b98&&amt>0) st.got=b98.earnedToday();
           if(amt>0){ const lim=dr.kind==="gold"?999999:cap();
             const raw=S.res[dr.kind]+amt; if(raw>lim)S.overflow[dr.kind]=(S.overflow[dr.kind]||0)+(raw-lim);
             S.res[dr.kind]=Math.min(lim,raw); save(); }
-          fxText78(h.x,h.y-58,amt>0?`+${amt} ${dr.kind}`:"今日材料封頂","#46e6a0",16); } } }
+          fxText78(h.x,h.y-58,amt>0?`+${amt} ${dr.kind}`:"材料池已滿(明日重置)",amt>0?"#46e6a0":"#ffd166",15); } } }
     for(const dr of arena.drops) if(dr.got&&dr.mesh){ view.scene.remove(dr.mesh); dr.mesh.geometry?.dispose?.(); dr.mesh.material?.dispose?.(); dr.mesh=null; }
     arena.drops=arena.drops.filter(d2=>!d2.got);
     if(arena.xp>=arena.xpNeed){ arena.xp-=arena.xpNeed; arena.level++;
@@ -3488,7 +3690,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   const leftMonsters152=Math.max(0,arena.quota-arena.kills);
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftMonsters152}隻 ⏱${mm}:${ss}${arena.novice99&&arena.elapsed<60?` 🛡️新手保護${Math.ceil(60-arena.elapsed)}秒`:""} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${st2.got}/120 ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
+    `${view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftMonsters152}隻 ⏱${mm}:${ss}${arena.novice99&&arena.elapsed<60?` 🛡️新手保護${Math.ceil(60-arena.elapsed)}秒`:""} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))}${arena.helpers?.length?` 🤝${arena.helpers.length}`:""} Lv.${arena.level} 材料${st2.got}/120${st2.got>=120?"(已滿)":""} ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
   { const el96=arena.wrap.querySelector("#arenaDir96"); let near96=null,nd96=1e18;
     for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y);if(d<nd96){nd96=d;near96=a;}}
     if(el96){ if(near96){ const ang=Math.atan2(near96.y-h.y,near96.x-h.x);
@@ -3531,6 +3733,13 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
   u.gun.position.x=0.42+(now-arena.lastShot<70?-0.09:0);
   ho.visible=!(now<arena.heroFlashUntil&&Math.floor(now/45)%2===0);
   ho.scale.setScalar(now<arena.dashUntil?1.06:1);
+  if(arena.helpers) for(const hf of arena.helpers){ if(!hf.mesh) continue;
+    const hbob=hf.moving?Math.abs(Math.sin(hf.walkPhase))*0.1:Math.sin(now/520+hf.x)*0.02;
+    hf.mesh.position.set(a3x78(hf.x),hbob,a3z78(hf.y)); hf.mesh.rotation.y=-hf.face;
+    const hu=hf.mesh.userData, hsw=hf.moving?Math.sin(hf.walkPhase)*0.65:0;
+    hu.legL.rotation.z=hsw; hu.legR.rotation.z=-hsw;
+    hu.gun.position.x=0.32+(now-hf.lastShot<70?-0.07:0);
+    if(hu.label) hu.label.quaternion.copy(view.camera.quaternion); }
   for(const a of arena.animals){ if(!a.obj) continue;
     const spd=Math.hypot(a.vx,a.vy), ph=now/130+a.phase;
     a.obj.position.set(a3x78(a.x),Math.abs(Math.sin(ph))*Math.min(0.16,spd*0.001),a3z78(a.y));
@@ -3600,7 +3809,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     const h=arena.hero, stHud=arenaEnsure63(), leftHud=Math.max(0,arena.quota-arena.kills);
     const remainHud=Math.max(0,CHAPTER78-arena.elapsed), mmHud=Math.floor(remainHud/60), ssHud=String(Math.floor(remainHud%60)).padStart(2,"0");
     const infoEl=arena.wrap.querySelector("#arenaInfo63");
-    if(infoEl) infoEl.textContent=`${arena.view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftHud}隻 ⏱${mmHud}:${ssHud} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${stHud.got}/120 ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
+    if(infoEl) infoEl.textContent=`${arena.view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftHud}隻 ⏱${mmHud}:${ssHud} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))} Lv.${arena.level} 材料${stHud.got}/120${stHud.got>=120?"(已滿)":""} ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
     const dirEl=arena.wrap.querySelector("#arenaDir96");
     if(dirEl) dirEl.textContent=reason==="clear"?"✅ 全清通關！":dead?"💀 挑戰失敗":"🏹 關卡結算";
     renderArena78(performance.now(),0.016);
@@ -3622,7 +3831,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
   box.innerHTML=`<div class="arenaSettleCard78">
     <h2>${reason==="clear"?`🏆 第${stage}關通關`:dead?"💀 挑戰失敗":"🏹 關卡結算"} <span class="arenaGrade78">${grade}</span></h2>
     <p>存活 <b>${mins}:${secs}</b> · 擊倒 <b>${kills}/${arena.quota}</b> · 第${stage}關 · Lv.${arena.level}</p>
-    <p>材料 +<b>${matGain}</b>（今日${st.got}/120）· ◈AENO模擬 +<b>${led79.amount.toFixed(6)}</b>（真AENO仍0）</p>
+    <p>材料 +<b>${matGain}</b>（${matGain===0&&st.got>=120?"今日共用池 120/120 已滿，明日重置":`今日${st.got}/120`}）· ◈AENO模擬 +<b>${led79.amount.toFixed(6)}</b>（真AENO仍0）</p>
     <div class="arenaSettleBtns78">${reason==="clear"?`<button id="arenaNext152" style="background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#091322;font-weight:800">➡️ 下一關（第${stage+1}關）</button>`:""}<button id="arenaAgain78">🔁 再玩第${stage}關</button>
     <button id="arenaLeave78">🏠 返領地</button></div></div>`;
   box.classList.remove("hidden"); window.AenoFX121?.celebrate(box.querySelector(".arenaSettleCard78")); window.AenoFX121?.pop(box.querySelector(".arenaGrade78"),1.25); // v121 GSAP結算卡彈入
@@ -3662,7 +3871,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp)},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
