@@ -457,7 +457,58 @@ function nextEraHint(){ const i=ERAS.indexOf(currentEra()); if(i>=ERAS.length-1)
   e.tech.forEach(t=>{ if(!hasTech(t)) miss.push("研究"+techOf(t).name); });
   Object.entries(e.build).forEach(([id,n])=>{ if(builtCount(id)<n) miss.push("起"+BUILDINGS.find(b=>b.id===id).name); });
   return `下一時代「${e.name}」：${miss.join("、")||"就快到"}`; }
-function researchSecs(t){ const lab=maxLv75("lab"); const div=Math.min(2,(1+Math.min(0.64,lab*0.08))*buildSpeedMul(S.workerAlloc||{})); return Math.max(60,Math.round(t.secs/div)); } // v88 研究所/工人加速封頂最多快一倍，唔再Lv高就幾分鐘研發完量子科技
+// ---------- v168 時代里程碑皮膚＋開工禮＋研究加速（包入2×封頂，唔動真AENO，舊存檔懶初始化） ----------
+const ERA_SKINS168=[
+  {id:"auto",name:"跟隨時代",minEra:0,halo:null,roof:null},
+  {id:"hearth",name:"原始火光",minEra:0,halo:0xff9a3c,roof:0xc2542b},
+  {id:"bronze",name:"青銅曜金",minEra:2,halo:0xffcf5c,roof:0xb8862b},
+  {id:"industrial",name:"工業琥珀",minEra:4,halo:0x66e0ff,roof:0x3f6e8a},
+  {id:"quantum",name:"量子極光",minEra:6,halo:0x66ffe0,roof:0x2b8a82},
+];
+const ERA_GIFTS168=[
+  {era:1,wood:80,stone:60,food:60,gold:80},
+  {era:2,wood:140,stone:100,food:120,gold:150},
+  {era:3,wood:220,stone:180,iron:80,gold:260},
+  {era:4,wood:320,stone:260,iron:160,gold:420},
+  {era:5,wood:480,stone:380,iron:280,gold:700},
+  {era:6,wood:650,stone:520,iron:450,gold:1200},
+  {era:7,wood:900,stone:750,iron:700,gold:2000},
+];
+function eraMilestoneEnsure168(){
+  if(!S.eraMilestones168||typeof S.eraMilestones168!=="object") S.eraMilestones168={claimed:{},skin:"auto"};
+  if(!S.eraMilestones168.claimed||typeof S.eraMilestones168.claimed!=="object") S.eraMilestones168.claimed={};
+  if(!ERA_SKINS168.some(x=>x.id===S.eraMilestones168.skin)) S.eraMilestones168.skin="auto";
+  return S.eraMilestones168;
+}
+function activeEraSkin168(){
+  const m=eraMilestoneEnsure168(), eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+  const chosen=ERA_SKINS168.find(x=>x.id===m.skin);
+  if(chosen&&eraIdx>=chosen.minEra) return chosen;
+  return ERA_SKINS168[0];
+}
+function setEraSkin168(id){
+  const sk=ERA_SKINS168.find(x=>x.id===id), eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+  if(!sk||eraIdx<sk.minEra){ toast34("🎨 未到呢個時代，未解鎖此皮膚"); return false; }
+  eraMilestoneEnsure168().skin=id; save(); buildCoreHearth167(true); rebuildPlaced(); renderList72();
+  toast34(`🎨 已套用時代皮膚：${sk.name}（純外觀，唔影響數值）`); return true;
+}
+function claimEraGift168(){
+  const m=eraMilestoneEnsure168(), eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+  let got=0; const sum={};
+  for(const g of ERA_GIFTS168){
+    if(g.era>eraIdx||m.claimed[g.era]) continue;
+    m.claimed[g.era]=Date.now(); got++;
+    for(const k of ["wood","stone","iron","food","gold"]) if(g[k]){
+      const lim=k==="gold"?999999:cap(); S.res[k]=Math.min(lim,(S.res[k]||0)+g[k]);
+      sum[k]=(sum[k]||0)+g[k];
+    }
+  }
+  if(!got){ toast34("🎁 目前時代開工禮已領晒，升下一時代再有新禮包"); return false; }
+  save(); render(); renderList72();
+  toast34(`🎁 領取時代開工禮（${got}檔）：${costText(sum)}（唔派AENO）`); flyReward57(`🎁 時代禮`); return true;
+}
+function eraResearchMul168(){ return Math.max(0,ERAS.indexOf(currentEra()))>=2?1.1:1; } // v168 研究時間-10%，嚴格包入2×總封頂入面
+function researchSecs(t){ const lab=maxLv75("lab"); const div=Math.min(2,(1+Math.min(0.64,lab*0.08))*buildSpeedMul(S.workerAlloc||{})*eraResearchMul168()); return Math.max(60,Math.round(t.secs/div)); } // v88 研究所/工人/時代里程碑加速封頂最多快一倍，唔再Lv高就幾分鐘研發完量子科技
 function researchDurText88(secs){ const real=secs>=365*86400?`約${(secs/(365*86400)).toFixed(1)}現實年`:secs>=86400?`約${(secs/86400).toFixed(secs%86400?1:0)}日`:secs>=3600?`約${(secs/3600).toFixed(secs%3600?1:0)}小時`:secs>=60?`約${Math.round(secs/60)}分鐘`:`約${secs}秒`;
   return `${real}（${gameTimeText62(secs/60)}）`; } // v88/v89 按遊戲時間顯示：公開基準現實1日=遊戲10年（真流速分段減速追2066、倍率保密，呢度只係公開換算）
 // v89 建築升級計時（Peter糾正：唔係封頂7日，升得高時間越長；遊戲追到2066，高級升級要幾十年遊戲時間）：
@@ -486,6 +537,7 @@ function checkUpgrades88(){ if(!S) return false; let changed=false;
     const b=BUILDINGS.find(x=>x.id===pl.type), o1=singleOut162(pl.type,from162), o2=singleOut162(pl.type,pl.lv);
     toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${from162}→${pl.lv}（${upTier162(pl.lv)}）${o1&&o2?`，產出 ${o1} → ${o2}`:""}`); } }
   if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ const from162=S.houseUp88.from||S.lv.house, cap162=popCap47(); S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${from162}→${S.lv.house}（${upTier162(S.lv.house)}），人口上限 ${cap162} → ${popCap47()}`); }
+  try{ if(syncHouseStories168()) changed=true; }catch(e){}
   if(changed){ save(); rebuildPlaced(); render(); }
   return changed; }
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
@@ -829,7 +881,7 @@ function setAssistantMode(m){ const label=(ASSIST_MODES.find(x=>x[0]===m)||[])[1
   render(); }
 
 // ---------- v35 真建造：揀建築 → 撳地面放位 → 3D 即刻起 ----------
-let placedGroup=null, ghost=null, ghostRing=null, placing=null, buildSheet=null, placeBar=null;
+let placedGroup=null, ghost=null, ghostRing=null, ghostLinks167=null, placing=null, buildSheet=null, placeBar=null;
 const anims=[];
 const MATC={},GEOC82={},LABC82={};
 const mat=c=>MATC[c]||(MATC[c]=new THREE.MeshLambertMaterial({color:c}));
@@ -871,8 +923,8 @@ function makeBuildingMesh(type,lv,forGhost83=false){
       const cols=floors<=2?2:3;
       for(let i=0;i<cols;i++) bx(g,0.3,0.42,0.06,0xffdf8e,-W/2+W*(i+0.5)/cols,0.24+fh/2+f*fh,W*0.46+0.03); }
     const topY=0.24+floors*fh;
-    if(floors<=3){ const roof=cone(g,W*0.82,0.95,0xe4572e,0,topY+0.45,0); // v70 屋頂材質/色跟DNA基因（只裝飾）
-      if(S&&S.dna&&S.dna.gen>0) roof.material=new THREE.MeshLambertMaterial({color:new THREE.Color(`hsl(${dnaGenomeCurrent70().building.roofHue},60%,48%)`)}); }
+    if(floors<=3){ const sk168=activeEraSkin168(); const roof=cone(g,W*0.82,0.95,sk168.roof||0xe4572e,0,topY+0.45,0); // v70 屋頂材質/色跟DNA基因（只裝飾），v168 時代皮膚可覆寫
+      if(S&&S.dna&&S.dna.gen>0&&!sk168.roof) roof.material=new THREE.MeshLambertMaterial({color:new THREE.Color(`hsl(${dnaGenomeCurrent70().building.roofHue},60%,48%)`)}); }
     else { bx(g,W+0.25,0.22,W*0.92+0.25,0x5b6470,0,topY+0.11,0);
       if(floors>=9) cyl(g,0.05,0.09,1.3,0xd7dde8,0,topY+0.85,0,6); } // 高樓天線
     bx(g,0.5,0.95,0.08,0x7a4a2b,0,0.72,W*0.46+0.04); } }
@@ -958,9 +1010,152 @@ function rebuildPlaced(animateLast=false){
     for(const [nm,arr] of [["wheat",wheatT],["pumpkin",pumpT]]){
       const inst=makeInstanced83(nm,arr); if(inst) placedGroup.add(inst); } }
   updateLabels68(); window.__aenoColliders=S.placed.filter(p=>p.type!=="farm").map(p=>({x:p.x,z:p.z,r:((BUILDINGS.find(b=>b.id===p.type)||{}).foot||1.8)*0.85})); // v48 碰撞圈俾main推開主角/寵物
+  try{ buildCoreHearth167(); }catch(e){} // v167 中央第一堆火→量子核心柱（4階，隨時代變形，舊存檔自動避開建築）
   return true;
 }
+// ---------- v167 中央核心（4階程序複合模型，零新GLB，唔用點光源保手機流暢） ----------
+const CORE_TIERS167=[
+  {tier:0,name:"第一堆營火",col:0xff9a3c,halo:0xffa94d,r:2.1},
+  {tier:1,name:"青銅燈塔",col:0xffcf66,halo:0xffd27a,r:2.7},
+  {tier:2,name:"工業光塔",col:0x7ef0ff,halo:0x66d9ff,r:3.2},
+  {tier:3,name:"量子核心柱",col:0x66ffe0,halo:0x4ce8ff,r:3.9},
+];
+let coreHearth167=null, coreHearthTier167=-1, coreHearthSig167="", coreHearthPos167={x:0,z:0};
+function coreTier167(){
+  const eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+  const tier=eraIdx>=6?3:eraIdx>=4?2:eraIdx>=2?1:0;
+  return {tier,eraIdx,...CORE_TIERS167[tier],x:coreHearthPos167.x,z:coreHearthPos167.z};
+}
+function pickCorePos167(){
+  const cands=[[0,0],[-1.8,2.6],[1.8,2.6],[0,3.8],[-3.0,0],[3.0,0]];
+  for(const [cx,cz] of cands){
+    if(!S.placed.some(p=>Math.hypot(p.x-cx,p.z-cz)<2.4)) return {x:cx,z:cz};
+  }
+  return {x:0,z:4.1};
+}
+function buildCoreHearth167(force=false){
+  const br=bridge(); if(!br||!S) return false;
+  const info=coreTier167(), pos=pickCorePos167(), sk168=activeEraSkin168();
+  const haloCol168=sk168.halo||info.halo;
+  const sig=info.tier+"|"+pos.x+","+pos.z+"|"+sk168.id;
+  if(!force&&coreHearth167&&sig===coreHearthSig167) return true;
+  if(coreHearth167){ br.scene.remove(coreHearth167); disposeObj(coreHearth167,true); coreHearth167=null; }
+  coreHearthSig167=sig; coreHearthTier167=info.tier; coreHearthPos167=pos;
+  const g=new THREE.Group(); g.name="coreHearth167";
+  const animParts={flames:[],rings:[],orb:null,halo:null,tier:info.tier};
+  const std=(c,r=0.75,m=0.08,e=0,ei=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:e,emissiveIntensity:ei});
+  // 地面暖光圈＋輕量光柱（唔用PointLight，零額外光影負擔，一眼認出村中心主角）
+  const haloMat=new THREE.MeshBasicMaterial({color:haloCol168,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide});
+  const halo=new THREE.Mesh(new THREE.CircleGeometry(info.r*1.12,24),haloMat);
+  halo.rotation.x=-Math.PI/2; halo.position.y=0.04; halo.renderOrder=1; g.add(halo);
+  animParts.halo=halo;
+  if(info.tier>=1){
+    const beamH=3.4+info.tier*0.8;
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.42,beamH,12,1,true),
+      new THREE.MeshBasicMaterial({color:haloCol168,transparent:true,opacity:0.13,depthWrite:false,side:THREE.DoubleSide}));
+    beam.position.y=1.9+beamH/2; beam.renderOrder=2; g.add(beam);
+  }
+  if(info.tier===0){
+    // Tier 0: 第一堆營火（7粒圍石＋交叉燒木＋雙層火焰錐）
+    const stoneM=std(0x6f7785,0.92,0.04), logM=std(0x52341e,0.88,0.02);
+    for(let i=0;i<7;i++){
+      const a=i/7*Math.PI*2, rr=0.68;
+      const st=new THREE.Mesh(new THREE.DodecahedronGeometry(0.18+(i%2)*0.04,0),stoneM);
+      st.position.set(Math.cos(a)*rr,0.12,Math.sin(a)*rr); st.rotation.set(i*0.7,i*1.1,0); st.castShadow=true; g.add(st);
+    }
+    for(let i=0;i<3;i++){
+      const lg=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,0.95,7),logM);
+      lg.position.y=0.14; lg.rotation.z=Math.PI/2; lg.rotation.y=i*Math.PI/3; g.add(lg);
+    }
+    const fOut=new THREE.Mesh(new THREE.ConeGeometry(0.32,0.92,8),new THREE.MeshBasicMaterial({color:0xff7b29,transparent:true,opacity:0.9}));
+    fOut.position.y=0.58; g.add(fOut); animParts.flames.push(fOut);
+    const fIn=new THREE.Mesh(new THREE.ConeGeometry(0.19,0.62,7),new THREE.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:0.95}));
+    fIn.position.y=0.46; g.add(fIn); animParts.flames.push(fIn);
+  } else if(info.tier===1){
+    // Tier 1: 青銅燈塔（兩層石基＋青銅三腳火盆＋燈籠框＋琥珀晶體）
+    const baseM=std(0x8a919e,0.86,0.08), bronzeM=std(0xb07c3e,0.38,0.68);
+    const b1=new THREE.Mesh(new THREE.CylinderGeometry(0.92,1.08,0.28,8),baseM); b1.position.y=0.14; b1.castShadow=true; g.add(b1);
+    const b2=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.78,0.24,8),baseM); b2.position.y=0.4; g.add(b2);
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.34,1.15,8),bronzeM); col.position.y=1.08; col.castShadow=true; g.add(col);
+    for(let i=0;i<3;i++){
+      const a=i/3*Math.PI*2;
+      const strut=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.78,0.08),bronzeM);
+      strut.position.set(Math.cos(a)*0.34,1.98,Math.sin(a)*0.34); g.add(strut);
+    }
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(0.56,0.38,8),bronzeM); cap.position.y=2.52; g.add(cap);
+    const orb=new THREE.Mesh(new THREE.OctahedronGeometry(0.28,0),new THREE.MeshStandardMaterial({color:haloCol168,roughness:0.2,metalness:0.15,emissive:haloCol168,emissiveIntensity:0.95}));
+    orb.position.y=1.98; g.add(orb); animParts.orb=orb;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.045,8,20),bronzeM);
+    ring.rotation.x=Math.PI/2; ring.position.y=1.66; g.add(ring); animParts.rings.push(ring);
+  } else if(info.tier===2){
+    // Tier 2: 工業光塔（鋼鐵底座＋支柱＋旋轉銅環＋玻璃燈罩＋能量頂錐）
+    const steelM=std(0x4b5563,0.42,0.72), brassM=std(0xd4a34c,0.3,0.82);
+    const plinth=new THREE.Mesh(new THREE.CylinderGeometry(1.02,1.2,0.32,8),steelM); plinth.position.y=0.16; plinth.castShadow=true; g.add(plinth);
+    const core=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.42,1.6,10),steelM); core.position.y=1.12; core.castShadow=true; g.add(core);
+    for(let i=0;i<4;i++){
+      const a=i/4*Math.PI*2;
+      const fin=new THREE.Mesh(new THREE.BoxGeometry(0.11,1.35,0.28),steelM);
+      fin.position.set(Math.cos(a)*0.48,0.92,Math.sin(a)*0.48); fin.rotation.y=-a; g.add(fin);
+    }
+    const glass=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.85,12),new THREE.MeshBasicMaterial({color:haloCol168,transparent:true,opacity:0.28,depthWrite:false}));
+    glass.position.y=2.2; g.add(glass);
+    const orb=new THREE.Mesh(new THREE.SphereGeometry(0.25,12,10),new THREE.MeshBasicMaterial({color:haloCol168}));
+    orb.position.y=2.2; g.add(orb); animParts.orb=orb;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.68,0.06,8,24),brassM);
+    ring.rotation.x=Math.PI/2; ring.position.y=1.82; g.add(ring); animParts.rings.push(ring);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(0.22,0.48,8),brassM); tip.position.y=2.86; g.add(tip);
+  } else {
+    // Tier 3: 量子核心柱（暗合金底座＋雙反向旋轉環＋浮空量子晶核）
+    const alloyM=std(0x1f2b40,0.28,0.86), trimM=std(haloCol168,0.22,0.5,haloCol168,0.7);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.34,0.34,8),alloyM); base.position.y=0.17; base.castShadow=true; g.add(base);
+    const collar=new THREE.Mesh(new THREE.CylinderGeometry(0.68,0.92,0.26,8),trimM); collar.position.y=0.45; g.add(collar);
+    for(let i=0;i<3;i++){
+      const a=i/3*Math.PI*2;
+      const pil=new THREE.Mesh(new THREE.BoxGeometry(0.14,2.1,0.22),alloyM);
+      pil.position.set(Math.cos(a)*0.68,1.52,Math.sin(a)*0.68); pil.rotation.y=-a; g.add(pil);
+    }
+    const r1=new THREE.Mesh(new THREE.TorusGeometry(0.76,0.055,8,28),trimM);
+    r1.position.y=2.1; g.add(r1); animParts.rings.push(r1);
+    const r2=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.045,8,24),std(0xffd76a,0.2,0.85,0xffc145,0.45));
+    r2.position.y=2.1; g.add(r2); animParts.rings.push(r2);
+    const orb=new THREE.Mesh(new THREE.OctahedronGeometry(0.36,1),new THREE.MeshBasicMaterial({color:haloCol168}));
+    orb.position.y=2.1; g.add(orb); animParts.orb=orb;
+    const crown=new THREE.Mesh(new THREE.TorusGeometry(0.96,0.03,6,28),new THREE.MeshBasicMaterial({color:haloCol168,transparent:true,opacity:0.65}));
+    crown.rotation.x=Math.PI/2; crown.position.y=0.62; g.add(crown); animParts.rings.push(crown);
+  }
+  const baseY=groundY(pos.x,pos.z);
+  g.scale.setScalar(1.32); // v168 放大中央核心主角感，一眼認出村中心
+  g.position.set(pos.x,baseY,pos.z);
+  g.userData={animParts,clonedMats:true};
+  br.scene.add(g); coreHearth167=g;
+  return true;
+}
+(function hearthLoop167(){ requestAnimationFrame(hearthLoop167);
+  if(!coreHearth167||document.getElementById("arenaWrap63")||document.getElementById("tideWrap")) return;
+  if(matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  const ap=coreHearth167.userData?.animParts; if(!ap) return;
+  const t=performance.now()/1000;
+  if(ap.flames.length){
+    ap.flames.forEach((f,i)=>{
+      const s=0.9+0.14*Math.sin(t*(7.5+i*2.1)+i);
+      f.scale.set(0.94+0.07*Math.cos(t*9+i),s,0.94+0.07*Math.sin(t*8+i));
+      f.rotation.y=t*(i?1.4:-0.9);
+    });
+  }
+  if(ap.orb){
+    ap.orb.position.y=(ap.tier===1?1.98:ap.tier===2?2.2:2.1)+Math.sin(t*2.4)*0.09;
+    ap.orb.rotation.y=t*0.85;
+  }
+  if(ap.rings.length){
+    ap.rings.forEach((rg,i)=>{
+      if(ap.tier===3&&i<2){ rg.rotation.x=t*(i?0.9:-0.75)+i; rg.rotation.y=t*(i?-0.6:0.8); }
+      else rg.rotation.z=t*(i%2?-0.5:0.45);
+    });
+  }
+  if(ap.halo){ ap.halo.material.opacity=0.18+0.06*Math.sin(t*2.2); }
+})();
 function updateLabels68(){ if(!placedGroup) return; const br=bridge(), cam=br&&br.camera;
+  try{ if(S&&coreHearth167&&coreTier167().tier!==coreHearthTier167) buildCoreHearth167(); }catch(e){}
   const av=br&&br.getAvatar?br.getAvatar():null;
   const items=placedGroup.children.map(g=>({g,lab:g.getObjectByName("bLabel68"),
     d:cam?Math.hypot(g.position.x-cam.position.x,g.position.z-cam.position.z):0})).filter(x=>x.lab);
@@ -1065,15 +1260,82 @@ function processNow162(){ let made=0; for(const [gk,[, ,raw,bld]] of Object.entr
   if(made){ save(); render(); renderList72(); toast34(`🏭 一鍵加工完成：加工品+${made}（3原料→1加工品）`); }
   else toast34("🏭 未有鋸木廠／工廠，或者原料唔夠加工"); return made; }
 const overflow162=()=>Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
+// ---------- v168 房屋每5級居民故事（按歷史最高單屋Lv防拆屋重刷）＋農田滿倉祭品（封頂92%絕唔撞100%觸發獸潮） ----------
+const HOUSE_STORIES168=[
+  {lv:5,title:"木窗睇星",text:"阿伯喺二樓開咗村入面第一道木窗，全村第一次唔使吹風睇星星。",reward:{wood:40,gold:40}},
+  {lv:10,title:"樓梯講古",text:"细路喺石屋樓梯口整咗個故事角，每晚輪流講祖輩點起第一堆火。",reward:{stone:50,gold:80}},
+  {lv:15,title:"天台燈串",text:"高樓頂層掛起暖燈，夜間返工嘅工人遠遠就見到屋企方向。",reward:{food:60,gold:140}},
+  {lv:20,title:"空中菜園",text:"頂樓居民喺陽台種起香草，成條村嘅乾糧都帶住淡淡香氣。",reward:{food:90,gold:200}},
+  {lv:25,title:"雲端鐘樓",text:"摩天樓裝咗座小銅鐘，獸潮警戒前會輕敲提醒大家收好細軟。",reward:{iron:60,gold:300}},
+  {lv:30,title:"星際家書",text:"居民將呢 300 遊戲年嘅回憶刻落金屬牌，準備第日帶去新星球。",reward:{iron:100,gold:420}},
+];
+function storiesEnsure168(){
+  if(!S.stories168||typeof S.stories168!=="object") S.stories168={maxHouseLv:0,claimed:{}};
+  if(!S.stories168.claimed||typeof S.stories168.claimed!=="object") S.stories168.claimed={};
+  return S.stories168;
+}
+function syncHouseStories168(){
+  const st=storiesEnsure168(), curMax=maxLv75("house");
+  if(curMax>(st.maxHouseLv||0)){ st.maxHouseLv=curMax; return true; }
+  return false;
+}
+function claimHouseStory168(lv){
+  const st=storiesEnsure168(); syncHouseStories168();
+  const s=HOUSE_STORIES168.find(x=>x.lv===lv);
+  if(!s||st.claimed[lv]||st.maxHouseLv<lv){ toast34("📖 仲未解鎖呢段居民故事"); return false; }
+  st.claimed[lv]=Date.now();
+  for(const k in s.reward){ const lim=k==="gold"?999999:cap(); S.res[k]=Math.min(lim,(S.res[k]||0)+s.reward[k]); }
+  save(); render(); renderList72();
+  toast34(`📖 故事「${s.title}」：${s.text}（謝禮 ${costText(s.reward)}）`); flyReward57(`📖 ${s.title}`); return true;
+}
+const FARM_OFFER_CAP168=92; // v168 嚴格封頂92%：絕唔會自動推上100%誤觸獸潮
+function offeringEnsure168(){
+  const day=dailyKey53();
+  if(!S.offering168||typeof S.offering168!=="object") S.offering168={day,count:0,shield:0};
+  if(S.offering168.day!==day){ S.offering168.day=day; S.offering168.count=0; }
+  return S.offering168;
+}
+function offerFarm168(){
+  const o=offeringEnsure168(), c=cap();
+  const foodPool=(S.res.food||0)+(S.overflow?.food||0);
+  if(o.count>=3){ toast34("🌾 今日農田祭品已滿 3/3，聽日再獻祭"); return false; }
+  if(foodPool<c*0.8&&(S.overflow?.food||0)<1){ toast34("🌾 糧倉未滿 80%，留返糧食養工人先啦"); return false; }
+  const cost=60; if(foodPool<cost){ toast34(`🌾 祭品需要 🌾${cost}`); return false; }
+  let left=cost; const fromOv=Math.min(left,S.overflow?.food||0);
+  if(fromOv>0){ S.overflow.food-=fromOv; if(S.overflow.food<=0) delete S.overflow.food; left-=fromOv; }
+  if(left>0) S.res.food=Math.max(0,(S.res.food||0)-left);
+  o.count++;
+  let msg="";
+  if(S.wallPct<FARM_OFFER_CAP168){
+    const prev=Math.floor(S.wallPct); S.wallPct=Math.min(FARM_OFFER_CAP168,S.wallPct+6);
+    msg=`🌾 農田滿倉祭品修牆：完整度 ${prev}% → ${Math.floor(S.wallPct)}%（封頂${FARM_OFFER_CAP168}%，唔會誤觸100%獸潮）`;
+  } else {
+    o.shield=Math.min(3,(o.shield||0)+1);
+    msg=`🌾 城牆已近滿，祭品轉為臨時護盾（現有 ${o.shield}/3，唔會誤觸100%獸潮）`;
+  }
+  save(); render(); renderList72(); updateWallRing47();
+  toast34(msg); flyReward57("🌾 祭品完成"); return true;
+}
 function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop;
   const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const total=S.placed.length+START_HOUSES;
   let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️每座獨立升級，新起一律Lv.1，唔會繼承同類高等級；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。<br>⏱升級無封頂、越高等級越耐：公開基準現實1日=遊戲10年，Lv35約2.8日（28遊戲年）、Lv40約5.7日（57遊戲年）、Lv50約12.2日（122遊戲年）。</small></div>`;
-  { const o=order162(), ov=overflow162();
+  { const o=order162(), ov=overflow162(), off=offeringEnsure168(), c168=cap();
+    const canOffer=off.count<3&&((S.res.food||0)+(S.overflow?.food||0)>=Math.max(60,c168*0.8)||(S.overflow?.food||0)>=1);
     html+=`<div class="list72-type"><b>📦 每日訂單：交 ${GOODS67[o.good][1]}${GOODS67[o.good][0]}×${o.need} 換 🪙${o.gold}</b><small>而家有${Math.floor(S.goods[o.good]||0)} · 木板${Math.floor(S.goods.plank||0)} 石磚${Math.floor(S.goods.brick||0)} 乾糧${Math.floor(S.goods.ration||0)}${ov.length?` · ⚠️爆倉溢出 ${ov.map(([k,v])=>k+Math.floor(v)).join(" ")}`:""}</small>
     <button class="list72-up" data-order162="1" ${o.claimed?"disabled":""}>${o.claimed?"✅ 今日訂單已交":"📦 交訂單"}</button>
-    <button class="list72-up" data-process162="1">🏭 一鍵加工（原料→加工品）</button></div>`; }
+    <button class="list72-up" data-process162="1">🏭 一鍵加工（原料→加工品）</button>
+    <button class="list72-up" data-offer168="1" ${canOffer?"":"disabled"}>🌾 滿倉祭品修牆（${off.count}/3 · 封頂${FARM_OFFER_CAP168}% · 護盾${off.shield||0}/3）</button></div>`; }
+  { const em=eraMilestoneEnsure168(), eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+    const availGifts=ERA_GIFTS168.filter(g=>g.era<=eraIdx&&!em.claimed[g.era]).length;
+    html+=`<div class="list72-type"><b>👑 時代里程碑與皮膚（${currentEra().name}${eraResearchMul168()>1?" · 研究時間-10%生效中（2×封頂內）":""}）</b><small>免費外觀皮膚只改屋頂／中央燈塔色系，唔派真 AENO</small>
+    <button class="list72-up" data-eragift168="1" ${availGifts?"":"disabled"}>${availGifts?`🎁 領開工禮包（${availGifts}檔）`:"✅ 已領目前時代開工禮"}</button>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ERA_SKINS168.map(sk=>{ const ok=eraIdx>=sk.minEra, on=em.skin===sk.id; return `<button class="list72-locate" data-skin168="${sk.id}" ${ok?"":"disabled"}>${on?"✨":""}${sk.name}${ok?"":"🔒"}</button>`; }).join("")}</div></div>`; }
+  { const ss=storiesEnsure168(); syncHouseStories168();
+    const rows=HOUSE_STORIES168.filter(x=>ss.maxHouseLv>=x.lv||x.lv===5||ss.claimed[x.lv]).slice(0,4);
+    html+=`<div class="list72-type"><b>📖 居民故事（歷史最高單屋 Lv.${ss.maxHouseLv} · 每5級一段，拆屋唔重複）</b>
+    ${rows.map(x=>{ const un=ss.maxHouseLv>=x.lv, cl=!!ss.claimed[x.lv]; return `<div class="list72-row"><span>Lv.${x.lv}「${x.title}」<small>${un?x.text:"升到單屋 Lv."+x.lv+" 解鎖"}</small></span><button class="list72-locate" data-story168="${x.lv}" ${!un||cl?"disabled":""}>${cl?"✅已讀":un?"🎁領謝禮":"🔒"}</button></div>`; }).join("")}</div>`; }
   html+=`<div class="list72-h">✅ 已建建築 ${built.length}類（撳大掣手動升級）</div>`;
   for(const b of built){ const low=lowestInst75(b.id), from=low?instLv75(low):Math.max(1,S.lv.house||2), c=costOf(b,from), ok=canAfford(c);
     const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
@@ -1094,6 +1356,10 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
   listSheet72.querySelector("#list72Body").innerHTML=html;
   listSheet72.querySelectorAll("[data-order162]").forEach(el=>el.onclick=claimOrder162);
   listSheet72.querySelectorAll("[data-process162]").forEach(el=>el.onclick=processNow162);
+  listSheet72.querySelectorAll("[data-offer168]").forEach(el=>el.onclick=offerFarm168);
+  listSheet72.querySelectorAll("[data-eragift168]").forEach(el=>el.onclick=claimEraGift168);
+  listSheet72.querySelectorAll("[data-skin168]").forEach(el=>el.onclick=()=>setEraSkin168(el.dataset.skin168));
+  listSheet72.querySelectorAll("[data-story168]").forEach(el=>el.onclick=()=>claimHouseStory168(+el.dataset.story168));
   listSheet72.querySelectorAll("[data-up72]").forEach(el=>el.onclick=()=>manualUpgrade72(el.dataset.up72,el.dataset.upInst75===""||el.dataset.upInst75===undefined?null:+el.dataset.upInst75));
   listSheet72.querySelectorAll("[data-locate72]").forEach(el=>el.onclick=()=>{ const[t,i]=el.dataset.locate72.split(":"); locate72(t,+i); });
   listSheet72.querySelectorAll("[data-new72]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new72));
@@ -1153,14 +1419,95 @@ function startPlacing(type){ const b=BUILDINGS.find(x=>x.id===type), c=newCost(b
   placeBar.classList.add("open"); moveGhost(sx,sz);
   toast34(`🏗️ 起${b.name}：手指拖地面，方框就係一格（同黑影/佔領格同大細），放手吸去最近可建格，再撳大「✓ 確認建造」`);
 }
+// ---------- v167 擺位鄰近連線預覽＋音階回饋（借 Dorfromantik 手感，零額外3D負載） ----------
+function ghostSynergy167(type,x,z){
+  const links=[], tags=[]; let sum=0;
+  if(type==="lumber"&&forestTile166(x,z)){ sum+=0.15; tags.push("🌲森林+15%"); }
+  const rules=ADJ58[type]||{};
+  for(const q of S.placed){
+    const d=Math.hypot(x-q.x,z-q.z); if(d>=7) continue;
+    const w=d<4.5?1:0.5, qb=BUILDINGS.find(v=>v.id===q.type);
+    if(rules[q.type]){
+      const val=rules[q.type]*w; sum+=val;
+      links.push({qx:q.x,qz:q.z,val,label:`${val>0?"+":""}${Math.round(val*100)}% ${qb?.name||q.type}`});
+    } else if(type==="sawmill"&&q.type==="lumber"){
+      links.push({qx:q.x,qz:q.z,val:0.08,label:`加工+8% ${qb?.name||"伐木"}`});
+    } else if(ADJ58[q.type]?.[type]){
+      const rv=ADJ58[q.type][type]*w;
+      links.push({qx:q.x,qz:q.z,val:rv,label:`互助${rv>0?"+":""}${Math.round(rv*100)}% ${qb?.name||q.type}`});
+    }
+  }
+  const sawN=type==="sawmill"?Math.min(3,S.placed.filter(q=>q.type==="lumber"&&Math.hypot(x-q.x,z-q.z)<7).length):0;
+  if(sawN>0) tags.push(`🪚加工+${sawN*8}%`);
+  const clamped=Math.max(-0.2,Math.min(0.4,sum));
+  return {links,tags,sum:clamped,positiveCount:links.filter(l=>l.val>0).length+(type==="lumber"&&forestTile166(x,z)?1:0)};
+}
+function clearGhostLinks167(){
+  const br=bridge();
+  if(ghostLinks167&&br) br.scene.remove(ghostLinks167);
+  if(ghostLinks167) disposeObj(ghostLinks167,true);
+  ghostLinks167=null;
+}
+function updateGhostLinks167(){
+  clearGhostLinks167();
+  const br=bridge(); if(!br||!placing) return;
+  const syn=ghostSynergy167(placing.type,placing.x,placing.z);
+  if(!syn.links.length&&!(placing.type==="lumber"&&forestTile166(placing.x,placing.z))) return;
+  const grp=new THREE.Group(); grp.name="ghostLinks167";
+  const y0=groundY(placing.x,placing.z)+0.85;
+  for(const lk of syn.links){
+    const y1=groundY(lk.qx,lk.qz)+0.85;
+    const midY=Math.max(y0,y1)+0.75;
+    const pts=[
+      new THREE.Vector3(placing.x,y0,placing.z),
+      new THREE.Vector3((placing.x+lk.qx)/2,midY,(placing.z+lk.qz)/2),
+      new THREE.Vector3(lk.qx,y1,lk.qz)
+    ];
+    const line=new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:lk.val>=0?0x46e6a0:0xff5f7e,transparent:true,opacity:0.9,depthTest:false})
+    );
+    line.renderOrder=16; grp.add(line);
+  }
+  if(placing.type==="lumber"&&forestTile166(placing.x,placing.z)){
+    const fRing=new THREE.Mesh(
+      new THREE.RingGeometry(1.75,2.08,24),
+      new THREE.MeshBasicMaterial({color:0x66ff99,transparent:true,opacity:0.65,depthWrite:false,side:THREE.DoubleSide})
+    );
+    fRing.rotation.x=-Math.PI/2; fRing.position.set(placing.x,groundY(placing.x,placing.z)+0.34,placing.z);
+    fRing.renderOrder=14; grp.add(fRing);
+  }
+  br.scene.add(grp); ghostLinks167=grp;
+}
+function playBuildChime167(synergyCount=0){
+  try{
+    if(matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const ac=flyReward57._ac||(flyReward57._ac=new AC());
+    if(ac.state==="suspended") ac.resume().catch(()=>{});
+    const pent=[523.25,587.33,659.25,783.99,880,1046.5];
+    const notes=synergyCount>=2?[pent[0],pent[2],pent[4],pent[5]]:synergyCount===1?[pent[0],pent[2],pent[4]]:[pent[0],pent[2]];
+    notes.forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type="triangle"; o.frequency.value=f;
+      const t0=ac.currentTime+i*0.07;
+      g.gain.setValueAtTime(0.09,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.26);
+      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0+0.28);
+    });
+  }catch(e){}
+}
 function moveGhost(x,z){ if(!placing||!ghost) return; x=snap59(x); z=snap59(z); placing.x=x; placing.z=z; placing.err=validSpot(x,z,placing.type);
   const y=groundY(x,z); ghost.position.set(x,y,z); ghost.rotation.y=placing.rot;
   ghostRing.position.set(x,y+0.32,z); ghostRing.material.color.set(placing.err?0xff5f7e:0x46e6a0);
-  const b=BUILDINGS.find(v=>v.id===placing.type);
+  updateGhostLinks167();
+  const b=BUILDINGS.find(v=>v.id===placing.type), syn=ghostSynergy167(placing.type,x,z);
+  const synBits=[...syn.tags,...syn.links.slice(0,2).map(l=>l.label)];
+  const synHtml=synBits.length?`<br><span style="color:${syn.sum<0?"#ff8fa3":"#46e6a0"}">🔗 ${synBits.join(" · ")}${syn.sum?`（合計${syn.sum>0?"+":""}${Math.round(syn.sum*100)}%）`:""}</span>`:"";
   placeBar.querySelector("#placeInfo").innerHTML=placing.err
-    ?`⚠️ 格 ${tileKey(x,z)}：${placing.err}（放手自動吸去最近可建格，或撳「🧲 自動搵位」）`:`${b.icon} <b>${b.name}</b> 起喺格 ${tileKey(x,z)}？成本 ${costText(newCost(b))}`;
+    ?`⚠️ 格 ${tileKey(x,z)}：${placing.err}（放手自動吸去最近可建格，或撳「🧲 自動搵位」）${synHtml}`:`${b.icon} <b>${b.name}</b> 起喺格 ${tileKey(x,z)}？成本 ${costText(newCost(b))}${synHtml}`;
   placeBar.querySelector("#placeOk").disabled=!!placing.err; }
 function cancelPlacing(silent=false){ const br=bridge();
+  clearGhostLinks167();
   if(ghost&&br) br.scene.remove(ghost); if(ghostRing&&br) br.scene.remove(ghostRing);
   disposeObj(ghost,true); disposeObj(ghostRing,true);
   ghost=ghostRing=null; placing=null; document.body.classList.remove("placing59"); if(placeBar) placeBar.classList.remove("open");
@@ -1170,11 +1517,14 @@ function confirmPlacing(){ if(!placing||placing.err) return false;
   if(S.placed.length>=200){ toast34("🏗️ 建築已到上限200座，唔再起新座（舊建築保留唔刪）"); cancelPlacing(true); return false; }
   const b=BUILDINGS.find(x=>x.id===placing.type), c=newCost(b);
   if(!canAfford(c)){ toast34("資源唔夠，冇扣資源"); cancelPlacing(true); openBuildSheet(); return false; }
+  const syn167=ghostSynergy167(b.id,placing.x,placing.z);
   pay(c); // v75 新起一律Lv.1，獨立升級
   if(b.id==="wall") S.wallPct=Math.min(100,S.wallPct+25);
   S.placed.push({type:b.id,x:+placing.x.toFixed(2),z:+placing.z.toFixed(2),rot:placing.rot,lv:1}); syncTypeLv75(b.id);
   if(b.id==="house") syncWorkers47();
   S.built++; const bx2=placing.x,bz2=placing.z; save(); cancelPlacing(true); rebuildPlaced(true); render();
+  playBuildChime167(syn167.positiveCount);
+  if(syn167.positiveCount>0) flyReward57(`✨ ${syn167.tags[0]||syn167.links.find(l=>l.val>0)?.label||"相鄰加成"}`);
   // 鏡頭對住新建築，玩家即刻見到起好咗咩
   const br=bridge(); if(br){ const y=groundY(bx2,bz2);
     br.controls.target.set(bx2,y+1.2,bz2);
@@ -1800,6 +2150,47 @@ function pendingClaims73(){ let n=0; const items=[];
     if(S.offline47){ n++; items.push("離線收益"); }
   }catch(e){}
   return {n,items}; }
+// ---------- v167 一鍵領取飛倉動畫（限流≤6粒，投影去倉庫或中央營火核心） ----------
+const _flyVec167=new THREE.Vector3();
+function flyToWarehouse167(got=[]){
+  try{
+    if(matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    if(window.AenoMiniFX?.tier?.()==="off") return;
+    const icoMap={"溢出":"📦","研究":"🔬","機器人":"🤖","任務":"📜","每日契約":"📋","寶箱":"🎁","簽到":"🗓️","成就":"🏆","離線":"⏳"};
+    const items=([...new Set(got)].slice(0,6)).map(k=>icoMap[k]||"✨");
+    if(!items.length) return;
+    const btn=document.getElementById("claimAll73");
+    const br0=btn?btn.getBoundingClientRect():{left:innerWidth*0.75,top:innerHeight*0.2,width:40,height:24};
+    const sx=br0.left+br0.width/2, sy=br0.top+br0.height/2;
+    let tx=innerWidth*0.5, ty=innerHeight*0.46;
+    const br=bridge();
+    if(br&&br.camera){
+      const wh=S?.placed?.find(p=>p.type==="warehouse");
+      const target=wh?{x:wh.x,z:wh.z}:coreHearthPos167;
+      _flyVec167.set(target.x,groundY(target.x,target.z)+1.1,target.z).project(br.camera);
+      if(_flyVec167.z<1){
+        tx=Math.max(24,Math.min(innerWidth-24,(_flyVec167.x*0.5+0.5)*innerWidth));
+        ty=Math.max(48,Math.min(innerHeight-48,(-_flyVec167.y*0.5+0.5)*innerHeight));
+      }
+    }
+    items.forEach((ico,i)=>{
+      const el=document.createElement("div");
+      el.className="flyWare167";
+      el.textContent=ico;
+      el.style.cssText=`position:fixed;left:${sx}px;top:${sy}px;z-index:9998;font-size:22px;pointer-events:none;transform:translate(-50%,-50%) scale(1);transition:transform .58s cubic-bezier(.22,.8,.36,1),opacity .58s ease-out;filter:drop-shadow(0 2px 6px rgba(0,0,0,.65));`;
+      document.body.appendChild(el);
+      const dx=tx-sx, dy=ty-sy, arc=(i%2?-24:24);
+      setTimeout(()=>{
+        el.style.transform=`translate(calc(-50% + ${dx*0.5+arc}px), calc(-50% + ${dy*0.5-36}px)) scale(1.22)`;
+      },i*55);
+      setTimeout(()=>{
+        el.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.45)`;
+        el.style.opacity="0";
+      },i*55+220);
+      setTimeout(()=>el.remove(),i*55+860);
+    });
+  }catch(e){}
+}
 function collectAll47(){ let n=0; const got=[];
   // v73 一鍵領取：未領獎勵一次過領晒（溢出/任務/每日契約/寶箱/簽到/成就/研究/機器人/離線）
   if(claimOverflow(true)>0){ n++; got.push("溢出"); }
@@ -1817,7 +2208,8 @@ function collectAll47(){ let n=0; const got=[];
   if(S.offline47){ S.offline47=null; n++; got.push("離線"); }
   const el=document.getElementById("offline47"); if(el) el.remove();
   save(); render(); updateEdgeHint47(); refreshClaimBtn73();
-  toast34(n?`🎁 一鍵領取完成（${n}項：${[...new Set(got)].join("、")}）`:"🎁 而家冇未領獎勵，做任務/每日契約先有得領"); if(n) window.AenoFX121?.celebrate(document.getElementById("claimAll73")); return n; }
+  if(n){ flyToWarehouse167(got); window.AenoFX121?.celebrate(document.getElementById("claimAll73")); }
+  toast34(n?`🎁 一鍵領取完成（${n}項：${[...new Set(got)].join("、")}）`:"🎁 而家冇未領獎勵，做任務/每日契約先有得領"); return n; }
 function refreshClaimBtn73(){ let b=document.getElementById("claimAll73");
   if(!b){ b=document.createElement("button"); b.id="claimAll73"; b.onclick=()=>collectAll47(); document.body.appendChild(b); }
   const p=pendingClaims73();
@@ -1991,9 +2383,9 @@ function buildUI(){
     if(ap&&!document.getElementById("assistCollapse")){ const b=document.createElement("button");
       ap.classList.add("collapsed"); // v68 助手預設全自動，指令收入頭像，撳先展開
       b.id="assistCollapse"; b.textContent="助手▴"; b.setAttribute("aria-label","展開助手面板");
-      const bk=document.createElement("button"); // v99 助手設定明顯密鑰入口（收起狀態都見到）
-      bk.id="assistByok99"; bk.textContent="🔑AI API密鑰";
-      bk.style.cssText="min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid #b9a7e6;background:rgba(90,60,180,.35);color:var(--txt);font:700 11px var(--font)";
+      const bk=document.createElement("button"); // v99/v168 助手收起條精簡密鑰入口（完整名喺右邊大掣，避免壓成直條）
+      bk.id="assistByok99"; bk.textContent="🔑密鑰"; bk.setAttribute("aria-label","AI API密鑰設定");
+      bk.style.cssText="min-height:30px;padding:4px 9px;border-radius:999px;border:1px solid #b9a7e6;background:rgba(90,60,180,.35);color:var(--txt);font:700 11px var(--font);white-space:nowrap;flex-shrink:0";
       bk.onclick=()=>{ if(window.__aenoOpenByok99) window.__aenoOpenByok99(); else toast34("🔑 密鑰設定載入中，撳主畫面右邊「AI API密鑰」掣"); };
       ap.querySelector(".assistant-head").append(bk, b);
       b.onclick=()=>{ const c=ap.classList.toggle("collapsed"); b.textContent=c?"助手▴":"收起▾"; }; } }
@@ -2839,6 +3231,18 @@ function jobSite60(job,i){
   const ang={wood:0.6,stone:2.2,iron:3.6,food:5.0,gold:1.4,build:4.4,guard:2.9,smith:5.8}[job]||0;
   const r=Math.min(9.5,(S.territory.r||12)-2.5);
   return {x:Math.cos(ang+i*0.35)*r,z:Math.sin(ang+i*0.35)*r}; }
+function workerHome167(job,i,site){
+  // v167 採集工人搬貨返最近倉庫；未起倉庫就返中央營火旁
+  if(["wood","stone","iron","food","gold"].includes(job)){
+    const whs=S.placed.filter(p=>p.type==="warehouse");
+    if(whs.length){
+      const near=whs.reduce((a,b)=>Math.hypot(a.x-site.x,a.z-site.z)<Math.hypot(b.x-site.x,b.z-site.z)?a:b);
+      return {x:near.x+((i%2)?0.7:-0.7),z:near.z+1.35};
+    }
+    return {x:coreHearthPos167.x-1.2+i*0.65,z:coreHearthPos167.z+1.7};
+  }
+  return {x:-2+i*0.9,z:5.5+(job.length%3)};
+}
 function makeWorkerFig60(job){
   const g=new THREE.Group(), col=JOB_COLOR60[job]||0xffffff;
   const ctl83=makeSkinned83("worker",{h:0.45}) // v85 Peter：比例仲大，工人縮到屋高約三分一（建築成組0.5倍屋高約1.3），主角放大突出，建築唔放大; // v83 Bob工人骨骼（idle/walk/work clip）
@@ -2846,14 +3250,17 @@ function makeWorkerFig60(job){
     const ring=new THREE.Mesh(geo82("wring85",()=>new THREE.RingGeometry(0.2,0.27,20)),
       new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
     ring.rotation.x=-Math.PI/2; ring.position.y=0.05; g.add(ring); // 工種色腳圈，Bob工人本身橙色反光衣
+    const carryBox167=bx(g,0.18,0.15,0.16,col,0,0.28,0.18); carryBox167.visible=false; carryBox167.name="carryBox167";
     const j2=JOBS.find(x=>x[0]===job);
     const lab2=labelSprite(`${j2[2]}${j2[1]}`); lab2.name="wLabel82"; lab2.scale.set(1.1,0.28,1);
     lab2.position.y=0.68; lab2.visible=false; g.add(lab2);
+    const moodStarve167=labelSprite("😫"); moodStarve167.scale.set(0.32,0.32,1); moodStarve167.position.y=0.92; moodStarve167.visible=false; g.add(moodStarve167);
+    const moodFull167=labelSprite("📦"); moodFull167.scale.set(0.32,0.32,1); moodFull167.position.y=0.92; moodFull167.visible=false; g.add(moodFull167);
     ao82(g,0.45,0.45,0.04,0.3); // v85 工人細，陰影同步縮
     const barBg2=bx(g,0.3,0.05,0.04,0x14181f,0,0.56,0);
     const bar2=bx(g,0.28,0.04,0.05,0x46e6a0,0,0.56,0.03);
     const dummy=new THREE.Group();
-    g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,barBg:barBg2,barW:0.28,lab:lab2,ctl83};
+    g.userData={arm:dummy,legL:dummy,legR:dummy,bar:bar2,barBg:barBg2,barW:0.28,lab:lab2,ctl83,carryBox167,moodStarve167,moodFull167};
     return g; }
   bx(g,0.52,0.72,0.34,col,0,0.78,0); // 身（fallback舊工人）
   const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,14,10),mat(0xffd9b3));
@@ -2864,12 +3271,15 @@ function makeWorkerFig60(job){
   const tool=bx(arm,0.09,0.62,0.09,0x7a4a2b,0,-0.62,0.18); tool.rotation.x=0.7;
   bx(arm,0.34,0.12,0.12,0xd7dde8,0,-0.88,0.38);
   const legL=bx(g,0.18,0.5,0.2,0x39404d,-0.15,0.25,0), legR=bx(g,0.18,0.5,0.2,0x39404d,0.15,0.25,0);
+  const carryBox167=bx(g,0.44,0.36,0.36,col,0,0.88,0.34); carryBox167.visible=false; carryBox167.name="carryBox167";
   const j=JOBS.find(x=>x[0]===job);
   const lab=labelSprite(`${j[2]}${j[1]}`); lab.name="wLabel82"; lab.scale.set(1.7,0.42,1); lab.position.y=2.25; lab.visible=false; g.add(lab);
+  const moodStarve167=labelSprite("😫"); moodStarve167.scale.set(0.6,0.6,1); moodStarve167.position.y=2.72; moodStarve167.visible=false; g.add(moodStarve167);
+  const moodFull167=labelSprite("📦"); moodFull167.scale.set(0.6,0.6,1); moodFull167.position.y=2.72; moodFull167.visible=false; g.add(moodFull167);
   ao82(g,0.8,0.8,0.04,0.3); g.scale.setScalar(0.28); // v85 fallback工人同步縮到屋高約三分一，名牌預設隱藏唔疊掣
   const barBg=bx(g,0.9,0.11,0.05,0x14181f,0,1.98,0);
   const bar=bx(g,0.86,0.08,0.06,0x46e6a0,-0.0,1.98,0.04);
-  g.userData={arm,legL,legR,bar,barBg,barW:0.86,lab};
+  g.userData={arm,legL,legR,bar,barBg,barW:0.86,lab,carryBox167,moodStarve167,moodFull167};
   return g; }
 function rebuildWorkerVisuals60(force=false){
   const br=bridge(); if(!br||!S) return false;
@@ -2881,7 +3291,7 @@ function rebuildWorkerVisuals60(force=false){
   workerFigs60=[];
   for(const [job] of JOBS){ const n=Math.min(4,S.workerAlloc[job]||0); // 每工種最多畫4個，手機唔卡
     for(let i=0;i<n;i++){ const fig=makeWorkerFig60(job);
-      const site=jobSite60(job,i), home={x:-2+i*0.9,z:5.5+(job.length%3)};
+      const site=jobSite60(job,i), home=workerHome167(job,i,site);
       fig.position.set(home.x,groundY(home.x,home.z),home.z);
       workersGroup60.add(fig);
       workerFigs60.push({fig,job,site,home,phase:(workerFigs60.length*0.37)%1,...fig.userData}); } }
@@ -2893,19 +3303,26 @@ function rebuildWorkerVisuals60(force=false){
   const dt83=Math.min(0.05,Math.max(0,t-(workerLoop60._t83||t))); workerLoop60._t83=t;
   if(!workerLoop60._lod82||t-workerLoop60._lod82>0.5){ workerLoop60._lod82=t; const br=bridge(),cam=br&&br.camera;
     const sorted=[...workerFigs60].sort((a,b)=>cam?(a.fig.position.distanceTo(cam.position)-b.fig.position.distanceTo(cam.position)):0);
-    sorted.forEach((w,i)=>{ if(w.lab) w.lab.visible=i<2; }); } // v82 LOD：工人名牌只顯示最近2個，唔同領取/講嘢掣重疊
+    const starving167=isStarving(), c167=cap();
+    sorted.forEach((w,i)=>{
+      if(w.lab) w.lab.visible=i<2;
+      const full167=!starving167&&["wood","stone","iron","food"].includes(w.job)&&(S.res[w.job]||0)>=c167*0.95;
+      if(w.moodStarve167) w.moodStarve167.visible=starving167&&i<3;
+      if(w.moodFull167) w.moodFull167.visible=full167&&i<3;
+    }); } // v82 LOD：工人名牌只顯示最近2個，v167饑荒/爆倉狀態圖示最多3個唔疊畫面
   const br83=bridge(), av83=br83&&br83.getAvatar?br83.getAvatar():null, cam83=br83&&br83.camera;
   for(const w of workerFigs60){
-    const cyc=((t/14)+w.phase)%1; // 14秒一趟：行去→做嘢→行返
-    let x,z,working=false,prog=0;
+    const cyc=((t/14)+w.phase)%1; // 14秒一趟：行去現場→做嘢→搬箱返倉庫
+    let x,z,working=false,carrying=false,prog=0;
     if(cyc<0.3){ const k=cyc/0.3; x=w.home.x+(w.site.x-w.home.x)*k; z=w.home.z+(w.site.z-w.home.z)*k; }
     else if(cyc<0.75){ x=w.site.x; z=w.site.z; working=true; prog=(cyc-0.3)/0.45; }
-    else { const k=(cyc-0.75)/0.25; x=w.site.x+(w.home.x-w.site.x)*k; z=w.site.z+(w.home.z-w.site.z)*k; prog=1; }
+    else { const k=(cyc-0.75)/0.25; x=w.site.x+(w.home.x-w.site.x)*k; z=w.site.z+(w.home.z-w.site.z)*k; carrying=true; prog=1; }
     const bob=working?Math.abs(Math.sin(t*7+w.phase*9))*0.06:Math.abs(Math.sin(t*9+w.phase*9))*0.09;
     w.fig.position.set(x,groundY(x,z)+bob,z);
-    w.fig.rotation.y=working?Math.atan2(-w.site.x,-w.site.z):Math.atan2(w.site.x-w.home.x,w.site.z-w.home.z);
+    w.fig.rotation.y=working?Math.atan2(-w.site.x,-w.site.z):carrying?Math.atan2(w.home.x-w.site.x,w.home.z-w.site.z):Math.atan2(w.site.x-w.home.x,w.site.z-w.home.z);
+    if(w.carryBox167) w.carryBox167.visible=carrying&&["wood","stone","iron","food","gold"].includes(w.job);
     if(w.ctl83){ w.ctl83.play(working?"work":"walk"); w.ctl83.update(dt83); } // v83 骨骼clip：行路walk、做嘢work鎚擊
-    w.arm.rotation.x=working?Math.sin(t*7+w.phase*9)*0.9-0.4:Math.sin(t*9+w.phase*9)*0.35;
+    w.arm.rotation.x=working?Math.sin(t*7+w.phase*9)*0.9-0.4:carrying?-0.75:Math.sin(t*9+w.phase*9)*0.35;
     const swing=working?0:Math.sin(t*9+w.phase*9)*0.5;
     w.legL.rotation.x=swing; w.legR.rotation.x=-swing;
     const bw116=w.barW||0.86; w.bar.scale.x=Math.max(0.03,prog); w.bar.position.x=-(bw116/2)*(1-prog); // v116條闊跟各自模型,唔再黑長條
@@ -4186,7 +4603,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
   explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,gemSocketed:!!arena.gemSocketed158,gemPower:arena.gemPower158||0,gemMul:arena.gemMul158||1,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp),maxhp:arena.hero.maxhp},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,heat164:arena.heat164||0,weak164:arena.weak164||0,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,signature166,sawProcessMul166,focusMul166,forestTile166,adjBonus58,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
-  dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.pending?S.dna.pending.options.length:S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
+  dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.pending?S.dna.pending.options.length:S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,coreTier167,ghostSynergy167,hearthPos167:()=>coreHearthPos167,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots,

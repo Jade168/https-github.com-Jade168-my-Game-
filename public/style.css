@@ -1032,3 +1032,9 @@ body.arena-open82 #cdHud162,body.arena-open82 #overflow162{visibility:hidden!imp
 #coreQuick{flex-wrap:wrap!important}
 #coreQuick button{flex:1 1 30%!important;min-height:56px!important}
 #assistantPanel{width:min(200px,52vw)!important}
+/* v168 執返左上角助手列壓扁直排＋資源列間距 */
+.assistant-head{flex-wrap:nowrap!important;gap:6px!important}
+#assistByok99,#assistCollapse{white-space:nowrap!important;flex-shrink:0!important;line-height:1.1!important}
+#assistantPanel.collapsed{width:auto!important;max-width:calc(100vw - 170px)!important}
+#resBar68{white-space:nowrap!important;font-size:15px!important;padding:6px 12px!important;gap:12px!important;max-width:calc(100vw - 16px)!important;overflow:hidden!important}
+
