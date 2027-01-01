@@ -2424,7 +2424,7 @@ function buildTideScene146(wrap){
   const scene=new THREE.Scene(); scene.background=new THREE.Color(env.horizon);
   scene.fog=new THREE.FogExp2(env.fog,0.0062);
   const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,320);
-  camera.position.set(0,16,42); camera.lookAt(0,0,-12); // v146鏡頭拉後升高,荒野獸群入畫
+  camera.position.set(0,22,56); camera.lookAt(0,0,-16); // v161獸潮鏡頭再拉遠睇全圖
   const sky=makeSkyDome141(env,new THREE.Vector3(0.96,0.28,0),240); scene.add(sky);
   scene.add(new THREE.HemisphereLight(env.hemiSky,env.hemiGround,1.35));
   const sun=makeSun141(env,new THREE.Vector3(0.96,0.28,0),soft,1024);
@@ -3146,7 +3146,7 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   applyRenderer141(renderer,env141,soft141); // v141 ACES+pixel1.25+軟件降級關影
   ctxLostGuard148(renderer,wrap,"射擊場",()=>!!arena&&!arena.over,()=>endArena63(false,"freeze"));
   const scene=new THREE.Scene(); scene.background=new THREE.Color(env141.horizon);
-  scene.fog=new THREE.Fog(pal.fog,40,95); // v141霧減濁
+  scene.fog=new THREE.Fog(pal.fog,55,135); // v161拉遠霧推後 // v141霧減濁
   const camera=new THREE.PerspectiveCamera(50,1,0.1,220);
   const sky141=makeSkyDome141(env141,new THREE.Vector3(0.96,0.28,0),180); scene.add(sky141); // v141明亮天空大白雲（俯視價值低但邊緣入畫）
   scene.add(new THREE.HemisphereLight(env141.hemiSky,env141.hemiGround,1.25));
@@ -3842,7 +3842,7 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
   arena.shake=Math.max(0,arena.shake-dt*30);
   const shx=arena.shake?(Math.random()-0.5)*arena.shake*0.03:0,
         shy=arena.shake?(Math.random()-0.5)*arena.shake*0.02:0;
-  const dist=27, elev=50*Math.PI/180;
+  const dist=36, elev=52*Math.PI/180; // v161鏡頭拉遠睇更大地圖
   view.camera.position.set(cx+shx,Math.sin(elev)*dist,cz+Math.cos(elev)*dist+shy);
   view.camera.lookAt(cx,0,cz-1.2);
   // 主角動畫：跑步擺腿/擺臂、射擊槍口、受傷閃、閃避殘影感
