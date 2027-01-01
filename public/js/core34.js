@@ -3331,7 +3331,7 @@ function castShield78(){ if(!arena||arena.paused||!arena.unlockShield) return; c
   fxText78(arena.hero.x,arena.hero.y-80,"🔷護盾+45","#7ef0ff",22); }
 function burst78(x,y,color,n=12,spd=260){ if(!arena) return;
   n=window.AenoMiniFX?window.AenoMiniFX.particleCount(n):Math.ceil(n/2); // v159特效分檔:關0/低半/高全
-  for(let i=0;i<n&&arena.particles.length<240;i++){ const a=Math.random()*Math.PI*2,v=spd*(0.35+Math.random()*0.85);
+  for(let i=0;i<n&&arena.particles.length<420;i++){ const a=Math.random()*Math.PI*2,v=spd*(0.35+Math.random()*0.85);
     arena.particles.push({x,y,z:0.8+Math.random()*0.9,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:1.6+Math.random()*2.6,
       t:performance.now(),life:420+Math.random()*320,color}); } }
 function fxText78(x,y,txt,col="#fff",size=17){ if(!arena) return;
@@ -3397,11 +3397,11 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
     const core=new THREE.Mesh(new THREE.SphereGeometry(w.id==="heavy"?0.2:0.13,10,8),
       new THREE.MeshBasicMaterial({color:col})); mesh.add(core);
     const fxTier159=window.AenoMiniFX?window.AenoMiniFX.tier():"low";
-    const trailLen159=fxTier159==="off"?0.5:fxTier159==="high"?2.1:1.4;
-    const trail=new THREE.Mesh(new THREE.BoxGeometry(trailLen159,0.07,0.07),
+    const trailLen159=fxTier159==="off"?0.6:fxTier159==="high"?3.0:2.0; // v160拖尾加大
+    const trail=new THREE.Mesh(new THREE.BoxGeometry(trailLen159,0.11,0.11),
       new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:fxTier159==="off"?0.3:0.6}));
     trail.position.x=-(trailLen159/2+0.05); trail.name="bulletTrail159"; mesh.add(trail);
-    if(fxTier159!=="off"){ const trail2=new THREE.Mesh(new THREE.BoxGeometry(trailLen159*0.65,0.16,0.16),
+    if(fxTier159!=="off"){ const trail2=new THREE.Mesh(new THREE.BoxGeometry(trailLen159*0.7,0.26,0.26),
       new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.18,depthWrite:false}));
       trail2.position.x=-(trailLen159*0.32+0.05); mesh.add(trail2); }
     mesh.rotation.y=-ang;
@@ -3413,8 +3413,8 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
       splash:w.splash+arena.splashBonus+(arena.evolved.shotBurst&&w.id==="shotgun"?70:0),
       weapon:w.id,life:range/(w.spd*arena.bulletSpdMul),hit:new Set(),mesh});
     arena.shots++; }
-  burst78(h.x+Math.cos(h.face)*36,h.y+Math.sin(h.face)*36,0xffe9a8,7,170);
-  burst78(h.x+Math.cos(h.face)*42,h.y+Math.sin(h.face)*42,0xffb020,4,110); }
+  burst78(h.x+Math.cos(h.face)*36,h.y+Math.sin(h.face)*36,0xffe9a8,12,230); // v160槍口加大
+  burst78(h.x+Math.cos(h.face)*44,h.y+Math.sin(h.face)*44,0xffb020,8,160); }
 function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=false;
   if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.45;
   const critCh=(weapon==="sniper"?0.35:0.08)+arena.critBonus;
@@ -3435,9 +3435,9 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
     arena.aenoUnits79=(arena.aenoUnits79||0)+(a.role==="king"?50:a.role==="elite"?10:1)*(arena.auto?0.5:1); // v80普通0.0015/精英0.015/獸王0.075 AENO，微諾小數，自動走位減半
     arena.combo=(now-arena.comboAt<3000)?arena.combo+1:1; arena.comboAt=now;
     arena.hitStopUntil=now+(crit||a.role==="king"||a.role==="elite"?60:38);
-    burst78(a.x,a.y,a.role==="king"?0xff5f7e:crit?0xffd76a:0x46e6a0,a.role==="king"?46:16,340);
-    burst78(a.x,a.y,0xffb35c,a.role==="king"?34:a.role==="elite"?20:9,460);
-    burst78(a.x,a.y,0xffffff,a.role==="king"?18:6,240);
+    burst78(a.x,a.y,a.role==="king"?0xff5f7e:crit?0xffd76a:0x46e6a0,a.role==="king"?64:24,420); // v160爆炸加大
+    burst78(a.x,a.y,0xffb35c,a.role==="king"?48:a.role==="elite"?30:14,560);
+    burst78(a.x,a.y,0xffffff,a.role==="king"?26:10,300);
     if(a.role==="king"||a.role==="elite") arena.shake=Math.max(arena.shake,a.role==="king"?13:7);
     if(arena.lifesteal) arena.hero.hp=Math.min(arena.hero.maxhp,arena.hero.hp+arena.lifesteal);
     if(arena.combo>=5) fxText78(arena.hero.x,arena.hero.y-84,`🔥${arena.combo}連擊`,"#ffd76a",22);
@@ -3875,7 +3875,7 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     const bar=a.obj.userData.bar; bar.quaternion.copy(view.camera.quaternion);
     { const ring159=a.obj.userData.ring159;
       if(ring159&&(a.role==="king"||a.role==="elite")){ const on159=window.AenoMiniFX?.tier()!=="off";
-        ring159.visible=on159; const p159=(a.role==="king"?1.55:1.25)+Math.sin(now/230)*.18;
+        ring159.visible=on159; const p159=(a.role==="king"?2.1:1.65)+Math.sin(now/230)*.24; // v160光環加大
         ring159.scale.set(p159,p159,1); ring159.material.opacity=.55+Math.sin(now/230)*.3; } }
     const fg=a.obj.userData.fg, ratio=Math.max(0,a.hp/a.maxhp);
     fg.scale.x=Math.max(0.01,ratio); fg.position.x=-0.72*(1-ratio);
@@ -3900,9 +3900,9 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
   // 粒子爆開（死亡/命中/新星）
   arena.particles=arena.particles.filter(p=>now-p.t<p.life);
   if(!arena.pPoints){ arena.pGeo=new THREE.BufferGeometry();
-    arena.pGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(240*3),3));
-    arena.pGeo.setAttribute("color",new THREE.BufferAttribute(new Float32Array(240*3),3));
-    arena.pPoints=new THREE.Points(arena.pGeo,new THREE.PointsMaterial({size:0.24,vertexColors:true,transparent:true,opacity:0.95}));
+    arena.pGeo.setAttribute("position",new THREE.BufferAttribute(new Float32Array(420*3),3));
+    arena.pGeo.setAttribute("color",new THREE.BufferAttribute(new Float32Array(420*3),3));
+    arena.pPoints=new THREE.Points(arena.pGeo,new THREE.PointsMaterial({size:0.36,vertexColors:true,transparent:true,opacity:0.95}));
     arena.pPoints.frustumCulled=false; view.scene.add(arena.pPoints); }
   { const pos=arena.pGeo.attributes.position.array,col=arena.pGeo.attributes.color.array,c=new THREE.Color();
     arena.particles.forEach((p,i)=>{ const age=(now-p.t)/1000;

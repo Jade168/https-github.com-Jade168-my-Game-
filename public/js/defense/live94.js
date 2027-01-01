@@ -397,16 +397,16 @@ function burst159(scene,pos,colorHex,n=14){
   if(!scene||!pos||count<=0) return;
   const geo=new THREE.BufferGeometry(), arr=new Float32Array(count*3), vel=[];
   for(let i=0;i<count;i++){ arr.set([pos.x,pos.y,pos.z],i*3);
-    const a=Math.random()*Math.PI*2, e=(Math.random()-.3)*2.4, s=1.2+Math.random()*2.2;
+    const a=Math.random()*Math.PI*2, e=(Math.random()-.3)*2.4, s=1.7+Math.random()*3.0;
     vel.push([Math.cos(a)*s,e,Math.sin(a)*s]); }
   geo.setAttribute("position",new THREE.BufferAttribute(arr,3));
-  const mat=new THREE.PointsMaterial({color:colorHex,size:.13,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
+  const mat=new THREE.PointsMaterial({color:colorHex,size:.2,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
   const pts=new THREE.Points(geo,mat); pts.name="miniFxBurst159"; pts.frustumCulled=false; scene.add(pts);
   const t0=performance.now();
   const tick=()=>{ const age=(performance.now()-t0)/1000;
-    if(age>.38||!pts.parent){ pts.parent?.remove(pts); geo.dispose(); mat.dispose(); return; }
+    if(age>.55||!pts.parent){ pts.parent?.remove(pts); geo.dispose(); mat.dispose(); return; }
     for(let i=0;i<count;i++){ arr[i*3]=pos.x+vel[i][0]*age; arr[i*3+1]=pos.y+vel[i][1]*age-2.2*age*age; arr[i*3+2]=pos.z+vel[i][2]*age; }
-    geo.attributes.position.needsUpdate=true; mat.opacity=.95*(1-age/.38); requestAnimationFrame(tick); };
+    geo.attributes.position.needsUpdate=true; mat.opacity=.95*(1-age/.55); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
 function gun134(scale134=1){
@@ -438,7 +438,7 @@ function gun134(scale134=1){
   flash134.position.set(0,0.04,1.22);
   flash134.name="muzzleFlash134";
   flash134.visible=false;
-  const glow159=glowSprite159(0xffb020,1.15,.9); glow159.position.copy(flash134.position); glow159.visible=false;
+  const glow159=glowSprite159(0xffb020,1.8,.95); glow159.position.copy(flash134.position); glow159.visible=false;
   root134.add(glow159); root134.userData.glow159=glow159;
   root134.add(flash134);
   root134.userData.flash134=flash134;
@@ -464,9 +464,9 @@ function tracer134(scene134,from134,to134){
   spark134.position.copy(to134);
   spark134.name="hitSpark134";
   scene134.add(spark134);
-  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(0xff8c42,1.5,.85);
+  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(0xff8c42,2.4,.9);
   if(glow159){ glow159.position.copy(to134); scene134.add(glow159); }
-  burst159(scene134,to134,0xffb35c,16);
+  burst159(scene134,to134,0xffb35c,26);
   setTimeout(()=>{
     line134.parent?.remove(line134);
     spark134.parent?.remove(spark134);
@@ -499,9 +499,9 @@ function helperBeam149(scene149,from149,to149,colorHex=0x6ed4ff){
   halo.position.copy(to149);
   halo.lookAt(from149);
   scene149.add(halo);
-  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(colorHex,1.3,.8);
+  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(colorHex,2.0,.85);
   if(glow159){ glow159.position.copy(to149); scene149.add(glow159); }
-  burst159(scene149,to149,colorHex,10);
+  burst159(scene149,to149,colorHex,18);
   setTimeout(()=>{
     beam.parent?.remove(beam); spark.parent?.remove(spark); halo.parent?.remove(halo);
     if(glow159){ glow159.parent?.remove(glow159); glow159.material.dispose(); }
@@ -2255,9 +2255,9 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
         const band135=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.14,10,1,true),gold135); crown135.add(band135);
         for(let ci135=0;ci135<5;ci135++){ const spike135=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),gold135); const ang135=ci135/5*Math.PI*2; spike135.position.set(Math.cos(ang135)*0.2,0.16,Math.sin(ang135)*0.2); crown135.add(spike135); }
         crown135.scale.setScalar(0.55); crown135.position.set(0,1.38,0.4); crown135.name="kingCrown135"; g.add(crown135); }
-        const aura159=new THREE.Mesh(new THREE.RingGeometry(0.85,1.12,36),new THREE.MeshBasicMaterial({color:0xff5f7e,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));
+        const aura159=new THREE.Mesh(new THREE.RingGeometry(1.05,1.45,36),new THREE.MeshBasicMaterial({color:0xff5f7e,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));
         aura159.rotation.x=-Math.PI/2; aura159.position.y=0.06; aura159.name="kingAura159"; g.add(aura159);
-        const auraGlow159=glowSprite159(0xff5f7e,2.6,.5); auraGlow159.position.y=1.0; auraGlow159.name="kingAuraGlow159"; g.add(auraGlow159);
+        const auraGlow159=glowSprite159(0xff5f7e,3.8,.55); auraGlow159.position.y=1.0; auraGlow159.name="kingAuraGlow159"; g.add(auraGlow159);
       }
       g.userData.ctl83=ctl131; g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
       g.userData.baseScale117=opt134?.bossProfile150?opt134.bossProfile150.scale:(opt134?.king134?BEAST_KING134.scale:1); g.userData.spawn117=Date.now();
@@ -2442,7 +2442,7 @@ function wildCapture108(how,note143=""){ const kind=HELPER_KINDS101[Math.floor(M
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94();
   const doneMsg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手${note143} · ${advXp(15,"神秘人物認主")}`;
   if(wild104.beastMesh&&wild104.scene){ const rp159=wild104.beastMesh.position.clone(); rp159.y+=1.3;
-    burst159(wild104.scene,rp159,0xffd76a,26); burst159(wild104.scene,rp159,0x7effc6,16); }
+    burst159(wild104.scene,rp159,0xffd76a,40); burst159(wild104.scene,rp159,0x7effc6,26); }
   window.AenoMiniFX?.successFlash();
   wildClearBeast105(); questAdvanceLive123(how==="招攬"?"personRecruit":"personCapture",doneMsg); }
 function wildRecruit108(){
@@ -3431,7 +3431,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
     { const aura159=wild104.beastMesh?.getObjectByName?.("kingAura159"), ag159=wild104.beastMesh?.getObjectByName?.("kingAuraGlow159");
       const on159=window.AenoMiniFX?.tier()!=="off";
-      if(aura159){ aura159.visible=on159; const p159=1+Math.sin(now/240)*.14; aura159.scale.set(p159,p159,1); aura159.material.opacity=.55+Math.sin(now/240)*.25; }
+      if(aura159){ aura159.visible=on159; const p159=1.25+Math.sin(now/240)*.2; aura159.scale.set(p159,p159,1); aura159.material.opacity=.55+Math.sin(now/240)*.25; }
       if(ag159){ ag159.visible=on159; ag159.material.opacity=.38+Math.sin(now/300)*.16; } }
     renderer.render(scene,camera); };
   const loop=now=>{ if(!wild104.open) return; wild104.raf=requestAnimationFrame(loop);

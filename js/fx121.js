@@ -43,14 +43,14 @@
       try { localStorage.setItem("aeno.minifx", next); } catch (e) {}
       return next;
     },
-    particleCount: (n) => fxTier159() === "off" ? 0 : fxTier159() === "high" ? n : Math.ceil(n / 2),
+    particleCount: (n) => fxTier159() === "off" ? 0 : fxTier159() === "high" ? Math.ceil(n * 1.6) : Math.ceil(n * 0.85), // v160特技加大
     successFlash() {
       if (fxTier159() === "off" || reduced()) return;
       let el = document.getElementById("miniFxSuccess159");
       if (!el) { el = document.createElement("div"); el.id = "miniFxSuccess159";
-        el.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at 50% 45%,rgba(255,220,120,.28) 0%,transparent 58%,rgba(255,180,60,.5) 100%)";
+        el.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at 50% 45%,rgba(255,220,120,.42) 0%,transparent 52%,rgba(255,180,60,.68) 100%)";
         document.body.appendChild(el); }
-      el.style.opacity = "1"; setTimeout(() => { el.style.opacity = "0"; }, 260);
+      el.style.opacity = "1"; setTimeout(() => { el.style.opacity = "0"; }, 380);
     },
     hurtFlash() {
       const tier = fxTier159();
@@ -58,7 +58,7 @@
       if (!hurtEl159) {
         hurtEl159 = document.createElement("div");
         hurtEl159.id = "miniFxHurt159";
-        hurtEl159.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(200,20,40,.55) 100%)";
+        hurtEl159.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at 50% 45%,transparent 44%,rgba(200,20,40,.72) 100%)";
         document.body.appendChild(hurtEl159);
       }
       hurtEl159.style.opacity = tier === "high" ? "1" : ".65";
