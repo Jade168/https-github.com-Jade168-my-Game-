@@ -963,3 +963,72 @@ body:has(#menuPanel:not(.hidden)) #edgeHint47{visibility:hidden!important;pointe
 .arenaCards78 button b{font-size:21px!important;line-height:1.25}
 .arenaCards78 button small{font-size:15.5px!important;line-height:1.45}
 @media (max-height:500px){.arenaCards78 button{min-height:150px}.arenaCardIcon78{font-size:38px!important}}
+
+/* v162 升級三拍進度條＋雙倒數HUD＋爆倉提示（固定畫面層，唔跟3D鏡頭） */
+.upbar162{display:block;height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin:4px 0}
+.upbar162 i{display:block;height:100%;background:#46e6a0;border-radius:99px}
+#cdHud162{position:fixed;left:8px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:57;display:flex;gap:6px}
+#cdHud162 button{min-height:36px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,215,106,.7);background:rgba(10,16,34,.85);color:#fff;font:800 12.5px var(--font)}
+#overflow162{position:fixed;left:8px;bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:57;min-height:40px;padding:8px 12px;border-radius:999px;border:1px solid #ff8c42;background:rgba(60,28,8,.92);color:#fff;font:800 13px var(--font)}
+body.sheet-open #cdHud162,body.sheet-open #overflow162{visibility:hidden}
+body.arena-open82 #cdHud162,body.arena-open82 #overflow162{visibility:hidden!important;pointer-events:none!important}
+
+/* v165 Peter：面板/底欄/頂欄下一步/右邊掣字太細，全部放大易睇易撳（390px唔遮擋） */
+#buildTag{font-size:13px!important;opacity:.85!important}
+.brand{font-size:21px!important}
+.stat{font-size:15px!important;padding:7px 10px!important}
+#btnMenu{width:52px!important;height:52px!important;font-size:26px!important}
+/* 頂欄下一步：16px可換行，唔再截字；右邊領地掣同步放大 */
+#nextTask68{top:calc(62px + env(safe-area-inset-top,0px))!important;left:8px!important;
+  width:calc(100vw - 160px)!important;max-width:calc(100vw - 160px)!important;
+  min-height:58px!important;padding:9px 12px!important;border-radius:18px!important;
+  font-size:16px!important;line-height:1.35!important;white-space:normal!important;
+  overflow:visible!important;text-overflow:clip!important;text-align:center}
+#coreBtn{top:calc(62px + env(safe-area-inset-top,0px))!important;right:8px!important;
+  min-height:58px!important;padding:10px 12px!important;font-size:16.5px!important;font-weight:900!important}
+#resBar68{top:calc(130px + env(safe-area-inset-top,0px))!important;font-size:16px!important;padding:7px 14px!important;gap:16px!important}
+#assistantPanel{top:calc(174px + env(safe-area-inset-top,0px))!important}
+/* 右邊掣柱：17-18px、高60px起，重新排位唔重疊 */
+#claimAll73{top:calc(196px + env(safe-area-inset-top,0px))!important;right:8px!important;min-height:60px!important;padding:12px 16px!important;font-size:17px!important}
+#voiceBtn74{top:calc(264px + env(safe-area-inset-top,0px))!important;right:8px!important;min-height:60px!important;padding:12px 16px!important;font-size:17px!important}
+#btnByok99{top:calc(332px + env(safe-area-inset-top,0px))!important;right:8px!important;min-height:60px!important;padding:12px 16px!important;font-size:17px!important}
+#btnDefense94{top:calc(400px + env(safe-area-inset-top,0px))!important;right:8px!important;min-height:60px!important;padding:12px 16px!important;font-size:17px!important;font-weight:900!important}
+#btnHunt108{top:calc(468px + env(safe-area-inset-top,0px))!important;right:8px!important;min-height:64px!important;padding:13px 16px!important;font-size:18px!important}
+/* 底欄六掣：字15.5px粗體、圖示25px、高74px */
+#actionBar{gap:6px!important;padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))!important}
+#actionBar .action{min-height:74px!important;padding:8px 2px!important;border-radius:16px!important;
+  font-size:15.5px!important;font-weight:900!important;line-height:1.2!important;color:var(--txt)!important;white-space:nowrap}
+#actionBar .action span{font-size:25px!important;line-height:1.1!important}
+#cdHud162{bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}
+#cdHud162 button{min-height:44px!important;padding:8px 12px!important;font-size:14.5px!important}
+#overflow162{bottom:calc(156px + env(safe-area-inset-bottom,0px))!important;min-height:48px!important;font-size:15px!important;padding:10px 14px!important}
+#expandBar50{bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}
+#joy{bottom:calc(208px + env(safe-area-inset-bottom,0px))!important}
+#edgeHint47{bottom:calc(336px + env(safe-area-inset-bottom,0px))!important;font-size:15.5px!important}
+/* 面板功能字：正文16.5px、掣15.5px高52px起 */
+#corePanel,#buildSheet,#techSheet,#listSheet72,#master74{font-size:16.5px!important;line-height:1.55!important}
+#corePanel button,#buildSheet button,#techSheet button,#listSheet72 button,#master74 button{
+  font-size:15.5px!important;min-height:52px!important;padding:10px 12px!important}
+#coreQuick button{font-size:15.5px!important;min-height:56px!important;font-weight:900!important}
+.core-head{font-size:18px!important}
+.core-head b{font-size:19px!important}
+.build-hint,.tech-node small,.list72-type small,#expandInfo50{font-size:15px!important;line-height:1.5!important}
+#expandInfo50 b,.list72-h,.master-sec74 b{font-size:18px!important}
+.assist-modes button,.expand-btns button{font-size:15px!important;min-height:52px!important}
+@media (max-height:500px){
+  #nextTask68{font-size:15px!important;min-height:50px!important}
+  #claimAll73{top:calc(140px + env(safe-area-inset-top,0px))!important}
+  #voiceBtn74{top:calc(208px + env(safe-area-inset-top,0px))!important}
+  #btnByok99{top:calc(140px + env(safe-area-inset-top,0px))!important;right:150px!important}
+  #btnDefense94{top:auto!important;bottom:calc(258px + env(safe-area-inset-bottom,0px))!important}
+  #btnHunt108{top:auto!important;bottom:calc(188px + env(safe-area-inset-bottom,0px))!important}
+  #joy{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}
+}
+/* v165b 驗收修正：下一步三行唔遮資源列/toast，快掣三個一行唔拉高 */
+#nextTask68{font-size:15.5px!important;line-height:1.3!important;padding:8px 11px!important}
+#resBar68{top:calc(156px + env(safe-area-inset-top,0px))!important}
+#assistantPanel{top:calc(200px + env(safe-area-inset-top,0px))!important;max-width:220px!important}
+#toast{top:calc(156px + env(safe-area-inset-top,0px))!important;z-index:95!important;font-size:17px!important}
+#coreQuick{flex-wrap:wrap!important}
+#coreQuick button{flex:1 1 30%!important;min-height:56px!important}
+#assistantPanel{width:min(200px,52vw)!important}

@@ -29,6 +29,34 @@ const BUILDINGS = [
   { id:"watchtower", name:"瞭望塔", icon:"🗼", desc:"保安預警，擴土探索加速", tech:"masonry", base:{wood:70,stone:50}, foot:1.1 },
   { id:"sawmill", name:"鋸木廠", icon:"🪚", desc:"木材加工加成（近伐木場更勁）", tech:"engineering", base:{wood:100,iron:40}, foot:1.55 },
 ];
+// v166 建築身份卡：每棟一句人話＋招牌加成（第一批真生效：伐木森林/鋸木加工/研究所專心；兵營減傷用返security58唔重複第二套）
+const IDENTITY166={
+ house:{flavor:"人住得好，先有人做嘢",synergy:"升級向高樓，人口上限大升"},
+ lumber:{flavor:"靠山食山，近森林斬得快",synergy:"招牌：企森林格產量+15%（併入相鄰封頂+40%）"},
+ quarry:{flavor:"石頭係文明地基",synergy:"近兵工廠/工廠相鄰加成"},
+ farm:{flavor:"有糧先有人口",synergy:"近倉庫/市集相鄰加成"},
+ warehouse:{flavor:"爆倉就係浪費",synergy:"倉容跟人口放大，加工訂單消化原料"},
+ wall:{flavor:"牆滿，獸就嚟",synergy:"完整度100%觸發獸潮，保安駐守減傷"},
+ ironmine:{flavor:"鐵係工業入場券",synergy:"近兵工廠/工廠相鄰加成"},
+ lab:{flavor:"研究完嗰刻，全村專心",synergy:"招牌：研究完成工人專心採集+20%，5分鐘"},
+ market:{flavor:"有人就有稅收",synergy:"近房屋/農田相鄰加成"},
+ factory:{flavor:"加工先有金幣",synergy:"要工人開工，近市集/倉庫加成"},
+ barracks:{flavor:"保安唔使自己做",synergy:"招牌：保安駐守獸潮減傷（現有減傷，唔疊第二套）"},
+ arsenal:{flavor:"武器決定守唔守得住",synergy:"兵工駐守獸潮增傷"},
+ watchtower:{flavor:"睇得遠，先避得開",synergy:"保安預警，擴土探索加速"},
+ sawmill:{flavor:"原木變木板，先值錢",synergy:"招牌：每座相鄰伐木場加工速度+8%（上限+24%）"},
+};
+function forestTile166(x,z){ const gx=Math.round(x/4),gz=Math.round(z/4); return Math.abs(gx*7+gz*13)%4===0; } // 同exploreTile森林格公式，零效能負擔
+function sawProcessMul166(){ const mills=S.placed.filter(p=>p.type==="sawmill"); if(!mills.length) return 1;
+  let best=0; for(const m of mills){ const n=S.placed.filter(q=>q.type==="lumber"&&Math.hypot(m.x-q.x,m.z-q.z)<7).length; best=Math.max(best,Math.min(3,n)*.08); }
+  return 1+best; } // v166 鋸木加工+8%/相鄰伐木，上限+24%，幫清木頭爆倉唔再生木產量
+function focusMul166(){ return (S.focus166Until&&Date.now()<S.focus166Until)?1.2:1; } // v166 研究所專心採集+20%限時，唔係永久疊爆
+function signature166(id){ const t=IDENTITY166[id]||{flavor:"",synergy:""}; let now="";
+  if(id==="lumber"){ const n=S.placed.filter(p=>p.type==="lumber"&&forestTile166(p.x,p.z)).length; now=n?`而家${n}座喺森林格，+15%生效中（封頂+40%）`:"而家未有伐木場企森林格"; }
+  else if(id==="sawmill"){ const m=sawProcessMul166(); now=m>1?`而家加工速度+${Math.round((m-1)*100)}%生效中`:"而家未有相鄰伐木場"; }
+  else if(id==="lab"){ now=focusMul166()>1?`專心採集+20%生效中，剩${Math.ceil((S.focus166Until-Date.now())/1000)}秒`:"研究完成即觸發5分鐘專心"; }
+  else if(id==="barracks"){ now=`而家減傷${Math.round(security58().def*100)}%（保安${security58().guards}人）`; }
+  return {flavor:t.flavor,synergy:t.synergy,now}; }
 // v74 格仔對齊（Peter真機：虛格同實格唔同、撳佔領對唔上）：全遊戲只用一套格座標。
 // 一格=4單位，格(gx,gz)中心=(gx*4,gz*4)，邊界中心±2。黑影/探索閃格/佔領金框/選格/建造吸附全部跟呢套，唔再各計各。
 const TILE74=4, TILE_MIN74=-11, TILE_MAX74=11;
@@ -207,6 +235,8 @@ function load(){ let parsed=null;
   S.dna.seed=Number.isFinite(+S.dna.seed)&&+S.dna.seed>0?Math.floor(+S.dna.seed)%2147483648:1234567;
   S.dna.lastAt=Number.isFinite(+S.dna.lastAt)&&+S.dna.lastAt>0?+S.dna.lastAt:Date.now(); // v53 只進唔退，撥鐘唔重領DNA
   S.dna.traits=S.dna.traits.filter(t=>t&&typeof t.trait==="string"); // v55 舊traits同程序生成紀錄都保留，唔刪存檔
+  // v163 舊存檔冇pending當null；有就驗證候選形狀，壞檔唔入帳唔刪traits
+  if(!S.dna.pending||!Array.isArray(S.dna.pending.options)||!S.dna.pending.options.length||!S.dna.pending.options.every(o=>o&&typeof o.trait==="string"&&o.genome&&o.params)) S.dna.pending=null;
   S.dna.hue=Number.isFinite(+S.dna.hue)?((+S.dna.hue)%360+360)%360:((S.dna.traits[S.dna.traits.length-1]||{}).hue||160);
   S.wallPct=Math.max(0,Math.min(100,+S.wallPct||0)); S.tideWins=Math.max(0,Math.floor(+S.tideWins)||0);
   S.tideCooldownUntil=Number.isFinite(+S.tideCooldownUntil)?+S.tideCooldownUntil:0;
@@ -336,7 +366,7 @@ const ADJ58={lumber:{sawmill:.25,house:-.1},farm:{warehouse:.2,market:.15},quarr
  ironmine:{arsenal:.25,factory:.15},market:{house:.2,farm:.1,market:-.1},factory:{market:.15,warehouse:.15},
  barracks:{wall:.2,watchtower:.15},arsenal:{ironmine:.15,barracks:.15}};
 function adjBonus58(id){ const mine=S.placed.filter(p=>p.type===id); if(!mine.length||!ADJ58[id]) return 0;
-  let best=0; for(const p of mine){ let b=0;
+  let best=0; for(const p of mine){ let b=(id==="lumber"&&forestTile166(p.x,p.z))?.15:0; // v166 森林+15併入相鄰總封頂+40，唔另外乘爆
     for(const q of S.placed){ if(q===p) continue; const d=Math.hypot(p.x-q.x,p.z-q.z);
       if(d<7&&ADJ58[id][q.type]) b+=ADJ58[id][q.type]*(d<4.5?1:.5); }
     best=Math.max(best,b); }
@@ -351,11 +381,12 @@ function security58(){ const guards=(S.workerAlloc||{}).guard||0, smiths=(S.work
   const atk=Math.min(2.2, smiths*.05 + builtCount("arsenal")*.08*Math.min(1,smiths/Math.max(1,builtCount("arsenal"))) + weaponAtk91()); // v91 兵工增傷+武器線增傷疊加
   return {guards,smiths,def,atk}; }
 function rates(){ const b=(1+eraBonus())*bhMul()*(isStarving()?0.7:1), a=S.workerAlloc||defaultAlloc();
-  const g=id=>builtCount(id)>0?Math.pow(effLv75(id),0.65)*laborMul58(id)*(1+adjBonus58(id)):0; // v75 產出按每座Lv合計
-  return { wood:(6*g("lumber")+3*g("sawmill")+GATHER.wood*(a.wood||0))*b,
-           stone:(5*g("quarry")+GATHER.stone*(a.stone||0))*b,
-           iron:(3*g("ironmine")+(hasTech("bronze")?GATHER.iron*(a.iron||0):0))*b,
-           food:(8*g("farm")+GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
+  const half164=id=>S.placed.some(pl=>pl.type===id&&pl.upDoneAt&&upPct162(pl.upStartAt,pl.upDoneAt,pl.upFrom)>=50)?1.05:1; // v164升級50%半完成加成+5%，完成轉正
+  const f166=focusMul166(); const g=id=>builtCount(id)>0?Math.pow(effLv75(id),0.65)*laborMul58(id)*(1+adjBonus58(id))*half164(id)*(id==="market"||id==="factory"?1:f166):0; // v166專心只加採集生產，唔加金幣 // v75 產出按每座Lv合計
+  return { wood:(6*g("lumber")+3*g("sawmill")+f166*GATHER.wood*(a.wood||0))*b,
+           stone:(5*g("quarry")+f166*GATHER.stone*(a.stone||0))*b,
+           iron:(3*g("ironmine")+(hasTech("bronze")?f166*GATHER.iron*(a.iron||0):0))*b,
+           food:(8*g("farm")+f166*GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
            gold:(Math.sqrt(S.workers)*0.05*GAME_DAYS_PER_REAL_MIN*[0.5,0.75,1,1.25,1.5,2,2.5,3][Math.max(0,ERAS.indexOf(currentEra()))]*(isStarving()?0.5:1)+(4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0)) }; }
  // v66 借開源育成計法自己重寫，按Aeno流速換算（現實1日=遊戲10年，1現實分鐘=2.54遊戲日）：
  // 人口稅0.05/人/遊戲日（糧耗0.20/人/遊戲日嘅四分一，唔照搬人家月稅），按時代階段校準
@@ -370,7 +401,7 @@ function processGoods67(mins){ // v67 加工鏈食過剩原料：只加工貼近
     const labor=laborMul58(bld); if(labor<=0) continue;
     const excess=Math.max(0,(S.res[raw]||0)+(S.overflow?.[raw]||0)-c*0.55);
     if(excess<=0) continue;
-    const rawUse=Math.min(excess, c*0.35, mins*(6+3*Math.sqrt(builtCount(bld)))*labor); // 每分鐘加工量有限，離線一次最多食倉容35%
+    const rawUse=Math.min(excess, c*0.35, mins*(6+3*Math.sqrt(builtCount(bld)))*labor*(gk==="plank"?sawProcessMul166():1)); // v166鋸木相鄰加工加速 // 每分鐘加工量有限，離線一次最多食倉容35%
     if(rawUse<3) continue;
     let left=rawUse; const fromRes=Math.min(left,S.res[raw]||0); S.res[raw]-=fromRes; left-=fromRes;
     if(left>0&&S.overflow?.[raw]) S.overflow[raw]=Math.max(0,S.overflow[raw]-left);
@@ -438,18 +469,30 @@ function researchDurText88(secs){ const real=secs>=365*86400?`約${(secs/(365*86
 const upgradeSecs88=fromLv=>{ let secs=60; for(let lv=1;lv<Math.max(1,fromLv);lv++) secs*=lv<30?1.30:lv<40?1.15:lv<60?1.08:1.05; return Math.round(secs); };
 const upgrading88=pl=>!!(pl&&pl.upDoneAt&&Date.now()<pl.upDoneAt);
 function startUpgrade88(b,pl,from){ const secs=upgradeSecs88(from),doneAt=Date.now()+secs*1000;
-  if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; } else S.houseUp88={doneAt,to:from+1};
+  if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; pl.upStartAt=Date.now(); pl.upFrom=from; } else S.houseUp88={doneAt,to:from+1,startAt:Date.now(),from};
   return secs; }
+// v162 升級三拍：進度%＋換皮檔＋完成前後產量對比（唔動經濟公式，只顯示同外觀）
+const upTier162=lv=>lv>=12?"高樓檔":lv>=8?"整齊檔":lv>=4?"進階檔":"粗陋檔";
+function upPct162(startAt,doneAt,fromLv){ const total=startAt&&doneAt>startAt?doneAt-startAt:upgradeSecs88(fromLv||1)*1000;
+  const start=startAt||(doneAt-total); return Math.max(0,Math.min(100,Math.round((Date.now()-start)/total*100))); }
+function singleOut162(id,lv){ const prod={lumber:["🪵木",6],sawmill:["🪵木",3],quarry:["🪨石",5],farm:["🌾糧",8],ironmine:["🔩鐵",3],market:["🪙金幣",4],factory:["🪙金幣",8]}[id];
+  if(!prod) return ""; const v=prod[1]*Math.pow(Math.max(1,lv),0.65)/GAME_DAYS_PER_REAL_MIN; return `${prod[0]}約${v.toFixed(1)}/遊戲日`; }
 function checkUpgrades88(){ if(!S) return false; let changed=false;
-  for(const pl of S.placed){ if(pl.upDoneAt&&Date.now()>=pl.upDoneAt){ pl.lv=pl.upTo||instLv75(pl)+1; delete pl.upDoneAt; delete pl.upTo;
+  for(const pl of S.placed){ if(pl.upDoneAt&&!pl.half164&&upPct162(pl.upStartAt,pl.upDoneAt,pl.upFrom)>=50){ pl.half164=1; changed=true;
+    const b=BUILDINGS.find(x=>x.id===pl.type); toast34(`⭐ 半完成加成已生效：${b?b.icon+b.name:pl.type} 升級過半，產出+5%（完成後轉正）`); } }
+  if(S.houseUp88&&!S.houseUp88.half164&&upPct162(S.houseUp88.startAt,S.houseUp88.doneAt,S.houseUp88.from)>=50){ S.houseUp88.half164=1; changed=true; toast34("⭐ 半完成：🏠房屋升級過半，完成後人口上限即升"); }
+  for(const pl of S.placed){ if(pl.upDoneAt&&Date.now()>=pl.upDoneAt){ const from162=pl.upFrom||instLv75(pl); pl.lv=pl.upTo||instLv75(pl)+1; delete pl.upDoneAt; delete pl.upTo; delete pl.upStartAt; delete pl.upFrom; delete pl.half164;
     syncTypeLv75(pl.type); if(pl.type==="house") syncWorkers47(); if(pl.type==="wall") S.wallPct=Math.min(100,S.wallPct+25); changed=true;
-    const b=BUILDINGS.find(x=>x.id===pl.type); toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${pl.lv}`); } }
-  if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${S.lv.house}，人口上限${popCap47()}`); }
+    const b=BUILDINGS.find(x=>x.id===pl.type), o1=singleOut162(pl.type,from162), o2=singleOut162(pl.type,pl.lv);
+    toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${from162}→${pl.lv}（${upTier162(pl.lv)}）${o1&&o2?`，產出 ${o1} → ${o2}`:""}`); } }
+  if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ const from162=S.houseUp88.from||S.lv.house, cap162=popCap47(); S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${from162}→${S.lv.house}（${upTier162(S.lv.house)}），人口上限 ${cap162} → ${popCap47()}`); }
   if(changed){ save(); rebuildPlaced(); render(); }
   return changed; }
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
-    S.tech[S.research.id]=true; S.research=null; save();
-    toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}`); render(); renderBuildSheet(); renderTechSheet(); } }
+    S.tech[S.research.id]=true; S.research=null;
+    if(builtCount("lab")>0) S.focus166Until=Date.now()+5*60000; // v166研究所招牌：專心採集+20%五分鐘
+    save();
+    toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}${builtCount("lab")>0?" · 🔬專心採集+20%（5分鐘）":""}`); render(); renderBuildSheet(); renderTechSheet(); } }
 function startResearch(id){ const t=techOf(id); if(!t||hasTech(id)) return;
   if(S.research){ toast34("已經研究緊一樣，一次一項"); return; }
   const miss=t.req.filter(r=>!hasTech(r));
@@ -881,6 +924,10 @@ function makeBuildingMesh(type,lv,forGhost83=false){
   else if(type==="sawmill"){ bx(g,2.8,1.5,2.2,0xb08954,0,0.95,0); cone(g,2.2,0.9,0x6b4a2f,0,2.15,0);
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
+  // v162 換皮檔：Lv4進階（功能色簷邊）→Lv8整齊（加一層簷＋燈）→Lv12高樓（金邊＋旗），升級睇得見
+  if((lv||1)>=4){ bx(g,plat+0.15,0.14,plat+0.15,cat82,0,0.42,0); }
+  if((lv||1)>=8){ bx(g,plat*0.72,0.5,plat*0.72,0xfff1d6,0,3.05,0); const lamp162=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),new THREE.MeshBasicMaterial({color:0xffd76a})); lamp162.position.set(plat*0.36,3.3,plat*0.36); g.add(lamp162); }
+  if((lv||1)>=12){ bx(g,plat+0.3,0.12,plat+0.3,0xf2c94c,0,3.38,0); bx(g,0.08,1.1,0.08,0x7a4a2b,0,3.95,0); bx(g,0.75,0.42,0.05,cat82,0.4,4.25,0); }
   const b=BUILDINGS.find(x=>x.id===type);
   const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
   // v87 清走浮動橙色光球：舊v55 DNA光球浮喺屋頂半空，同場景風格唔夾。
@@ -958,6 +1005,7 @@ function renderBuildSheet(){ if(!buildSheet) return; const _st59=buildSheet.scro
       <small class="build-cost lack">先研究 ${t.icon}${t.name}（撳入科技樹）</small></button>`;
     return `<button class="build-card" data-build="${b.id}" ${ok?"":"disabled"}>
       <span class="build-ico">${b.icon}</span><b>${b.name}</b>
+      <small>「${signature166(b.id).flavor}」${signature166(b.id).synergy}${signature166(b.id).now?` · ${signature166(b.id).now}`:""}</small>
       <small>${b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始"+START_HOUSES+"＋新起"+n+"）":n+"座"} · 各座${lvList75(b.id)}（新起Lv.1） · 佔地半徑${b.foot}</small>
       <small class="${ok?"build-cost":"build-cost lack"}">${ok?"起一座 ":"資源唔夠 "}${costText(c)}</small></button>`; }).join("");
   buildSheet.querySelectorAll("[data-build]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.build));
@@ -977,7 +1025,7 @@ function outputText72(b){ const n=builtCount(b.id);
   if(b.id==="house") return `${houseTierName61()} · 共${houseCount()}幢 · 人口上限${popCap47()}（而家${S.workers}人）· 升級向高樓要人口`;
   if(b.id==="warehouse") return `倉容上限 ${cap()}（每人250×倉庫Lv放大）· 爆倉先賣盈餘/加工，唔好亂升`;
   if(b.id==="wall") return `城牆完整度 ${Math.floor(S.wallPct)}%（100%觸發獸潮）· 共${n}段`;
-  if(b.id==="lab") return `研究加速（研究所越多越快）· 共${n}座`;
+  if(b.id==="lab") return `研究加速（研究所越多越快）· 共${n}座 · ${signature166("lab").synergy} · ${signature166("lab").now}`;
   if(b.id==="barracks") return `保安駐守，獸潮減傷（而家減傷${Math.round(security58().def*100)}%）· 保安${security58().guards}人`;
   if(b.id==="arsenal") return `鍛造武器，獸潮增傷（而家增傷${Math.round(security58().atk*100)}%）· 兵工${security58().smiths}人`;
   if(b.id==="watchtower") return `保安預警，擴土探索加速 · 共${n}座`;
@@ -1003,11 +1051,29 @@ function locate72(type,idx){ const list=S.placed.filter(pl=>pl.type===type); con
     const dir=new THREE.Vector3(); br.camera.getWorldDirection(dir);
     br.camera.position.set(pl.x-dir.x*11,y+6,pl.z-dir.z*11); }
   toast34(`📍 已跳去 ${b.icon}${b.name} 第${(idx||0)+1}座 Lv.${instLv75(pl)}（位置 ${Math.round(pl.x)},${Math.round(pl.z)}）`); }
+// v162 爆倉／每日訂單：訂單交加工品換金幣（唔派AENO唔動發行），一鍵加工消化原料
+const order162=()=>{ const day=new Date().toISOString().slice(0,10); if(!S.order162||S.order162.day!==day){ const keys=Object.keys(GOODS67);
+  const k=keys[[...day].reduce((a,c)=>a+c.charCodeAt(0),0)%keys.length]; S.order162={day,good:k,need:20,gold:400,claimed:false}; } return S.order162; };
+function claimOrder162(){ const o=order162(); if(o.claimed){ toast34("📦 今日訂單已交，聽日再有新訂單"); return false; }
+  if((S.goods[o.good]||0)<o.need){ toast34(`📦 訂單要 ${GOODS67[o.good][0]}×${o.need}，而家得${Math.floor(S.goods[o.good]||0)}，撳一鍵加工消化原料`); return false; }
+  S.goods[o.good]-=o.need; S.res.gold+=o.gold; o.claimed=true; save(); render(); renderList72();
+  toast34(`📦 訂單完成：交${GOODS67[o.good][0]}×${o.need}，金幣+${o.gold}`); return true; }
+function processNow162(){ let made=0; for(const [gk,[, ,raw,bld]] of Object.entries(GOODS67)){ if(!builtCount(bld)) continue;
+    const use=Math.min(60,Math.floor(((S.res[raw]||0)+(S.overflow?.[raw]||0))/3)*3); if(use<3) continue;
+    let left=use; const fromRes=Math.min(left,S.res[raw]||0); S.res[raw]-=fromRes; left-=fromRes;
+    if(left>0&&S.overflow?.[raw]) S.overflow[raw]-=left; S.goods[gk]+=use/3; made+=use/3; }
+  if(made){ save(); render(); renderList72(); toast34(`🏭 一鍵加工完成：加工品+${made}（3原料→1加工品）`); }
+  else toast34("🏭 未有鋸木廠／工廠，或者原料唔夠加工"); return made; }
+const overflow162=()=>Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
 function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop;
   const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const total=S.placed.length+START_HOUSES;
   let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️每座獨立升級，新起一律Lv.1，唔會繼承同類高等級；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。<br>⏱升級無封頂、越高等級越耐：公開基準現實1日=遊戲10年，Lv35約2.8日（28遊戲年）、Lv40約5.7日（57遊戲年）、Lv50約12.2日（122遊戲年）。</small></div>`;
+  { const o=order162(), ov=overflow162();
+    html+=`<div class="list72-type"><b>📦 每日訂單：交 ${GOODS67[o.good][1]}${GOODS67[o.good][0]}×${o.need} 換 🪙${o.gold}</b><small>而家有${Math.floor(S.goods[o.good]||0)} · 木板${Math.floor(S.goods.plank||0)} 石磚${Math.floor(S.goods.brick||0)} 乾糧${Math.floor(S.goods.ration||0)}${ov.length?` · ⚠️爆倉溢出 ${ov.map(([k,v])=>k+Math.floor(v)).join(" ")}`:""}</small>
+    <button class="list72-up" data-order162="1" ${o.claimed?"disabled":""}>${o.claimed?"✅ 今日訂單已交":"📦 交訂單"}</button>
+    <button class="list72-up" data-process162="1">🏭 一鍵加工（原料→加工品）</button></div>`; }
   html+=`<div class="list72-h">✅ 已建建築 ${built.length}類（撳大掣手動升級）</div>`;
   for(const b of built){ const low=lowestInst75(b.id), from=low?instLv75(low):Math.max(1,S.lv.house||2), c=costOf(b,from), ok=canAfford(c);
     const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
@@ -1019,13 +1085,15 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
       const ic=costOf(b,ilv), iok=canAfford(ic);
       html+=`<div class="list72-row"><span>${b.icon} 第${i+1}座 Lv.${ilv}${inst.start?"（起始營地）":`（位置 ${Math.round(inst.pl.x)},${Math.round(inst.pl.z)}）`}</span>
       ${inst.start?"":`<button class="list72-locate" data-locate72="${b.id}:${inst.idx}">📍跳去</button>`}
-      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>${inst.start?(S.houseUp88?"⏳升級緊":"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv))):(upgrading88(inst.pl)?"⏳升級緊剩"+researchDurText88(Math.max(0,Math.ceil((inst.pl.upDoneAt-Date.now())/1000))):"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv)))}</button></div>`; }); }
+      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>${inst.start?(S.houseUp88?`⏳升級緊 ${upPct162(S.houseUp88.startAt,S.houseUp88.doneAt,ilv)}% 剩${researchDurText88(Math.max(0,Math.ceil((S.houseUp88.doneAt-Date.now())/1000)))}`:"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv))):(upgrading88(inst.pl)?`⏳升級緊 ${upPct162(inst.pl.upStartAt,inst.pl.upDoneAt,ilv)}% 剩${researchDurText88(Math.max(0,Math.ceil((inst.pl.upDoneAt-Date.now())/1000)))}`:"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv)))}</button>${(inst.start?S.houseUp88:upgrading88(inst.pl))?`<span class="upbar162"><i style="width:${inst.start?upPct162(S.houseUp88.startAt,S.houseUp88.doneAt,ilv):upPct162(inst.pl.upStartAt,inst.pl.upDoneAt,ilv)}%"></i></span>`:""}</div>`; }); }
   if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築 ${unbuilt.length}類（起一座或者先研究科技）</div>`;
     for(const b of unbuilt){ const un=buildingUnlocked(b), t=techOf(b.tech), c=newCost(b);
       html+=`<div class="list72-row"><span>${un?b.icon:"🔒"} ${b.name}（未起）<small>${un?b.desc+" · 起一座 "+costText(c):"先研究 "+t.icon+t.name}</small></span>
         ${un?`<button class="list72-locate" data-new72="${b.id}" ${canAfford(c)?"":"disabled"}>🏗️起一座${lackSuffix(c)}</button>`
             :`<button class="list72-locate" data-tech72="${b.tech}">🔬科技樹</button>`}</div>`; } }
   listSheet72.querySelector("#list72Body").innerHTML=html;
+  listSheet72.querySelectorAll("[data-order162]").forEach(el=>el.onclick=claimOrder162);
+  listSheet72.querySelectorAll("[data-process162]").forEach(el=>el.onclick=processNow162);
   listSheet72.querySelectorAll("[data-up72]").forEach(el=>el.onclick=()=>manualUpgrade72(el.dataset.up72,el.dataset.upInst75===""||el.dataset.upInst75===undefined?null:+el.dataset.upInst75));
   listSheet72.querySelectorAll("[data-locate72]").forEach(el=>el.onclick=()=>{ const[t,i]=el.dataset.locate72.split(":"); locate72(t,+i); });
   listSheet72.querySelectorAll("[data-new72]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new72));
@@ -1521,30 +1589,92 @@ function rebuildDnaProto70(){ const br=bridge(); if(!br) return false; const g=d
   grp.add(an);
   const lab=labelSprite(`🧬DNA第${S.dna.gen}代原型`); lab.position.set(-6.6,4.6,-8); grp.add(lab);
   dnaProto70=grp; br.scene.add(grp); return true; }
-function mutateDNA(){ const now=Date.now();
-  if(now<(S.dna.cdUntil||0)){toast34(`🧬 DNA變異冷卻中，${Math.ceil((S.dna.cdUntil-now)/1000)}秒後再試（防連撳）`);return;}
-  if(S.dna.points<3){toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有，每日周期攞點`);return;}
-  S.dna.points-=3; S.dna.gen++; S.dna.cdUntil=now+60000;
-  const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
+// v163 DNA抽3留1：生成同入帳拆開，候選未揀唔入traits，pending入存檔重載照揀
+const DNA_REWARD163={"普通":2,"稀有":6,"史詩":12,"傳說":20};
+const DNA_RARITY_COLOR163={"普通":"#e8e8e8","稀有":"#4da3ff","史詩":"#b06bff","傳說":"#ffd166"};
+function dnaRewardPct163(rec){ const r=rec||S.dna.traits[S.dna.traits.length-1]; return r?(DNA_REWARD163[r.rarity]||2):0; }
+function dnaRecSummary163(rec){ const q=rec.params||{}, hard=[];
+  if((q.hpMul||1)>1.05) hard.push("更硬"); if((q.spdMul||1)>1.05) hard.push("更快");
+  if((q.dmgMul||1)>1.05) hard.push("更痛"); if((q.hpMul||1)<0.98) hard.push("稍脆");
+  if((q.spdMul||1)<0.98) hard.push("稍慢");
+  const g=rec.genome||{};
+  return {title:`第${rec.gen}代 · ${rec.rarity} · ${rec.name}`,
+    combatLine:hard.length?`獸潮：${hard.join("、")}（${rec.trait}）`:`獸潮：變化輕微（${rec.trait}）`,
+    lookLine:`外觀：${g.plant?.leafShape||"?"} · ${g.animal?.pattern||"?"} · ${g.building?.material||"?"}屋頂`,
+    rewardHint:`打贏獎勵 +${dnaRewardPct163(rec)}%（金幣/糧，每日上限內）`}; }
+function dnaThreat163(){ const a=dnaParamsAgg(), pct=v=>`${v>=1?"+":""}${Math.round((v-1)*100)}%`;
+  return `當前威脅 HP${pct(a.hpMul)} 速${pct(a.spdMul)} 傷${pct(a.dmgMul)} 體型${pct(a.sizeMul)} 再生${a.regen}/s · 打贏獎勵+${dnaRewardPct163()}%`; }
+function rollDnaCandidate163(gen){ const t=DNA_TRAITS[Math.floor(dnaRng()*DNA_TRAITS.length)];
   const roll=dnaRng(), rarity=(DNA_RARITY.find(r=>roll<r[0])||DNA_RARITY[3])[1];
   const rareMul=rarity==="傳說"?1.5:rarity==="史詩"?1.3:rarity==="稀有"?1.15:1;
-  const sp=dnaSpecies(S.dna.gen);
-  const name=DNA_SYL_A[Math.floor(dnaRng()*DNA_SYL_A.length)]+DNA_SYL_B[Math.floor(dnaRng()*DNA_SYL_B.length)]
-    +sp.animal+"·第"+S.dna.gen+"代";
+  const sp=dnaSpecies(gen);
+  const name=DNA_SYL_A[Math.floor(dnaRng()*DNA_SYL_A.length)]+DNA_SYL_B[Math.floor(dnaRng()*DNA_SYL_B.length)]+sp.animal+"·第"+gen+"代";
   const rnd=(lo,hi)=>Math.round((lo+dnaRng()*(hi-lo))*100)/100;
-  // 每代真隨機參數：HP/速/傷/體型/再生/色相，稀有度放大偏離幅度；獸潮真生效＋外觀真變
   const params={hpMul:rnd(0.92,1.16*rareMul),spdMul:rnd(0.88,1.14*rareMul),dmgMul:rnd(0.92,1.15*rareMul),
     sizeMul:rnd(0.88,1.16*rareMul),regen:Math.floor(dnaRng()*4*rareMul),hue:Math.floor(dnaRng()*360)};
   const stats={hp:params.hpMul,speed:params.spdMul,attack:params.dmgMul,
-    size:Math.round(Math.min(1.45,params.sizeMul*(1+S.dna.gen*0.02))*100)/100};
-  const genome=dnaGenome70(); // v70 每代新基因參數，外形真變唔只變色
-  const rec={gen:S.dna.gen,name,trait:t[0],effect:t[1],rarity,species:sp,stats,params,genome,hue:params.hue,at:now};
-  S.dna.traits.push(rec); S.dna.species=sp; S.dna.hue=params.hue; S.dna.genome=genome;
-  document.documentElement.style.setProperty("--dna-hue",params.hue);
-  save(); render(); rebuildPlaced(); rebuildDnaProto70(); // 建築裝飾+原型樹動物即刻跟新基因變形
+    size:Math.round(Math.min(1.45,params.sizeMul*(1+gen*0.02))*100)/100};
+  return {gen,name,trait:t[0],effect:t[1],rarity,species:sp,stats,params,genome:dnaGenome70(),hue:params.hue,at:Date.now()}; }
+let dnaGenomeBackup163=null;
+function previewDnaOption163(i){ const o=S.dna.pending?.options?.[i]; if(!o) return;
+  if(!dnaGenomeBackup163) dnaGenomeBackup163=S.dna.genome;
+  S.dna.genome=o.genome; rebuildDnaProto70(); }
+function clearDnaPreview163(){ if(dnaGenomeBackup163){ S.dna.genome=dnaGenomeBackup163; dnaGenomeBackup163=null; rebuildDnaProto70(); } }
+function commitDnaRec163(rec){ dnaGenomeBackup163=null;
+  S.dna.gen=rec.gen; S.dna.traits.push(rec); S.dna.species=rec.species;
+  S.dna.hue=rec.hue; S.dna.genome=rec.genome; S.dna.pending=null;
+  S.dna.nextBeast164={gen:rec.gen,name:rec.name,rarity:rec.rarity,hue:rec.hue,trait:rec.trait}; // v164下局獸潮必見該代怪
+  document.documentElement.style.setProperty("--dna-hue",rec.hue);
+  save(); render(); rebuildPlaced(); rebuildDnaProto70();
   window.dispatchEvent(new CustomEvent("aeno:dna",{detail:rec}));
   window.dispatchEvent(new CustomEvent("aeno:expression",{detail:{name:"surprised",ms:3000}}));
-  toast34(`🧬 變異第${S.dna.gen}代【${rarity}】${name} ${t[0]}；${dnaGenomeText70(genome)}`); }
+  const sm=dnaRecSummary163(rec);
+  toast34(`🧬 ${sm.title}｜${sm.combatLine}｜${sm.rewardHint}`); }
+function closeDnaPick163(){ document.getElementById("dnaPick163")?.remove(); clearDnaPreview163(); }
+function openDnaPick163(){ const p=S.dna.pending; if(!p?.options?.length) return;
+  document.getElementById("dnaPick163")?.remove();
+  const wrap=document.createElement("div"); wrap.id="dnaPick163";
+  wrap.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(8,12,20,.82);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box";
+  const mins=Math.max(0,Math.ceil(((p.expiresAt||0)-Date.now())/60000));
+  wrap.innerHTML=`<div style="width:min(430px,100%);max-height:92vh;overflow:auto;background:#16202e;color:#fff;border-radius:18px;padding:16px;box-sizing:border-box">
+    <div style="font-size:21px;font-weight:900">🧬 生態 DNA · 抽3留1</div>
+    <div style="font-size:14px;opacity:.92;margin:6px 0 4px">環境會變強，高稀有打贏多獎。揀一張先入帳，唔揀唔生效。${mins?`候選剩約${mins}分鐘，過期退2點。`:""}</div>
+    <div style="font-size:13px;opacity:.85;margin-bottom:10px">${dnaThreat163()}</div>
+    ${p.options.map((o,i)=>{ const sm=dnaRecSummary163(o), c=DNA_RARITY_COLOR163[o.rarity]||"#fff";
+      return `<div style="border:2px solid ${c};border-radius:14px;padding:12px;margin:10px 0;background:rgba(255,255,255,.06)">
+      <div style="font-size:18px;font-weight:900;color:${c}">${sm.title}</div>
+      <div style="font-size:15px;margin-top:5px">${sm.combatLine}</div>
+      <div style="font-size:15px">${sm.lookLine}</div>
+      <div style="font-size:15px">${sm.rewardHint}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+      <button data-dna-prev163="${i}" style="flex:1;min-height:48px;border-radius:12px;font-size:16px;font-weight:800">👁️預覽外觀</button>
+      <button data-dna-choose163="${i}" style="flex:1;min-height:48px;border-radius:12px;border:2px solid ${c};background:#24405c;color:#fff;font-size:16px;font-weight:900">選定演化</button></div></div>`; }).join("")}
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="dnaReroll163" style="flex:1;min-height:48px;border-radius:12px;font-size:16px;font-weight:800">🎲重抽 −1點（有${S.dna.points}）</button>
+      <button id="dnaClose163" style="flex:1;min-height:48px;border-radius:12px;font-size:16px;font-weight:800">稍後再揀</button></div></div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelectorAll("[data-dna-prev163]").forEach(el=>el.onclick=()=>{ previewDnaOption163(+el.dataset.dnaPrev163); toast34("🧬 已預覽外觀，未入帳"); });
+  wrap.querySelectorAll("[data-dna-choose163]").forEach(el=>el.onclick=()=>chooseDnaOption163(+el.dataset.dnaChoose163));
+  wrap.querySelector("#dnaReroll163").onclick=rerollDnaPending163;
+  wrap.querySelector("#dnaClose163").onclick=closeDnaPick163; }
+function chooseDnaOption163(i){ const p=S.dna.pending, rec=p?.options?.[i];
+  if(!rec){ toast34("🧬 冇得揀嘅候選"); return; }
+  if(p.expiresAt&&Date.now()>p.expiresAt){ S.dna.points+=2; S.dna.pending=null; save(); closeDnaPick163(); render();
+    toast34("🧬 候選已過期，退回2點"); return; }
+  document.getElementById("dnaPick163")?.remove(); commitDnaRec163(rec); }
+function rerollDnaPending163(){ const p=S.dna.pending; if(!p) return;
+  if(S.dna.points<1){ toast34("🧬 重抽要1點"); return; }
+  S.dna.points-=1; const gen=p.options[0].gen;
+  p.options=[rollDnaCandidate163(gen),rollDnaCandidate163(gen),rollDnaCandidate163(gen)];
+  p.expiresAt=Date.now()+5*60*1000; save(); clearDnaPreview163(); openDnaPick163(); render(); }
+function mutateDNA(){ const now=Date.now();
+  if(S.dna.pending?.options?.length){ openDnaPick163(); return; }
+  if(now<(S.dna.cdUntil||0)){ toast34(`🧬 DNA冷卻中，${Math.ceil((S.dna.cdUntil-now)/1000)}秒後再試`); return; }
+  if(S.dna.points<3){ toast34(`🧬 DNA點 ${S.dna.points}/3：守城勝/擴土/升時代先有`); return; }
+  S.dna.points-=3; S.dna.cdUntil=now+60000;
+  const gen=S.dna.gen+1;
+  S.dna.pending={costPaid:true,options:[rollDnaCandidate163(gen),rollDnaCandidate163(gen),rollDnaCandidate163(gen)],expiresAt:now+5*60*1000};
+  save(); render(); openDnaPick163(); }
 // 聚合程序變異參數（封頂防爆）；舊紀錄冇params就用返舊trait計法，唔雙重計
 function dnaParamsAgg(){ let hp=1,spd=1,dmg=1,size=1,regen=0;
   for(const t of S.dna.traits){ if(!t.params) continue;
@@ -1941,6 +2071,15 @@ function refreshMainBar68(){ const bar=document.getElementById("actionBar"); if(
   bar.querySelector("#mbBattle68").onclick=()=>openBattlePrep112();
   bar.querySelector("#mbTerr68").onclick=toggleTerritory68;
   bar.querySelector("#mbMore68").onclick=openMaster74; } // v74 總控收藏所有嘢，主畫面保持乾淨
+function primaryAction164(){ // v164主畫面單一步：優先序寫死，一粒大掣執行
+  if(S.research&&Date.now()>=S.research.doneAt) return {text:"🔬 下一步：領取研究完成",run:()=>checkResearch()};
+  const q=currentQuest47(); if(q&&q.test()) return {text:`🎁 下一步：領任務「${q.label}」`,run:()=>{claimQuest47();render();}};
+  const p=pendingClaims73(); if(p.n>0) return {text:`🎁 下一步：一鍵領取（${p.n}）`,run:()=>collectAll47()};
+  if(S.wallPct>=100&&Date.now()>=(S.tideNextAt||0)&&Date.now()>=(S.tideCooldownUntil||0)&&hasTech("masonry"))
+    return {text:"🐺 下一步：獸潮待命迎戰",run:()=>startTide(false)};
+  const ov=overflow162(); if(ov.length) return {text:"📦 下一步：爆倉交訂單／一鍵加工",run:()=>openList72()};
+  if(S.research) return {text:"👉 下一步："+nextStep50(),run:()=>openTechSheet(S.research.id)};
+  return {text:"👉 下一步："+nextStep50(),run:()=>nextTaskGo68()}; }
 function nextTaskGo68(){ const t=nextStep50();
   if(/研究|科技/.test(t)) return openTechSheet();
   if(/探索|擴土|佔領|領土/.test(t)) return toggleTerritory68();
@@ -1951,11 +2090,25 @@ function nextTaskGo68(){ const t=nextStep50();
   return openBuildSheet(); }
 function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
   let tb=document.getElementById("nextTask68");
-  if(!tb){ tb=document.createElement("button"); tb.id="nextTask68"; tb.onclick=nextTaskGo68; document.body.appendChild(tb); }
-  tb.textContent="🎯 下一步："+nextStep50()+" ›";
+  if(!tb){ tb=document.createElement("button"); tb.id="nextTask68"; document.body.appendChild(tb); }
+  const pa164=primaryAction164(); tb.textContent=pa164.text+" ›"; tb.onclick=()=>{ pa164.run(); refreshTaskRes68(); };
+  tb.style.display=(arena||tide||document.getElementById("wildWrap104"))?"none":"";
   let rb=document.getElementById("resBar68");
   if(!rb){ rb=document.createElement("div"); rb.id="resBar68"; document.body.appendChild(rb); }
-  rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`; refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
+  rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`;
+  // v162 三個鬧鐘HUD：最多兩個倒數（研究完成＋獸潮將至）＋爆倉常駐提示，撳入對應面板
+  let cd=document.getElementById("cdHud162");
+  if(!cd){ cd=document.createElement("div"); cd.id="cdHud162"; document.body.appendChild(cd); }
+  const tideMs=(S.tideNextAt||0)-Date.now(), resMs=S.research?S.research.doneAt-Date.now():0;
+  cd.innerHTML=`${S.research?`<button id="cdRes162">🔬${techOf(S.research.id).name} ${resMs>0?fmtCd47(resMs):"完成!"}</button>`:""}<button id="cdTide162">🐺獸潮 ${tideMs>0?fmtCd47(tideMs):"待命迎戰"}</button>`;
+  const cr=cd.querySelector("#cdRes162"); if(cr) cr.onclick=()=>openTechSheet();
+  cd.querySelector("#cdTide162").onclick=()=>hasTech("masonry")?openBattlePrep112():openBuildSheet();
+  let ovb=document.getElementById("overflow162");
+  if(!ovb){ ovb=document.createElement("button"); ovb.id="overflow162"; ovb.onclick=openList72; document.body.appendChild(ovb); }
+  const ov=overflow162(), nearFull=["wood","stone","food","iron"].filter(k=>(S.res[k]||0)>=cap()*0.95);
+  if(ov.length||nearFull.length){ ovb.style.display=""; ovb.textContent=`📦 ${ov.length?"爆倉溢出":"就快爆倉"}，撳入交訂單／一鍵加工 ›`; }
+  else ovb.style.display="none";
+  refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
 function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   const h=document.createElement("div"); h.className="sheet-drag74";
   h.innerHTML="<span></span><small>上下拖拉長／拉短 · 雙擊切換</small>";
@@ -2231,7 +2384,7 @@ function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   techSheet.querySelectorAll("[data-tech]").forEach(el=>el.onclick=()=>startResearch(el.dataset.tech));
   /* focus捲動喺openTechSheet入面做，唔用scrollIntoView推郁成頁 */
 }
-function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ S.tech[S.research.id]=true; S.research=null; save(); } }
+function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const doneAt=S.research.doneAt; S.tech[S.research.id]=true; S.research=null; if(builtCount("lab")>0) S.focus166Until=doneAt+5*60000; save(); } } // v166離線完成專心由完成時刻計，唔會返嚟先開始刷
 function drawMap(){ if(!mapCv) return; const x=mapCv.getContext("2d"); // v67 離線結算喺buildUI之前，助手探索唔可以撞冇canvas
   x.fillStyle="#05070f"; x.fillRect(0,0,120,84);
   const seen=new Set(S.territory.explored||["0,0"]), ownedSet=new Set(S.territory.owned||[]);
@@ -2282,7 +2435,7 @@ function render(){ if(!panel) return;
    BUILDINGS.map(b=>{ const c=costOf(b), max=false, un=buildingUnlocked(b), t=techOf(b.tech); // v67 無限升級冇滿級
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
-     return `<div class="core-b"><span>${b.icon}${b.name}（各座${lvList75(b.id)}）<small>${b.id==="house"?houseTierName61()+"，升級向高樓要人口":b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
+     return `<div class="core-b"><span>${b.icon}${b.name}（各座${lvList75(b.id)}）<small>「${signature166(b.id).flavor}」${signature166(b.id).synergy}${signature166(b.id).now?` · ${signature166(b.id).now}`:""}</small><small>${b.id==="house"?houseTierName61()+"，升級向高樓要人口":b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
      <button data-new="${b.id}">🏗️起一座</button>
      <button data-up="${b.id}" ${max||!canAfford(c)||(!lowestInst75(b.id)&&b.id!=="house")?"disabled":""}>${max?"滿級":(!lowestInst75(b.id)&&b.id!=="house")?"未起":"升級最低座 "+costText(c)+lackSuffix(c)}</button></div>`;}).join("")+
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
@@ -2291,8 +2444,8 @@ function render(){ if(!panel) return;
     <button id="coreExplore" ${canAfford({food:30})?"":"disabled"}>🧭探索 🌾30${lackSuffix({food:30})}</button>
     <button id="coreExpand" title="${S.territory.r>=44?"已到上限":!hasTech("masonry")?"先研究砌石工程":"資源唔夠"}" ${S.territory.r>=44||!hasTech("masonry")||!canAfford(expandCost())?"disabled":""}>擴土 ${hasTech("masonry")?costText(expandCost())+lackSuffix(expandCost()):"先研究砌石工程"}</button></div>
    <div class="core-b adv68"><span>◈ AENO發行帳（模擬帳目，唔係真AENO餘額）<small>${(()=>{const L=aenoLedgerSummary();const f=n=>+(+n).toFixed(6);return `總量上限20,000,000 · 配額派完先減半（第1期10M→第2期5M→第3期2.5M，派唔完剩額排隊尾嗰期延長，唔係每4年日曆減半）· 而家第${L.era}期配額剩${Math.floor(L.eraQuotaRemaining).toLocaleString()} · 今日個人已賺${f(L.dayIssued)}/${L.dayCap} 剩${f(L.dayRemaining)} · 累計已發${f(L.totalIssued)}/20,000,000<br>`+L.routes.map(r=>`${r.name}${r.perUnit}/${r.unit} 今日${f(r.issued)}/${r.cap}`).join(" · ")+`<br>最近入帳：`+(L.entries.slice(-3).reverse().map(e=>`${e.routeName}+${f(e.amount)}${e.legacy?"（舊計法）":""}（第${e.era}期，今日${f(e.dayIssued)}/${e.dayCap}剩${f(e.dayRemaining)}）`).join("；")||"未有")+` · 測試分同真AENO分開，真發行/母鑰/登入最後成套`;})()}</small></span></div>
-   <div class="core-b"><span>🧬 DNA變異 第${S.dna.gen}代 · 點${S.dna.points}/3<small>${[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+S.dna.traits.filter(t=>t.trait===n).length).join(" ")||"守城/擴土攞DNA點，隨機變異唔寫死"}（全獸潮生效，封頂3層）<br>${(()=>{const sp=S.dna.species||dnaSpecies(S.dna.gen);const last=S.dna.traits[S.dna.traits.length-1];const agg=dnaParamsAgg();return `物種演化：動物${sp.animal} · 植物${sp.plant} · 人${sp.human}`+(last?`<br>最近變異：第${last.gen}代【${last.rarity||"普通"}】${last.name||""} ${last.trait} ${last.effect} ${new Date(last.at).toLocaleString()}`:"<br>未變異過，儲3點撳變異")+(S.dna.gen>0?`<br>累計參數 HPx${agg.hpMul.toFixed(2)} 速x${agg.spdMul.toFixed(2)} 傷x${agg.dmgMul.toFixed(2)} 體型x${agg.sizeMul.toFixed(2)} 再生${agg.regen}/s`:"")+`<br>🧬基因外形：${dnaGenomeText70()}<br>圖鑑歷史：${S.dna.traits.slice(-5).map(t=>"第"+t.gen+"代"+(t.genome?" "+dnaGenomeText70(t.genome):" "+t.trait)).join("；")||"未有"}`;})()}</small></span>
-    <button id="coreMutate" ${S.dna.points<3?"disabled":""}>變異${S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":""}</button></div>
+   <div class="core-b"><span>🧬 生態 DNA · 環境會變強 第${S.dna.gen}代 · 點${S.dna.points}/3<small>抽3留1：環境變強，高稀有打贏多獎（金幣/糧，每日上限內，唔派AENO）<br>${dnaThreat163()}<br>${(()=>{const last=S.dna.traits[S.dna.traits.length-1];return last?dnaRecSummary163(last).title+"｜"+dnaRecSummary163(last).combatLine+"｜"+dnaRecSummary163(last).lookLine:"未變異過，儲3點抽3留1";})()}<br>最近5代：${S.dna.traits.slice(-5).map(t=>"第"+t.gen+"代【"+(t.rarity||"普通")+"】"+(t.name||t.trait)).join("；")||"未有"}${S.dna.pending?"<br>⏳有未揀候選，撳掣繼續揀":""}</small></span>
+    <button id="coreMutate" ${!S.dna.pending&&S.dna.points<3?"disabled":""}>${S.dna.pending?"繼續揀變異":"抽3留1"+(S.dna.points<3?"（缺 "+(3-S.dna.points)+" 點）":"")}</button></div>
    <div class="core-b"><span>🚩 格仔佔領/買地 · 已佔${(S.territory.owned||[]).length}格 · 🧩碎片${S.fragments}<small>${(()=>{const pv=claimPreview();return pv?`預覽揀格 ${pv.k}（${pv.far?"遠格買地":"相鄰佔領"}，要 ${costText(pv.cost)}，只係額外獎勵，半徑內空地唔佔領都起得）`:"冇可佔領格都唔影響建造，半徑內空地起得";})()}</small></span>
     <button id="coreClaimCycle">換一格</button><button id="coreClaim">佔領/買地</button></div>
    <div class="core-b adv68"><span>📈 交易所模擬<small>只金幣買賣資源，手續費5%，每日成交上限跟倉容走，唔兌測試分/AENO</small></span>
@@ -2424,7 +2577,7 @@ function buildTideScene146(wrap){
   const scene=new THREE.Scene(); scene.background=new THREE.Color(env.horizon);
   scene.fog=new THREE.FogExp2(env.fog,0.0062);
   const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,0.1,320);
-  camera.position.set(0,16,42); camera.lookAt(0,0,-12); // v146鏡頭拉後升高,荒野獸群入畫
+  camera.position.set(0,22,56); camera.lookAt(0,0,-16); // v161獸潮鏡頭再拉遠睇全圖
   const sky=makeSkyDome141(env,new THREE.Vector3(0.96,0.28,0),240); scene.add(sky);
   scene.add(new THREE.HemisphereLight(env.hemiSky,env.hemiGround,1.35));
   const sun=makeSun141(env,new THREE.Vector3(0.96,0.28,0),soft,1024);
@@ -2480,6 +2633,22 @@ function buildTideScene146(wrap){
   scene.add(dust);
   return {renderer,scene,camera,sky,sun,heroRef:tideRef,dust,h146};
 }
+function coachTips164(ctx){ const tips=[]; // v164結算返城推薦：打完一定推去改養成
+  if(ctx.wallLow||ctx.dead) tips.push({label:"🛡️ 推薦：升城牆／保安所減傷",go:()=>openList72()});
+  if(ctx.weakShots) tips.push({label:"🎯 推薦：研究弓箭加傷，多打弱點",go:()=>openTechSheet("bow")});
+  const ov=overflow162(); if(ov.length) tips.push({label:"📦 爆倉：交訂單或升倉庫",go:()=>openList72()});
+  if(tips.length<3) tips.push({label:"⚒️ 升級兵工廠／市集養下一局",go:()=>openList72()});
+  if(tips.length<3) tips.push({label:"🔬 睇科技樹下一步",go:()=>openTechSheet()});
+  return tips.slice(0,3); }
+function showCoach164(title,sub,tips){ document.getElementById("coach164")?.remove();
+  const el=document.createElement("div"); el.id="coach164";
+  el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:90;background:rgba(10,16,36,.97);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:14px;text-align:center";
+  el.innerHTML=`<b style="font-size:18px">${title}</b><div style="margin:6px 0 10px;font-size:15px">${sub}</div><b>返城建議（撳直達）</b>`+
+    tips.map((t,i)=>`<button data-coach164="${i}" style="display:block;width:100%;min-height:50px;margin-top:8px;border-radius:12px;border:${i===0?"2px solid #46e6a0":"1px solid #556"};background:${i===0?"#173d2c":"#1a2548"};color:#fff;font-size:16px;font-weight:800">${t.label}</button>`).join("")+
+    `<button id="coachClose164" style="min-height:44px;margin-top:10px;padding:8px 18px;border-radius:12px;font-size:15px">稍後</button>`;
+  document.body.appendChild(el);
+  el.querySelectorAll("[data-coach164]").forEach(b=>b.onclick=()=>{ el.remove(); tips[+b.dataset.coach164].go(); });
+  el.querySelector("#coachClose164").onclick=()=>el.remove(); }
 function startTidePractice(){ if(tide) return; startTide(false,true); } // v55 新玩家提早入口：練習唔派獎唔損牆唔食周期
 function startTide(auto,practice=false){ if(tide) return;
   if(document.getElementById("arenaWrap63")||document.getElementById("wildWrap104")||document.getElementById("battlePrep112")){ toast34("🐺 而家玩緊其他小遊戲，獸潮喺主城待命，返城先迎戰。"); return; }
@@ -2498,7 +2667,7 @@ function startTide(auto,practice=false){ if(tide) return;
     scene146.camera.aspect=innerWidth/innerHeight; scene146.camera.updateProjectionMatrix(); };
   addEventListener("resize",resize);
   tide={early,practice,wrap,cv,scene146,beasts:[],shots:[],aim:{x:innerWidth/2,y:innerHeight/3},wall:100,kills:0,
-        wave:0,spawned:0,total:practice?6:14+Math.min(10,S.tideWins)*2,t0:Date.now(),last:performance.now(),dmgMul:1,over:false,resize};
+        wave:0,spawned:0,total:practice?6:14+Math.min(10,S.tideWins)*2,t0:Date.now(),last:performance.now(),dmgMul:1,over:false,resize,heat164:0,overheatUntil164:0,shots164:0,weak164:0};
   if(practice) toast34("🐺 練習獸潮：試射擊同戰吼，唔派獎、唔損城牆、唔食72小時周期");
   // 戰吼：跟讀獸名（打字或語音），啱就標記弱點+增傷
   const wc=wrap.querySelector("#tideWarcry");
@@ -2530,13 +2699,17 @@ function startTide(auto,practice=false){ if(tide) return;
   requestAnimationFrame(tideLoop);
 }
 function fire(){ if(!tide||tide.over) return; const now=Date.now();
-  if(now-(tide.lastShot||0)<220) return; tide.lastShot=now;
+  if(now<(tide.overheatUntil164||0)){ const h=document.getElementById("tideHint149"); if(h){h.textContent="🔥槍管過熱!等一等再射";h.style.color="#ff6b4a";} return; }
+  if(now-(tide.lastShot||0)<220) return; tide.lastShot=now; tide.shots164++;
+  tide.heat164=Math.min(1,(tide.heat164||0)+0.11); // v164約9發過熱，唔可以按住射到完
+  if(tide.heat164>=1){ tide.overheatUntil164=now+900; tide.heat164=0; if(navigator.vibrate) navigator.vibrate([30,40,30]); }
   tide.shots.push({x:tide.aim.x,y:tide.aim.y,t:now});
   // 命中判定：準星最近嘅獸，距離內先中；弱點(頭部)增傷
   let best=null,bd=1e9;
   for(const b of tide.beasts){ const d=Math.hypot((b.sx??b.x)-tide.aim.x,(b.sy??b.y)-tide.aim.y); if(d<bd){bd=d;best=b;} }
   if(best&&bd<(best.sr||best.r)+26){ const weak=tide.aim.y<(best.sy??best.y)-(best.sr||best.r)*0.3;
-    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now; const h150=document.getElementById("tideHint149"); if(h150){ h150.textContent="✅打中！繼續拖瞄獸身再射"; h150.style.color="#8dff9a"; }
+    best.hp-=Math.round((weak?26:16)*tide.dmgMul*(1+security58().atk)); best.flash=now; best.hitAt=now;
+    if(weak){ tide.weak164++; const hw=document.getElementById("tideHint149"); if(hw){hw.textContent="🎯弱點命中!傷害大升";hw.style.color="#ff8fa3";} if(navigator.vibrate) navigator.vibrate(22); } const h150=document.getElementById("tideHint149"); if(h150){ h150.textContent="✅打中！繼續拖瞄獸身再射"; h150.style.color="#8dff9a"; }
     if(best.hp<=0){ tide.kills++; tide.beasts=tide.beasts.filter(x=>x!==best); if(best.mesh){ tide.scene146.scene.remove(best.mesh); best.mesh=null; }
       if(best.king){ const got=tide.practice?0:tideRewardPts(50); toast34(`👑 擊殺獸王！測試分+${got}（每日上限100，真AENO安全套完成先派）`); } } }
   else { const h149=document.getElementById("tideHint149"); if(h149){ h149.textContent="❌未打中：拖畫面將⊕對準獸身再射"; h149.style.color="#ff9a9a"; } } // v149打唔中有回饋,唔再靜默0擊殺
@@ -2551,11 +2724,13 @@ function spawnBeast(){ const king=tide.spawned===tide.total-1;
   const dmgMul2=(1+Math.min(0.6,0.2*legacyTraitN("利爪")))*agg.dmgMul;
   const sizeMul=(1+Math.min(0.4,0.2*legacyTraitN("巨體")))*agg.sizeMul;
   const lastRec=S.dna.traits[S.dna.traits.length-1];
+  const dnaBeast164=(tide.spawned===0&&S.dna.nextBeast164)?S.dna.nextBeast164:null; // v164下局必見
+  if(dnaBeast164){ delete S.dna.nextBeast164; save(); setTimeout(()=>toast34(`🧬 你養大咗佢：第${dnaBeast164.gen}代 ${dnaBeast164.name}（${dnaBeast164.rarity}）嚟咗!`),300); }
   tide.beasts.push({...t,hp:Math.round(t.hp*hpMul),maxhp:Math.round(t.hp*hpMul),
     spd:t.spd*spdMul,dmg:Math.round(t.dmg*dmgMul2),
     regen:(king?Math.min(6,2*legacyTraitN("再生")):0)+(king?agg.regen:Math.floor(agg.regen/2)),
-    hue:(agg.hue+tide.spawned*47)%360, // 每隻獸色相錯開，外觀真變色
-    mutName:lastRec&&S.dna.gen>0?lastRec.name:"",
+    hue:dnaBeast164?dnaBeast164.hue:(agg.hue+tide.spawned*47)%360, dnaBeast164:!!dnaBeast164,
+    mutName:dnaBeast164?dnaBeast164.name:(lastRec&&S.dna.gen>0?lastRec.name:""),
     x:40+Math.random()*(innerWidth-80),y:-30,r:(king?44:30+Math.random()*10)*sizeMul,flash:0,mesh:null,sx:0,sy:-99,sr:30});
   const nb=tide.beasts[tide.beasts.length-1];
   nb.drift156=(Math.random()-0.5)*34; nb.weave156=14+Math.random()*26; nb.weaveSpd156=0.7+Math.random()*0.9;
@@ -2573,6 +2748,7 @@ function tideLoop(now){ if(!tide||tide.over) return;
     if(tide.err148>=30&&tide){ tide.frozen148=true;
       freezeOverlay148(tide.wrap,"獸潮",()=>endTide(false,true),()=>{ if(tide){tide.frozen148=false;tide.err148=0;tide.last=performance.now();} }); } } }
 function tideLoopBody148(now){ if(!tide) return; const dt=Math.min(0.05,(now-tide.last)/1000); tide.last=now;
+  if(Date.now()>=(tide.overheatUntil164||0)&&Date.now()-(tide.lastShot||0)>180) tide.heat164=Math.max(0,(tide.heat164||0)-0.35*dt);
   const W=innerWidth,H=innerHeight, wallY=H*0.78, S146=tide.scene146;
   if(tide.spawned<tide.total && now-(tide.lastSpawn||0)>900 && tide.beasts.length<7){ spawnBeast(); tide.lastSpawn=now; }
   for(const b of [...tide.beasts]){ if(b.regen) b.hp=Math.min(b.maxhp,b.hp+b.regen*dt); b.y+=b.spd*dt*(H/700);
@@ -2622,13 +2798,13 @@ function tideLoopBody148(now){ if(!tide) return; const dt=Math.min(0.05,(now-tid
   cross.style.left=tide.aim.x+"px"; cross.style.top=tide.aim.y+"px";
   const secs=Math.floor((Date.now()-tide.t0)/1000);
   tide.wrap.querySelector("#tideInfo").textContent=
-    `${tide.practice?"🐺練習 ":""}🧱城牆${Math.max(0,Math.round(tide.wall))}% · 擊殺${tide.kills}/${tide.total} · ${secs}s · 傷害x${tide.dmgMul.toFixed(2)}${S.dna.traits.length?" · 🧬"+[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+traitN(n)).join(" "):""}`;
+    `${tide.practice?"🐺練習 ":""}🧱城牆${Math.max(0,Math.round(tide.wall))}% · 擊殺${tide.kills}/${tide.total} · ${secs}s · 🔥熱度${Math.round((tide.heat164||0)*100)}% · 🎯弱點${tide.weak164||0} · 傷害x${tide.dmgMul.toFixed(2)}${S.dna.traits.length?" · 🧬"+[...new Set(S.dna.traits.map(t=>t.trait))].map(n=>n+"×"+traitN(n)).join(" "):""}`;
   if(tide.wall<=0) return endTide(false);
   if(tide.spawned>=tide.total && tide.beasts.length===0) return endTide(true);
   if(secs>300) return endTide(tide.wall>0); // 3-5分鐘上限
 }
 function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
-  const kills=tide.kills, early=tide.early, practice=tide.practice;
+  const kills=tide.kills, early=tide.early, practice=tide.practice, tideWeak164=tide.weak164||0, tideShots164=tide.shots164||0;
   removeEventListener("resize",tide.resize);
   try{ tide.scene146?.heroRef?.vrmCtl?.dispose?.(); tide.scene146?.renderer?.dispose?.(); tide.scene146?.renderer?.forceContextLoss?.(); }catch{} // v148補forceContextLoss,重複打獸潮唔累積context
   tide.wrap.remove(); tide=null;
@@ -2640,12 +2816,14 @@ function endTide(win,quit){ if(!tide||tide.over) return; tide.over=true;
     S.tideWins++;
     const dnaGot=Math.max(0,Math.min(2*mul,6-td.dna)); td.dna+=dnaGot; S.dna.points+=dnaGot;
     const ptsGot=tideRewardPts((20+kills)*mul);
-    const goldGot=Math.max(0,Math.min(100*mul,300-td.gold)); td.gold+=goldGot; S.res.gold+=goldGot;
-    const foodGot=Math.max(0,Math.min(60*mul,180-td.food)); td.food+=foodGot;
+    const goldGot=Math.max(0,Math.min(Math.round(100*mul*(1+dnaRewardPct163()/100)),300-td.gold)); td.gold+=goldGot; S.res.gold+=goldGot;
+    const foodGot=Math.max(0,Math.min(Math.round(60*mul*(1+dnaRewardPct163()/100)),180-td.food)); td.food+=foodGot;
     S.res.food=Math.min(cap(),S.res.food+foodGot);
     toast34(`🏆 守城成功${mul===2?"（提早挑戰x2，今日已用）":early?"（提早挑戰，x2今日已用過）":""}！測試分+${ptsGot} 金幣+${goldGot} 糧+${foodGot} DNA+${dnaGot}（每日上限：分100/金300/糧180/DNA6）`); }
   else toast34(quit?"撤退，城牆受損要修復":"💥 城牆失守，修復再戰");
-  save(); render(); }
+  save(); render();
+  showCoach164(win&&!quit?"🏆 獸潮結算":"🐺 獸潮結算",`擊殺${kills}隻 · 🎯弱點命中${tideWeak164}次`,
+    coachTips164({wallLow:!win||quit,dead:!win,weakShots:tideShots164>0&&tideWeak164===0})); }
 
 
 // ---------- v60 工人畫面真做嘢：行去現場、揮工具、進度條，唔係淨數字 ----------
@@ -3146,7 +3324,7 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
   applyRenderer141(renderer,env141,soft141); // v141 ACES+pixel1.25+軟件降級關影
   ctxLostGuard148(renderer,wrap,"射擊場",()=>!!arena&&!arena.over,()=>endArena63(false,"freeze"));
   const scene=new THREE.Scene(); scene.background=new THREE.Color(env141.horizon);
-  scene.fog=new THREE.Fog(pal.fog,40,95); // v141霧減濁
+  scene.fog=new THREE.Fog(pal.fog,55,135); // v161拉遠霧推後 // v141霧減濁
   const camera=new THREE.PerspectiveCamera(50,1,0.1,220);
   const sky141=makeSkyDome141(env141,new THREE.Vector3(0.96,0.28,0),180); scene.add(sky141); // v141明亮天空大白雲（俯視價值低但邊緣入畫）
   scene.add(new THREE.HemisphereLight(env141.hemiSky,env141.hemiGround,1.25));
@@ -3267,7 +3445,7 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
     quota:cfg.quota,budget:cfg.quota,regularQuota:cfg.regularQuota,regularSpawned:0,eliteQuota:cfg.eliteQuota,elitesSpawned:0,
     isBossStage:cfg.isBoss,aliveCap:cfg.aliveCap,stageHpScale:cfg.hpScale,stageDmgScale:cfg.dmgScale,
     spawned:0,emptySince95:0,farSince95:0,eliteAt:[],kingSpawned:false,kingDead:false,clearAt153:0,matGot0:st.got,aenoUnits79:0,
-    helpers:[],helperHealAt154:0,
+    helpers:[],helperHealAt154:0,heat164:0,overheatUntil164:0,weak164:0,
     camX:600,camY:820,walkPhase:0,moving:false,novice99,grade99:"",survival99:0};
   { const rawH=arenaReadHelpers154();
     arena.helpers=rawH.map((hd,i)=>{
@@ -3384,11 +3562,14 @@ function spawnArenaAnimal63(forceRole,isSummon,nearFront){
   if(boss) toast34(`👑 第${stg}關 獸王·夜魘降臨！睇地下紅圈預警，閃避躲大招`);
   return a; }
 function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
+  if(now<(arena.overheatUntil164||0)){ if(!arena._ohToast164||now-arena._ohToast164>800){ arena._ohToast164=now; fxText78(h.x,h.y-70,"🔥過熱!","#ff6b4a",20); } return; }
   if(now-arena.lastShot<w.rate*arena.rateMul) return;
   let best=null,bd=1e18; const range=w.range*arena.rangeMul;
   for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
     if(d<range+a.r&&d<bd&&arenaLos63(h.x,h.y,a.x,a.y)){bd=d;best=a;} }
   if(!best) return; arena.lastShot=now; h.face=Math.atan2(best.y-h.y,best.x-h.x);
+  arena.heat164=Math.min(1,(arena.heat164||0)+0.11); // v164約9發過熱鎖0.9秒，走位冷卻
+  if(arena.heat164>=1){ arena.overheatUntil164=now+900; arena.heat164=0; fxText78(h.x,h.y-90,"🔥槍管過熱!","#ff5f7e",24); if(navigator.vibrate) navigator.vibrate([30,40,30]); }
   const pellets=w.pellets+arena.extraPellets+(arena.evolved.barrage&&w.id==="assault"?2:0);
   const gemMul=arena.gemMul158||1;
   for(let i=0;i<pellets;i++){ const ang=h.face+(Math.random()-0.5)*2*w.spread+(pellets>1?(i/(pellets-1)-0.5)*w.spread*1.7:0);
@@ -3415,9 +3596,12 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
     arena.shots++; }
   burst78(h.x+Math.cos(h.face)*36,h.y+Math.sin(h.face)*36,0xffe9a8,12,230); // v160槍口加大
   burst78(h.x+Math.cos(h.face)*44,h.y+Math.sin(h.face)*44,0xffb020,8,160); }
-function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=false;
+function arenaDamage63(a,dmg,weapon,now,hitY164){ if(a.dead) return; let mul=1,crit=false;
+  const weak164=hitY164!=null&&hitY164<a.y-a.r*0.25; // v164打中上半弱點帶
+  if(weak164){ mul*=2.2; arena.weak164=(arena.weak164||0)+1; arena.hitStopUntil=Math.max(arena.hitStopUntil||0,now+70);
+    arena.shake=Math.max(arena.shake||0,6); fxText78(a.x,a.y-a.r-34,"🎯弱點!","#ff4d6d",26); if(navigator.vibrate) navigator.vibrate(22); }
   if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.45;
-  const critCh=(weapon==="sniper"?0.35:0.08)+arena.critBonus;
+  const critCh=(weapon==="sniper"?0.35:0.08)+arena.critBonus+(weak164?0.15:0);
   if(Math.random()<critCh){ mul*=arena.critDmgMul*(arena.evolved.meteor&&weapon==="heavy"?1.6:1); crit=true; }
   if(weapon==="shotgun"&&Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y)<160) mul*=1.35;
   mul*=1+arena.markBonus;
@@ -3428,7 +3612,7 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
   if(arena){ for(const o of arena.animals){ if(o!==a&&!o.dead&&!o.alerted&&Math.hypot(o.x-a.x,o.y-a.y)<150){ o.alerted=true; o.lastSeenAt=now; } } }
   if(arena.knock){ const d=Math.max(1,Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y));
     a.vx+=(a.x-arena.hero.x)/d*arena.knock; a.vy+=(a.y-arena.hero.y)/d*arena.knock; }
-  fxText78(a.x,a.y-a.r-10,(crit?"暴擊 ":"")+real,crit?"#ffd76a":"#ffffff",crit?26:16);
+  fxText78(a.x,a.y-a.r-10,(weak164?"弱點 ":"")+(crit?"暴擊 ":"")+real,weak164?"#ff4d6d":crit?"#ffd76a":"#ffffff",weak164?30:crit?26:16);
   if(a.role==="armor"&&mul<1) fxText78(a.x+16,a.y-12,"✦火花·換重型","#ffb35c",13);
   if(crit&&navigator.vibrate) navigator.vibrate(16);
   if(a.hp<=0&&!a.dead){ a.dead=true; arena.kills++;
@@ -3579,6 +3763,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       const burstN=arena.stage>=4?2:1;
       for(let i=0;i<burstN&&arena.animals.length<aliveCap&&arena.regularSpawned<arena.regularQuota;i++) spawnArenaAnimal63();
       arena.spawnAt=now+Math.max(550,1300-arena.stage*75); }
+    if(now>=(arena.overheatUntil164||0)&&now-(arena.lastShot||0)>180) arena.heat164=Math.max(0,(arena.heat164||0)-0.35*dt);
     arenaFire63(now);
     // 隨行奴隸／幫手：自動跟隨主角走位＋開槍射怪＋治療幫手回血
     if(arena.helpers&&arena.helpers.length){
@@ -3681,7 +3866,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
     for(const b of arena.bullets){ b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
       if(MAZE63.some(([x,y,w2,h2])=>b.x>x&&b.x<x+w2&&b.y>y&&b.y<y+h2)){ b.life=0; burst78(b.x,b.y,0xffffff,3,140); }
       for(const a of arena.animals){ if(a.dead||b.hit.has(a)) continue;
-        if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+6){ b.hit.add(a); arenaDamage63(a,b.dmg,b.weapon,now);
+        if(Math.hypot(a.x-b.x,a.y-b.y)<a.r+6){ b.hit.add(a); arenaDamage63(a,b.dmg,b.weapon,now,b.y);
           if(b.splash){ burst78(b.x,b.y,0xff9a5c,12,300);
             for(const o of arena.animals) if(o!==a&&!o.dead&&Math.hypot(o.x-b.x,o.y-b.y)<b.splash)
               arenaDamage63(o,b.dmg*0.55,b.weapon,now); }
@@ -3810,7 +3995,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
   const mm=Math.floor(remain/60), ss=String(Math.floor(remain%60)).padStart(2,"0");
   const leftMonsters152=Math.max(0,arena.quota-arena.kills);
   arena.wrap.querySelector("#arenaInfo63").textContent=
-    `${view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftMonsters152}隻 ⏱${mm}:${ss}${arena.novice99&&arena.elapsed<60?` 🛡️新手保護${Math.ceil(60-arena.elapsed)}秒`:""} 擊倒${arena.kills} ❤️${Math.max(0,Math.ceil(h.hp))}${arena.helpers?.length?` 🤝${arena.helpers.length}`:""}${arena.gemSocketed158?` 💎×${(arena.gemMul158||1).toFixed(2)}`:""} Lv.${arena.level} 材料${st2.got}/120${st2.got>=120?"(已滿)":""} ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
+    `${view.pal.label} 第${arena.stage}關${arena.isBossStage?"(大佬)":""} · 剩餘${leftMonsters152}隻 ⏱${mm}:${ss}${arena.novice99&&arena.elapsed<60?` 🛡️新手保護${Math.ceil(60-arena.elapsed)}秒`:""} 擊倒${arena.kills} 🔥${Math.round((arena.heat164||0)*100)}% 🎯${arena.weak164||0} ❤️${Math.max(0,Math.ceil(h.hp))}${arena.helpers?.length?` 🤝${arena.helpers.length}`:""}${arena.gemSocketed158?` 💎×${(arena.gemMul158||1).toFixed(2)}`:""} Lv.${arena.level} 材料${st2.got}/120${st2.got>=120?"(已滿)":""} ◈${previewSimAeno("arena",arena.aenoUnits79||0).toFixed(6)}`;
   { const el96=arena.wrap.querySelector("#arenaDir96"); let near96=null,nd96=1e18;
     for(const a of arena.animals){const d=Math.hypot(a.x-h.x,a.y-h.y);if(d<nd96){nd96=d;near96=a;}}
     if(el96){ if(near96){ const ang=Math.atan2(near96.y-h.y,near96.x-h.x);
@@ -3842,7 +4027,7 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
   arena.shake=Math.max(0,arena.shake-dt*30);
   const shx=arena.shake?(Math.random()-0.5)*arena.shake*0.03:0,
         shy=arena.shake?(Math.random()-0.5)*arena.shake*0.02:0;
-  const dist=27, elev=50*Math.PI/180;
+  const dist=36, elev=52*Math.PI/180; // v161鏡頭拉遠睇更大地圖
   view.camera.position.set(cx+shx,Math.sin(elev)*dist,cz+Math.cos(elev)*dist+shy);
   view.camera.lookAt(cx,0,cz-1.2);
   // 主角動畫：跑步擺腿/擺臂、射擊槍口、受傷閃、閃避殘影感
@@ -3957,6 +4142,7 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     <h2>${reason==="clear"?`🏆 第${stage}關通關`:dead?"💀 挑戰失敗":"🏹 關卡結算"} <span class="arenaGrade78">${grade}</span></h2>
     <p>存活 <b>${mins}:${secs}</b> · 擊倒 <b>${kills}/${arena.quota}</b> · 第${stage}關 · Lv.${arena.level}</p>
     <p>材料 +<b>${matGain}</b>（${matGain===0&&st.got>=120?"今日共用池 120/120 已滿，明日重置":`今日${st.got}/120`}）· ◈AENO模擬 +<b>${led79.amount.toFixed(6)}</b>（真AENO仍0）</p>
+    <div style="margin:8px 0"><b>返城建議</b>${coachTips164({dead,wallLow:arena.hero.hp/arena.hero.maxhp<0.25,weakShots:arena.shots>8&&!(arena.weak164)}).map((t,i)=>`<button data-coach164="${i}" style="display:block;width:100%;min-height:48px;margin-top:6px;border-radius:12px;border:${i===0?"2px solid #46e6a0":"1px solid #556"};background:${i===0?"#173d2c":"#1a2548"};color:#fff;font-size:15px;font-weight:800">${t.label}</button>`).join("")}</div>
     <div class="arenaSettleBtns78">${reason==="clear"?`<button id="arenaNext152" style="background:linear-gradient(92deg,#46e6a0,#ffd76a);color:#091322;font-weight:800">➡️ 下一關（第${stage+1}關）</button>`:""}<button id="arenaAgain78">🔁 再玩第${stage}關</button>
     <button id="arenaLeave78">🏠 返領地</button></div></div>`;
   box.classList.remove("hidden"); window.AenoFX121?.celebrate(box.querySelector(".arenaSettleCard78")); window.AenoFX121?.pop(box.querySelector(".arenaGrade78"),1.25); // v121 GSAP結算卡彈入
@@ -3965,6 +4151,8 @@ function endArena63(dead,reason){ if(!arena||arena.over) return; arena.over=true
     if(arena.helpers) for(const hf of arena.helpers) try{ hf.mesh?.userData?.ctl83?.dispose?.(); }catch{}
     try{ arena.view.renderer.dispose(); arena.view.renderer.forceContextLoss?.(); }catch{} dispatchEvent(new Event("resize"));
     arena.wrap.remove(); arena=null; render(); };
+  { const tips164=coachTips164({dead,wallLow:arena.hero.hp/arena.hero.maxhp<0.25,weakShots:arena.shots>8&&!(arena.weak164)});
+    box.querySelectorAll("[data-coach164]").forEach(b=>b.onclick=()=>{ cleanup(); tips164[+b.dataset.coach164].go(); }); }
   box.querySelector("#arenaLeave78").onclick=cleanup;
   box.querySelector("#arenaAgain78").onclick=()=>{ cleanup(); startArena63(stage); };
   const nextBtn=box.querySelector("#arenaNext152"); if(nextBtn) nextBtn.onclick=()=>{ cleanup(); startArena63(stage+1); }; }
@@ -3997,8 +4185,8 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,gemSocketed:!!arena.gemSocketed158,gemPower:arena.gemPower158||0,gemMul:arena.gemMul158||1,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp),maxhp:arena.hero.maxhp},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
-  dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,gemSocketed:!!arena.gemSocketed158,gemPower:arena.gemPower158||0,gemMul:arena.gemMul158||1,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp),maxhp:arena.hero.maxhp},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,heat164:arena.heat164||0,weak164:arena.weak164||0,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,signature166,sawProcessMul166,focusMul166,forestTile166,adjBonus58,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.pending?S.dna.pending.options.length:S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
     inScene:placedGroup?placedGroup.children.length:0,territory:S.territory,dna:S.dna,robots:S.robots,

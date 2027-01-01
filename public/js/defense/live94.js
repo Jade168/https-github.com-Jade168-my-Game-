@@ -3184,8 +3184,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const t137=now*0.001;
     if(skyDome137.material?.uniforms?.uTime) skyDome137.material.uniforms.uTime.value=t137;
     for(const wm of waterMats137) wm.uniforms.uTime.value=t137; // v141返程唔凍結天空水
-    if(wild104.returning116){ camera.position.set(hero.position.x,hero.position.y+3.4,hero.position.z+7.4);
-      camera.lookAt(hero.position.x,hero.position.y+1.6,hero.position.z-8); fadeTrees144(); renderer.render(scene,camera); return; } // v116返程中只render,唔移動唔觸發唔咬
+    if(wild104.returning116){ camera.position.set(hero.position.x,hero.position.y+6.2,hero.position.z+12.5);
+      camera.lookAt(hero.position.x,hero.position.y+1.2,hero.position.z-10); fadeTrees144(); renderer.render(scene,camera); return; } // v161返程鏡頭拉遠 // v116返程中只render,唔移動唔觸發唔咬
     let fx=wild104.joy.x, fz=wild104.joy.y;
     if(wild104.keys.KeyW||wild104.keys.ArrowUp)fz-=1; if(wild104.keys.KeyS||wild104.keys.ArrowDown)fz+=1;
     if(wild104.keys.KeyA||wild104.keys.ArrowLeft)fx-=1; if(wild104.keys.KeyD||wild104.keys.ArrowRight)fx+=1;
@@ -3416,8 +3416,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
           }
         }
       } } }
-    if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.6,hero.position.y+5.8,hero.position.z+10.5); camera.lookAt(hero.position.x-1.6,hero.position.y+1.5,hero.position.z-6); } // v134獸王戰鏡頭拉遠,大狼唔俾HUD遮
-    else { camera.position.set(hero.position.x,hero.position.y+3.4,hero.position.z+7.4); camera.lookAt(hero.position.x,hero.position.y+1.6,hero.position.z-8); } // v141低鏡天空入畫
+    if(wild104.beast?.king134){ camera.position.set(hero.position.x-1.6,hero.position.y+8.5,hero.position.z+15); camera.lookAt(hero.position.x-1.6,hero.position.y+1.2,hero.position.z-8); } // v161獸王戰鏡頭再拉遠
+    else { camera.position.set(hero.position.x,hero.position.y+6.2,hero.position.z+12.5); camera.lookAt(hero.position.x,hero.position.y+1.2,hero.position.z-10); } // v161狩獵鏡頭拉遠睇更大地圖
     fadeTrees144(); // v144鏡頭定好先判邊棵樹遮主角
     for(let i=0;i<swayProps137.length;i++){
       const sp=swayProps137[i];

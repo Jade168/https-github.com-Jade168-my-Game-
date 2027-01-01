@@ -29,6 +29,34 @@ const BUILDINGS = [
   { id:"watchtower", name:"瞭望塔", icon:"🗼", desc:"保安預警，擴土探索加速", tech:"masonry", base:{wood:70,stone:50}, foot:1.1 },
   { id:"sawmill", name:"鋸木廠", icon:"🪚", desc:"木材加工加成（近伐木場更勁）", tech:"engineering", base:{wood:100,iron:40}, foot:1.55 },
 ];
+// v166 建築身份卡：每棟一句人話＋招牌加成（第一批真生效：伐木森林/鋸木加工/研究所專心；兵營減傷用返security58唔重複第二套）
+const IDENTITY166={
+ house:{flavor:"人住得好，先有人做嘢",synergy:"升級向高樓，人口上限大升"},
+ lumber:{flavor:"靠山食山，近森林斬得快",synergy:"招牌：企森林格產量+15%（併入相鄰封頂+40%）"},
+ quarry:{flavor:"石頭係文明地基",synergy:"近兵工廠/工廠相鄰加成"},
+ farm:{flavor:"有糧先有人口",synergy:"近倉庫/市集相鄰加成"},
+ warehouse:{flavor:"爆倉就係浪費",synergy:"倉容跟人口放大，加工訂單消化原料"},
+ wall:{flavor:"牆滿，獸就嚟",synergy:"完整度100%觸發獸潮，保安駐守減傷"},
+ ironmine:{flavor:"鐵係工業入場券",synergy:"近兵工廠/工廠相鄰加成"},
+ lab:{flavor:"研究完嗰刻，全村專心",synergy:"招牌：研究完成工人專心採集+20%，5分鐘"},
+ market:{flavor:"有人就有稅收",synergy:"近房屋/農田相鄰加成"},
+ factory:{flavor:"加工先有金幣",synergy:"要工人開工，近市集/倉庫加成"},
+ barracks:{flavor:"保安唔使自己做",synergy:"招牌：保安駐守獸潮減傷（現有減傷，唔疊第二套）"},
+ arsenal:{flavor:"武器決定守唔守得住",synergy:"兵工駐守獸潮增傷"},
+ watchtower:{flavor:"睇得遠，先避得開",synergy:"保安預警，擴土探索加速"},
+ sawmill:{flavor:"原木變木板，先值錢",synergy:"招牌：每座相鄰伐木場加工速度+8%（上限+24%）"},
+};
+function forestTile166(x,z){ const gx=Math.round(x/4),gz=Math.round(z/4); return Math.abs(gx*7+gz*13)%4===0; } // 同exploreTile森林格公式，零效能負擔
+function sawProcessMul166(){ const mills=S.placed.filter(p=>p.type==="sawmill"); if(!mills.length) return 1;
+  let best=0; for(const m of mills){ const n=S.placed.filter(q=>q.type==="lumber"&&Math.hypot(m.x-q.x,m.z-q.z)<7).length; best=Math.max(best,Math.min(3,n)*.08); }
+  return 1+best; } // v166 鋸木加工+8%/相鄰伐木，上限+24%，幫清木頭爆倉唔再生木產量
+function focusMul166(){ return (S.focus166Until&&Date.now()<S.focus166Until)?1.2:1; } // v166 研究所專心採集+20%限時，唔係永久疊爆
+function signature166(id){ const t=IDENTITY166[id]||{flavor:"",synergy:""}; let now="";
+  if(id==="lumber"){ const n=S.placed.filter(p=>p.type==="lumber"&&forestTile166(p.x,p.z)).length; now=n?`而家${n}座喺森林格，+15%生效中（封頂+40%）`:"而家未有伐木場企森林格"; }
+  else if(id==="sawmill"){ const m=sawProcessMul166(); now=m>1?`而家加工速度+${Math.round((m-1)*100)}%生效中`:"而家未有相鄰伐木場"; }
+  else if(id==="lab"){ now=focusMul166()>1?`專心採集+20%生效中，剩${Math.ceil((S.focus166Until-Date.now())/1000)}秒`:"研究完成即觸發5分鐘專心"; }
+  else if(id==="barracks"){ now=`而家減傷${Math.round(security58().def*100)}%（保安${security58().guards}人）`; }
+  return {flavor:t.flavor,synergy:t.synergy,now}; }
 // v74 格仔對齊（Peter真機：虛格同實格唔同、撳佔領對唔上）：全遊戲只用一套格座標。
 // 一格=4單位，格(gx,gz)中心=(gx*4,gz*4)，邊界中心±2。黑影/探索閃格/佔領金框/選格/建造吸附全部跟呢套，唔再各計各。
 const TILE74=4, TILE_MIN74=-11, TILE_MAX74=11;
@@ -338,7 +366,7 @@ const ADJ58={lumber:{sawmill:.25,house:-.1},farm:{warehouse:.2,market:.15},quarr
  ironmine:{arsenal:.25,factory:.15},market:{house:.2,farm:.1,market:-.1},factory:{market:.15,warehouse:.15},
  barracks:{wall:.2,watchtower:.15},arsenal:{ironmine:.15,barracks:.15}};
 function adjBonus58(id){ const mine=S.placed.filter(p=>p.type===id); if(!mine.length||!ADJ58[id]) return 0;
-  let best=0; for(const p of mine){ let b=0;
+  let best=0; for(const p of mine){ let b=(id==="lumber"&&forestTile166(p.x,p.z))?.15:0; // v166 森林+15併入相鄰總封頂+40，唔另外乘爆
     for(const q of S.placed){ if(q===p) continue; const d=Math.hypot(p.x-q.x,p.z-q.z);
       if(d<7&&ADJ58[id][q.type]) b+=ADJ58[id][q.type]*(d<4.5?1:.5); }
     best=Math.max(best,b); }
@@ -354,11 +382,11 @@ function security58(){ const guards=(S.workerAlloc||{}).guard||0, smiths=(S.work
   return {guards,smiths,def,atk}; }
 function rates(){ const b=(1+eraBonus())*bhMul()*(isStarving()?0.7:1), a=S.workerAlloc||defaultAlloc();
   const half164=id=>S.placed.some(pl=>pl.type===id&&pl.upDoneAt&&upPct162(pl.upStartAt,pl.upDoneAt,pl.upFrom)>=50)?1.05:1; // v164升級50%半完成加成+5%，完成轉正
-  const g=id=>builtCount(id)>0?Math.pow(effLv75(id),0.65)*laborMul58(id)*(1+adjBonus58(id))*half164(id):0; // v75 產出按每座Lv合計
-  return { wood:(6*g("lumber")+3*g("sawmill")+GATHER.wood*(a.wood||0))*b,
-           stone:(5*g("quarry")+GATHER.stone*(a.stone||0))*b,
-           iron:(3*g("ironmine")+(hasTech("bronze")?GATHER.iron*(a.iron||0):0))*b,
-           food:(8*g("farm")+GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
+  const f166=focusMul166(); const g=id=>builtCount(id)>0?Math.pow(effLv75(id),0.65)*laborMul58(id)*(1+adjBonus58(id))*half164(id)*(id==="market"||id==="factory"?1:f166):0; // v166專心只加採集生產，唔加金幣 // v75 產出按每座Lv合計
+  return { wood:(6*g("lumber")+3*g("sawmill")+f166*GATHER.wood*(a.wood||0))*b,
+           stone:(5*g("quarry")+f166*GATHER.stone*(a.stone||0))*b,
+           iron:(3*g("ironmine")+(hasTech("bronze")?f166*GATHER.iron*(a.iron||0):0))*b,
+           food:(8*g("farm")+f166*GATHER.food*(a.food||0))*b-FOOD_PER_WORKER*S.workers,
            gold:(Math.sqrt(S.workers)*0.05*GAME_DAYS_PER_REAL_MIN*[0.5,0.75,1,1.25,1.5,2,2.5,3][Math.max(0,ERAS.indexOf(currentEra()))]*(isStarving()?0.5:1)+(4*g("market")+8*g("factory"))*b+GATHER.gold*(a.gold||0)) }; }
  // v66 借開源育成計法自己重寫，按Aeno流速換算（現實1日=遊戲10年，1現實分鐘=2.54遊戲日）：
  // 人口稅0.05/人/遊戲日（糧耗0.20/人/遊戲日嘅四分一，唔照搬人家月稅），按時代階段校準
@@ -373,7 +401,7 @@ function processGoods67(mins){ // v67 加工鏈食過剩原料：只加工貼近
     const labor=laborMul58(bld); if(labor<=0) continue;
     const excess=Math.max(0,(S.res[raw]||0)+(S.overflow?.[raw]||0)-c*0.55);
     if(excess<=0) continue;
-    const rawUse=Math.min(excess, c*0.35, mins*(6+3*Math.sqrt(builtCount(bld)))*labor); // 每分鐘加工量有限，離線一次最多食倉容35%
+    const rawUse=Math.min(excess, c*0.35, mins*(6+3*Math.sqrt(builtCount(bld)))*labor*(gk==="plank"?sawProcessMul166():1)); // v166鋸木相鄰加工加速 // 每分鐘加工量有限，離線一次最多食倉容35%
     if(rawUse<3) continue;
     let left=rawUse; const fromRes=Math.min(left,S.res[raw]||0); S.res[raw]-=fromRes; left-=fromRes;
     if(left>0&&S.overflow?.[raw]) S.overflow[raw]=Math.max(0,S.overflow[raw]-left);
@@ -461,8 +489,10 @@ function checkUpgrades88(){ if(!S) return false; let changed=false;
   if(changed){ save(); rebuildPlaced(); render(); }
   return changed; }
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
-    S.tech[S.research.id]=true; S.research=null; save();
-    toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}`); render(); renderBuildSheet(); renderTechSheet(); } }
+    S.tech[S.research.id]=true; S.research=null;
+    if(builtCount("lab")>0) S.focus166Until=Date.now()+5*60000; // v166研究所招牌：專心採集+20%五分鐘
+    save();
+    toast34(`🔬 研究完成：${t.icon}${t.name}！解鎖 ${t.unlock}${builtCount("lab")>0?" · 🔬專心採集+20%（5分鐘）":""}`); render(); renderBuildSheet(); renderTechSheet(); } }
 function startResearch(id){ const t=techOf(id); if(!t||hasTech(id)) return;
   if(S.research){ toast34("已經研究緊一樣，一次一項"); return; }
   const miss=t.req.filter(r=>!hasTech(r));
@@ -975,6 +1005,7 @@ function renderBuildSheet(){ if(!buildSheet) return; const _st59=buildSheet.scro
       <small class="build-cost lack">先研究 ${t.icon}${t.name}（撳入科技樹）</small></button>`;
     return `<button class="build-card" data-build="${b.id}" ${ok?"":"disabled"}>
       <span class="build-ico">${b.icon}</span><b>${b.name}</b>
+      <small>「${signature166(b.id).flavor}」${signature166(b.id).synergy}${signature166(b.id).now?` · ${signature166(b.id).now}`:""}</small>
       <small>${b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始"+START_HOUSES+"＋新起"+n+"）":n+"座"} · 各座${lvList75(b.id)}（新起Lv.1） · 佔地半徑${b.foot}</small>
       <small class="${ok?"build-cost":"build-cost lack"}">${ok?"起一座 ":"資源唔夠 "}${costText(c)}</small></button>`; }).join("");
   buildSheet.querySelectorAll("[data-build]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.build));
@@ -994,7 +1025,7 @@ function outputText72(b){ const n=builtCount(b.id);
   if(b.id==="house") return `${houseTierName61()} · 共${houseCount()}幢 · 人口上限${popCap47()}（而家${S.workers}人）· 升級向高樓要人口`;
   if(b.id==="warehouse") return `倉容上限 ${cap()}（每人250×倉庫Lv放大）· 爆倉先賣盈餘/加工，唔好亂升`;
   if(b.id==="wall") return `城牆完整度 ${Math.floor(S.wallPct)}%（100%觸發獸潮）· 共${n}段`;
-  if(b.id==="lab") return `研究加速（研究所越多越快）· 共${n}座`;
+  if(b.id==="lab") return `研究加速（研究所越多越快）· 共${n}座 · ${signature166("lab").synergy} · ${signature166("lab").now}`;
   if(b.id==="barracks") return `保安駐守，獸潮減傷（而家減傷${Math.round(security58().def*100)}%）· 保安${security58().guards}人`;
   if(b.id==="arsenal") return `鍛造武器，獸潮增傷（而家增傷${Math.round(security58().atk*100)}%）· 兵工${security58().smiths}人`;
   if(b.id==="watchtower") return `保安預警，擴土探索加速 · 共${n}座`;
@@ -2353,7 +2384,7 @@ function renderTechSheet(focusId){ if(!techSheet) return; checkResearchSilent();
   techSheet.querySelectorAll("[data-tech]").forEach(el=>el.onclick=()=>startResearch(el.dataset.tech));
   /* focus捲動喺openTechSheet入面做，唔用scrollIntoView推郁成頁 */
 }
-function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ S.tech[S.research.id]=true; S.research=null; save(); } }
+function checkResearchSilent(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const doneAt=S.research.doneAt; S.tech[S.research.id]=true; S.research=null; if(builtCount("lab")>0) S.focus166Until=doneAt+5*60000; save(); } } // v166離線完成專心由完成時刻計，唔會返嚟先開始刷
 function drawMap(){ if(!mapCv) return; const x=mapCv.getContext("2d"); // v67 離線結算喺buildUI之前，助手探索唔可以撞冇canvas
   x.fillStyle="#05070f"; x.fillRect(0,0,120,84);
   const seen=new Set(S.territory.explored||["0,0"]), ownedSet=new Set(S.territory.owned||[]);
@@ -2404,7 +2435,7 @@ function render(){ if(!panel) return;
    BUILDINGS.map(b=>{ const c=costOf(b), max=false, un=buildingUnlocked(b), t=techOf(b.tech); // v67 無限升級冇滿級
      if(!un) return `<div class="core-b"><span>🔒${b.name}<small>先研究 ${t.icon}${t.name} 先解鎖</small></span>
      <button data-techgo="${b.tech}">🔬科技樹</button></div>`;
-     return `<div class="core-b"><span>${b.icon}${b.name}（各座${lvList75(b.id)}）<small>${b.id==="house"?houseTierName61()+"，升級向高樓要人口":b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
+     return `<div class="core-b"><span>${b.icon}${b.name}（各座${lvList75(b.id)}）<small>「${signature166(b.id).flavor}」${signature166(b.id).synergy}${signature166(b.id).now?` · ${signature166(b.id).now}`:""}</small><small>${b.id==="house"?houseTierName61()+"，升級向高樓要人口":b.desc}${JOB_OF58[b.id]?` · 開工${Math.round(laborMul58(b.id)*100)}%`:""}${adjBonus58(b.id)?` · 相鄰${adjBonus58(b.id)>0?"+":""}${Math.round(adjBonus58(b.id)*100)}%`:""} · 已起${b.id==="house"?houseCount()+"座（起始營地"+START_HOUSES+"＋新起"+builtCount("house")+"）":builtCount(b.id)+"座"}</small></span>
      <button data-new="${b.id}">🏗️起一座</button>
      <button data-up="${b.id}" ${max||!canAfford(c)||(!lowestInst75(b.id)&&b.id!=="house")?"disabled":""}>${max?"滿級":(!lowestInst75(b.id)&&b.id!=="house")?"未起":"升級最低座 "+costText(c)+lackSuffix(c)}</button></div>`;}).join("")+
    `<div class="core-b"><span>🔧 修復城牆<small>${hasTech("masonry")?`完整度${Math.floor(S.wallPct)}%（16段血量 ${S.wallSegs.join("/")}，修最弱段）；獸潮將至剩${tideCountdownText()}，牆未滿會被搶資源`:"先研究砌石工程起城牆"}</small></span>
@@ -4154,7 +4185,7 @@ window.__aenoCore34=()=>({wallPct:S.wallPct,testPts:mainState.testPts,tideWins:S
 // 驗收鉤子：自動化測試行完整建造流程（正常遊玩唔用）
 // v55 ?test=1只限localhost，公開網站唔開
 if(TEST_MODE) window.__aenoBuild35={open:openBuildSheet,choose:startPlacing,move:moveGhost,confirm:confirmPlacing,tech:openTechSheet,research:startResearch,era:()=>currentEra().name,assistantMode:setAssistantMode,assistantTick,assistantOffline,
-  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,gemSocketed:!!arena.gemSocketed158,gemPower:arena.gemPower158||0,gemMul:arena.gemMul158||1,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp),maxhp:arena.hero.maxhp},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,heat164:arena.heat164||0,weak164:arena.weak164||0,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
+  explore:exploreTile,tideCycle:checkTideCycle,startTide,arena63:startArena63,arenaState63:()=>arena?{stage:arena.stage,maxStage:(arenaEnsure63().maxStage||1),quota:arena.quota,remaining:Math.max(0,arena.quota-arena.kills),helpers:arena.helpers?.length||0,gemSocketed:!!arena.gemSocketed158,gemPower:arena.gemPower158||0,gemMul:arena.gemMul158||1,round:arena.round,kills:arena.kills,shots:arena.shots,hero:{x:Math.round(arena.hero.x),y:Math.round(arena.hero.y),hp:Math.round(arena.hero.hp),maxhp:arena.hero.maxhp},animals:arena.animals.length,queue:arena.queue,weapon:arena.weapon,moved:Math.round(arena.moved),auto:arena.auto,combo:arena.combo,dashCd:Math.max(0,arena.dashCdUntil-performance.now()),particles:arena.particles.length,over:arena.over,elapsed:Math.round(arena.elapsed),level:arena.level,skills:{...arena.skills},skillPool78:SKILLS78.length,season78:arena.view.season,objects78:arena.view.scene.children.length,drawCalls83:arena.view.renderer.info.render.calls,tris83:arena.view.renderer.info.render.triangles,wolf83:arena.animals.filter(a=>a.obj?.userData.ctl83).length,settled:arena.settled,heat164:arena.heat164||0,weak164:arena.weak164||0,novice99:arena.novice99,grade99:arena.grade99,survival99:arena.survival99}:null,arenaTest78:{gainXp:n=>{if(arena)arena.xp+=n;},setElapsed:n=>{if(arena){arena.elapsed=n;arena.clockMs98=n*1000;}},spawnKing:()=>arena&&spawnArenaAnimal63('king'),spawnElite:()=>arena&&spawnArenaAnimal63('elite'),hurt:n=>arena&&hurtHero78(n,performance.now())},bottlenecks63,contracts63:()=>{try{return dailyEnsure57()}catch(e){return null}},claim:claimTile,claimAvatar98:claimAvatarTile98,avatarTile98:()=>avatarTile98,selectTile74,tileState74,findFreeSpot,voiceCmd74,startVoice75,assistantPlan75,desiredCounts75,rebalanceWorkers75,assistantWork,manualUpgrade72,lvList75,openMaster74,tileAt74,tileSel74:()=>tileSel74,grid74:()=>({tile:TILE74,shadowSize:shadow3D?shadow3D.geometry.parameters.width:null,claimKey:claimMarkKey,claimPos:claimMark?[claimMark.position.x,claimMark.position.z]:null,selectKey:selectMarkKey74,selectPos:selectMark74?[selectMark74.position.x,selectMark74.position.z]:null}),setWorkerJob,autoWorkers,blackholeStep,bhBlocker,rates,signature166,sawProcessMul166,focusMul166,forestTile166,adjBonus58,claimPreview,cycleClaim,trade:tradeRes,valid:validSpot,shadow:()=>!!shadow3D,
   dna70:()=>({gen:S.dna.gen,genome:dnaGenomeCurrent70(),text:dnaGenomeText70(),history:S.dna.traits.map(t=>({gen:t.gen,genome:t.genome||null}))}),forceMutate70:()=>{S.dna.points+=3;S.dna.cdUntil=0;mutateDNA();return S.dna.pending?S.dna.pending.options.length:S.dna.gen;},ui68:()=>({mainBtns:[...document.querySelectorAll("#actionBar button")].map(b=>b.textContent.trim()),task:document.getElementById("nextTask68")?.textContent,res3:document.getElementById("resBar68")?.textContent,assistCollapsed:document.getElementById("assistantPanel")?.classList.contains("collapsed"),labelsVisible:placedGroup?placedGroup.children.filter(g=>g.getObjectByName("bLabel68")?.visible).length:null}),goods67:()=>({...S.goods}),costOf67:id=>costOf(BUILDINGS.find(b=>b.id===id)),produce67:produce,edge:nearestEdge47,dispatch60:dispatchWorkers60,workers60:()=>workerFigs60.length,mats60:()=>({...S.mats}),matLack60,nextStep:nextStep50,expandStatus:expandStatusText,houseCount,houseTier61:()=>({name:houseTier61()[1],perHouse:houseTier61()[2],floors:houseTier61()[3]}),expand:expandTerritory,recruit:recruitPop47,collectAll:collectAll47,pending73:pendingClaims73,claimBtn73:()=>document.getElementById("claimAll73")?.textContent||"",labels73:()=>placedGroup?placedGroup.children.map(g=>({scale:g.scale.x,label:g.getObjectByName("bLabel68")?.visible})):[] ,dualCycle:dualCycle47,quest:()=>currentQuest47()&&currentQuest47().id,claimQuest:claimQuest47,repairWall:repairWall47,wallRing:()=>wallRing47?wallRing47.children.length:0,avatarPos:()=>{const br=bridge(),av=br&&br.getAvatar&&br.getAvatar();return av?[av.position.x,av.position.z,Math.hypot(av.position.x,av.position.z)]:null;},shadowInfo:()=>shadow3D?{verts:shadow3D.geometry.attributes.position.count,
     yMin:shadow3D.geometry.boundingBox.min.y,yMax:shadow3D.geometry.boundingBox.max.y,disposals:shadowDisposals}:null,state:()=>({placing:placing?{type:placing.type,x:placing.x,z:placing.z,err:placing.err}:null,
     placed:S.placed.map(p=>({...p})),res:{...S.res},lv:{...S.lv},tech:{...S.tech},research:S.research,era:currentEra().name,
