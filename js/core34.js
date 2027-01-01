@@ -438,13 +438,20 @@ function researchDurText88(secs){ const real=secs>=365*86400?`約${(secs/(365*86
 const upgradeSecs88=fromLv=>{ let secs=60; for(let lv=1;lv<Math.max(1,fromLv);lv++) secs*=lv<30?1.30:lv<40?1.15:lv<60?1.08:1.05; return Math.round(secs); };
 const upgrading88=pl=>!!(pl&&pl.upDoneAt&&Date.now()<pl.upDoneAt);
 function startUpgrade88(b,pl,from){ const secs=upgradeSecs88(from),doneAt=Date.now()+secs*1000;
-  if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; } else S.houseUp88={doneAt,to:from+1};
+  if(pl){ pl.upDoneAt=doneAt; pl.upTo=from+1; pl.upStartAt=Date.now(); pl.upFrom=from; } else S.houseUp88={doneAt,to:from+1,startAt:Date.now(),from};
   return secs; }
+// v162 升級三拍：進度%＋換皮檔＋完成前後產量對比（唔動經濟公式，只顯示同外觀）
+const upTier162=lv=>lv>=12?"高樓檔":lv>=8?"整齊檔":lv>=4?"進階檔":"粗陋檔";
+function upPct162(startAt,doneAt,fromLv){ const total=startAt&&doneAt>startAt?doneAt-startAt:upgradeSecs88(fromLv||1)*1000;
+  const start=startAt||(doneAt-total); return Math.max(0,Math.min(100,Math.round((Date.now()-start)/total*100))); }
+function singleOut162(id,lv){ const prod={lumber:["🪵木",6],sawmill:["🪵木",3],quarry:["🪨石",5],farm:["🌾糧",8],ironmine:["🔩鐵",3],market:["🪙金幣",4],factory:["🪙金幣",8]}[id];
+  if(!prod) return ""; const v=prod[1]*Math.pow(Math.max(1,lv),0.65)/GAME_DAYS_PER_REAL_MIN; return `${prod[0]}約${v.toFixed(1)}/遊戲日`; }
 function checkUpgrades88(){ if(!S) return false; let changed=false;
-  for(const pl of S.placed){ if(pl.upDoneAt&&Date.now()>=pl.upDoneAt){ pl.lv=pl.upTo||instLv75(pl)+1; delete pl.upDoneAt; delete pl.upTo;
+  for(const pl of S.placed){ if(pl.upDoneAt&&Date.now()>=pl.upDoneAt){ const from162=pl.upFrom||instLv75(pl); pl.lv=pl.upTo||instLv75(pl)+1; delete pl.upDoneAt; delete pl.upTo; delete pl.upStartAt; delete pl.upFrom;
     syncTypeLv75(pl.type); if(pl.type==="house") syncWorkers47(); if(pl.type==="wall") S.wallPct=Math.min(100,S.wallPct+25); changed=true;
-    const b=BUILDINGS.find(x=>x.id===pl.type); toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${pl.lv}`); } }
-  if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${S.lv.house}，人口上限${popCap47()}`); }
+    const b=BUILDINGS.find(x=>x.id===pl.type), o1=singleOut162(pl.type,from162), o2=singleOut162(pl.type,pl.lv);
+    toast34(`⬆️ 升級完成：${b?b.icon+b.name:pl.type} Lv.${from162}→${pl.lv}（${upTier162(pl.lv)}）${o1&&o2?`，產出 ${o1} → ${o2}`:""}`); } }
+  if(S.houseUp88&&Date.now()>=S.houseUp88.doneAt){ const from162=S.houseUp88.from||S.lv.house, cap162=popCap47(); S.lv.house=S.houseUp88.to; delete S.houseUp88; syncWorkers47(); changed=true; toast34(`⬆️ 升級完成：🏠房屋·高樓 Lv.${from162}→${S.lv.house}（${upTier162(S.lv.house)}），人口上限 ${cap162} → ${popCap47()}`); }
   if(changed){ save(); rebuildPlaced(); render(); }
   return changed; }
 function checkResearch(){ if(S&&S.research&&Date.now()>=S.research.doneAt){ const t=techOf(S.research.id);
@@ -881,6 +888,10 @@ function makeBuildingMesh(type,lv,forGhost83=false){
   else if(type==="sawmill"){ bx(g,2.8,1.5,2.2,0xb08954,0,0.95,0); cone(g,2.2,0.9,0x6b4a2f,0,2.15,0);
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
+  // v162 換皮檔：Lv4進階（功能色簷邊）→Lv8整齊（加一層簷＋燈）→Lv12高樓（金邊＋旗），升級睇得見
+  if((lv||1)>=4){ bx(g,plat+0.15,0.14,plat+0.15,cat82,0,0.42,0); }
+  if((lv||1)>=8){ bx(g,plat*0.72,0.5,plat*0.72,0xfff1d6,0,3.05,0); const lamp162=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),new THREE.MeshBasicMaterial({color:0xffd76a})); lamp162.position.set(plat*0.36,3.3,plat*0.36); g.add(lamp162); }
+  if((lv||1)>=12){ bx(g,plat+0.3,0.12,plat+0.3,0xf2c94c,0,3.38,0); bx(g,0.08,1.1,0.08,0x7a4a2b,0,3.95,0); bx(g,0.75,0.42,0.05,cat82,0.4,4.25,0); }
   const b=BUILDINGS.find(x=>x.id===type);
   const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
   // v87 清走浮動橙色光球：舊v55 DNA光球浮喺屋頂半空，同場景風格唔夾。
@@ -1003,11 +1014,29 @@ function locate72(type,idx){ const list=S.placed.filter(pl=>pl.type===type); con
     const dir=new THREE.Vector3(); br.camera.getWorldDirection(dir);
     br.camera.position.set(pl.x-dir.x*11,y+6,pl.z-dir.z*11); }
   toast34(`📍 已跳去 ${b.icon}${b.name} 第${(idx||0)+1}座 Lv.${instLv75(pl)}（位置 ${Math.round(pl.x)},${Math.round(pl.z)}）`); }
+// v162 爆倉／每日訂單：訂單交加工品換金幣（唔派AENO唔動發行），一鍵加工消化原料
+const order162=()=>{ const day=new Date().toISOString().slice(0,10); if(!S.order162||S.order162.day!==day){ const keys=Object.keys(GOODS67);
+  const k=keys[[...day].reduce((a,c)=>a+c.charCodeAt(0),0)%keys.length]; S.order162={day,good:k,need:20,gold:400,claimed:false}; } return S.order162; };
+function claimOrder162(){ const o=order162(); if(o.claimed){ toast34("📦 今日訂單已交，聽日再有新訂單"); return false; }
+  if((S.goods[o.good]||0)<o.need){ toast34(`📦 訂單要 ${GOODS67[o.good][0]}×${o.need}，而家得${Math.floor(S.goods[o.good]||0)}，撳一鍵加工消化原料`); return false; }
+  S.goods[o.good]-=o.need; S.res.gold+=o.gold; o.claimed=true; save(); render(); renderList72();
+  toast34(`📦 訂單完成：交${GOODS67[o.good][0]}×${o.need}，金幣+${o.gold}`); return true; }
+function processNow162(){ let made=0; for(const [gk,[, ,raw,bld]] of Object.entries(GOODS67)){ if(!builtCount(bld)) continue;
+    const use=Math.min(60,Math.floor(((S.res[raw]||0)+(S.overflow?.[raw]||0))/3)*3); if(use<3) continue;
+    let left=use; const fromRes=Math.min(left,S.res[raw]||0); S.res[raw]-=fromRes; left-=fromRes;
+    if(left>0&&S.overflow?.[raw]) S.overflow[raw]-=left; S.goods[gk]+=use/3; made+=use/3; }
+  if(made){ save(); render(); renderList72(); toast34(`🏭 一鍵加工完成：加工品+${made}（3原料→1加工品）`); }
+  else toast34("🏭 未有鋸木廠／工廠，或者原料唔夠加工"); return made; }
+const overflow162=()=>Object.entries(S.overflow||{}).filter(([,v])=>v>=1);
 function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop;
   const built=BUILDINGS.filter(b=>builtCount(b.id)>0||b.id==="house");
   const unbuilt=BUILDINGS.filter(b=>!(builtCount(b.id)>0||b.id==="house"));
   const total=S.placed.length+START_HOUSES;
   let html=`<div class="list72-sum">共 ${total} 座建築（起始茅屋${START_HOUSES}＋自己起${S.placed.length}）· 人口 ${S.workers}/${popCap47()} · 🪙金幣 ${Math.floor(S.res.gold)}<br><small>⬆️每座獨立升級，新起一律Lv.1，唔會繼承同類高等級；📍跳去即刻飛去嗰幢，唔使喺圖畫搵。<br>⏱升級無封頂、越高等級越耐：公開基準現實1日=遊戲10年，Lv35約2.8日（28遊戲年）、Lv40約5.7日（57遊戲年）、Lv50約12.2日（122遊戲年）。</small></div>`;
+  { const o=order162(), ov=overflow162();
+    html+=`<div class="list72-type"><b>📦 每日訂單：交 ${GOODS67[o.good][1]}${GOODS67[o.good][0]}×${o.need} 換 🪙${o.gold}</b><small>而家有${Math.floor(S.goods[o.good]||0)} · 木板${Math.floor(S.goods.plank||0)} 石磚${Math.floor(S.goods.brick||0)} 乾糧${Math.floor(S.goods.ration||0)}${ov.length?` · ⚠️爆倉溢出 ${ov.map(([k,v])=>k+Math.floor(v)).join(" ")}`:""}</small>
+    <button class="list72-up" data-order162="1" ${o.claimed?"disabled":""}>${o.claimed?"✅ 今日訂單已交":"📦 交訂單"}</button>
+    <button class="list72-up" data-process162="1">🏭 一鍵加工（原料→加工品）</button></div>`; }
   html+=`<div class="list72-h">✅ 已建建築 ${built.length}類（撳大掣手動升級）</div>`;
   for(const b of built){ const low=lowestInst75(b.id), from=low?instLv75(low):Math.max(1,S.lv.house||2), c=costOf(b,from), ok=canAfford(c);
     const instances=b.id==="house"?[...Array.from({length:START_HOUSES},()=>({start:true,idx:-1})),
@@ -1019,13 +1048,15 @@ function renderList72(){ if(!listSheet72) return; const st=listSheet72.scrollTop
       const ic=costOf(b,ilv), iok=canAfford(ic);
       html+=`<div class="list72-row"><span>${b.icon} 第${i+1}座 Lv.${ilv}${inst.start?"（起始營地）":`（位置 ${Math.round(inst.pl.x)},${Math.round(inst.pl.z)}）`}</span>
       ${inst.start?"":`<button class="list72-locate" data-locate72="${b.id}:${inst.idx}">📍跳去</button>`}
-      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>${inst.start?(S.houseUp88?"⏳升級緊":"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv))):(upgrading88(inst.pl)?"⏳升級緊剩"+researchDurText88(Math.max(0,Math.ceil((inst.pl.upDoneAt-Date.now())/1000))):"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv)))}</button></div>`; }); }
+      <button class="list72-up-sm" data-up72="${b.id}" data-up-inst75="${inst.start?"":inst.gidx}" ${iok?"":"disabled"}>${inst.start?(S.houseUp88?`⏳升級緊 ${upPct162(S.houseUp88.startAt,S.houseUp88.doneAt,ilv)}% 剩${researchDurText88(Math.max(0,Math.ceil((S.houseUp88.doneAt-Date.now())/1000)))}`:"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv))):(upgrading88(inst.pl)?`⏳升級緊 ${upPct162(inst.pl.upStartAt,inst.pl.upDoneAt,ilv)}% 剩${researchDurText88(Math.max(0,Math.ceil((inst.pl.upDoneAt-Date.now())/1000)))}`:"⬆️升呢座→Lv."+(ilv+1)+" ⏱"+researchDurText88(upgradeSecs88(ilv)))}</button>${(inst.start?S.houseUp88:upgrading88(inst.pl))?`<span class="upbar162"><i style="width:${inst.start?upPct162(S.houseUp88.startAt,S.houseUp88.doneAt,ilv):upPct162(inst.pl.upStartAt,inst.pl.upDoneAt,ilv)}%"></i></span>`:""}</div>`; }); }
   if(unbuilt.length){ html+=`<div class="list72-h">🏗️ 未起建築 ${unbuilt.length}類（起一座或者先研究科技）</div>`;
     for(const b of unbuilt){ const un=buildingUnlocked(b), t=techOf(b.tech), c=newCost(b);
       html+=`<div class="list72-row"><span>${un?b.icon:"🔒"} ${b.name}（未起）<small>${un?b.desc+" · 起一座 "+costText(c):"先研究 "+t.icon+t.name}</small></span>
         ${un?`<button class="list72-locate" data-new72="${b.id}" ${canAfford(c)?"":"disabled"}>🏗️起一座${lackSuffix(c)}</button>`
             :`<button class="list72-locate" data-tech72="${b.tech}">🔬科技樹</button>`}</div>`; } }
   listSheet72.querySelector("#list72Body").innerHTML=html;
+  listSheet72.querySelectorAll("[data-order162]").forEach(el=>el.onclick=claimOrder162);
+  listSheet72.querySelectorAll("[data-process162]").forEach(el=>el.onclick=processNow162);
   listSheet72.querySelectorAll("[data-up72]").forEach(el=>el.onclick=()=>manualUpgrade72(el.dataset.up72,el.dataset.upInst75===""||el.dataset.upInst75===undefined?null:+el.dataset.upInst75));
   listSheet72.querySelectorAll("[data-locate72]").forEach(el=>el.onclick=()=>{ const[t,i]=el.dataset.locate72.split(":"); locate72(t,+i); });
   listSheet72.querySelectorAll("[data-new72]").forEach(el=>el.onclick=()=>startPlacing(el.dataset.new72));
@@ -1955,7 +1986,20 @@ function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
   tb.textContent="🎯 下一步："+nextStep50()+" ›";
   let rb=document.getElementById("resBar68");
   if(!rb){ rb=document.createElement("div"); rb.id="resBar68"; document.body.appendChild(rb); }
-  rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`; refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
+  rb.innerHTML=`<span>🌾${Math.floor(S.res.food)}</span><span>🪵${Math.floor(S.res.wood)}</span><span>🪙${Math.floor(S.res.gold)}</span>`;
+  // v162 三個鬧鐘HUD：最多兩個倒數（研究完成＋獸潮將至）＋爆倉常駐提示，撳入對應面板
+  let cd=document.getElementById("cdHud162");
+  if(!cd){ cd=document.createElement("div"); cd.id="cdHud162"; document.body.appendChild(cd); }
+  const tideMs=(S.tideNextAt||0)-Date.now(), resMs=S.research?S.research.doneAt-Date.now():0;
+  cd.innerHTML=`${S.research?`<button id="cdRes162">🔬${techOf(S.research.id).name} ${resMs>0?fmtCd47(resMs):"完成!"}</button>`:""}<button id="cdTide162">🐺獸潮 ${tideMs>0?fmtCd47(tideMs):"待命迎戰"}</button>`;
+  const cr=cd.querySelector("#cdRes162"); if(cr) cr.onclick=()=>openTechSheet();
+  cd.querySelector("#cdTide162").onclick=()=>hasTech("masonry")?openBattlePrep112():openBuildSheet();
+  let ovb=document.getElementById("overflow162");
+  if(!ovb){ ovb=document.createElement("button"); ovb.id="overflow162"; ovb.onclick=openList72; document.body.appendChild(ovb); }
+  const ov=overflow162(), nearFull=["wood","stone","food","iron"].filter(k=>(S.res[k]||0)>=cap()*0.95);
+  if(ov.length||nearFull.length){ ovb.style.display=""; ovb.textContent=`📦 ${ov.length?"爆倉溢出":"就快爆倉"}，撳入交訂單／一鍵加工 ›`; }
+  else ovb.style.display="none";
+  refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
 function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   const h=document.createElement("div"); h.className="sheet-drag74";
   h.innerHTML="<span></span><small>上下拖拉長／拉短 · 雙擊切換</small>";

@@ -963,3 +963,12 @@ body:has(#menuPanel:not(.hidden)) #edgeHint47{visibility:hidden!important;pointe
 .arenaCards78 button b{font-size:21px!important;line-height:1.25}
 .arenaCards78 button small{font-size:15.5px!important;line-height:1.45}
 @media (max-height:500px){.arenaCards78 button{min-height:150px}.arenaCardIcon78{font-size:38px!important}}
+
+/* v162 升級三拍進度條＋雙倒數HUD＋爆倉提示（固定畫面層，唔跟3D鏡頭） */
+.upbar162{display:block;height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin:4px 0}
+.upbar162 i{display:block;height:100%;background:#46e6a0;border-radius:99px}
+#cdHud162{position:fixed;left:8px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:57;display:flex;gap:6px}
+#cdHud162 button{min-height:36px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,215,106,.7);background:rgba(10,16,34,.85);color:#fff;font:800 12.5px var(--font)}
+#overflow162{position:fixed;left:8px;bottom:calc(140px + env(safe-area-inset-bottom,0px));z-index:57;min-height:40px;padding:8px 12px;border-radius:999px;border:1px solid #ff8c42;background:rgba(60,28,8,.92);color:#fff;font:800 13px var(--font)}
+body.sheet-open #cdHud162,body.sheet-open #overflow162{visibility:hidden}
+body.arena-open82 #cdHud162,body.arena-open82 #overflow162{visibility:hidden!important;pointer-events:none!important}
