@@ -44,9 +44,10 @@ function gate83() {
   return _gate;
 }
 let _inflight83 = 0;
+let _rateLimited83Until = 0;
 const _queue83 = [];
 function acquire83() {
-  if (_inflight83 < 2) { _inflight83++; return Promise.resolve(); }
+  if (_inflight83 < 1) { _inflight83++; return Promise.resolve(); }
   return new Promise(res => _queue83.push(res));
 }
 function release83() {
@@ -59,10 +60,20 @@ export function loadModel83(name) {
   if (!_cache.has(name)) {
     _cache.set(name, gate83()
       .then(acquire83)
-      // GLB二進制入唔到倉（connector只收UTF-8），跟雪凛做法用b64文字檔，載入時解碼
-      .then(() => fetch(`./assets/models/bob83/${FILES83[name]}.glb.b64`, { cache: "force-cache" })
-        .finally(release83))
-      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(() => {
+        if (Date.now() < _rateLimited83Until) {
+          release83();
+          throw new Error("HTTP 429 cooldown");
+        }
+        // GLB二進制入唔到倉（connector只收UTF-8），跟雪凛做法用b64文字檔，載入時解碼
+        return fetch(`./assets/models/bob83/${FILES83[name]}.glb.b64`, { cache: "force-cache" })
+          .finally(release83);
+      })
+      .then(r => {
+        if (r.status === 429) { _rateLimited83Until = Date.now() + 15000; throw new Error("HTTP 429"); }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      })
       .then(t => {
         const bin = atob(t.trim());
         const buf = new Uint8Array(bin.length);

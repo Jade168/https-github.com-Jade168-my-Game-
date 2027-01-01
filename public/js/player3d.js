@@ -43,23 +43,27 @@ async function fetchXuelin() {
     let done = 0;
     const parts = new Array(XUELIN_B64_PARTS);
     let next = 0;
+    let aborted = false;
     const loadOne = async (i) => {
       const url = `./assets/models/xuelin.vrm.b64.${String(i).padStart(2,"0")}`;
       let err;
-      for (let a=0;a<3;a++){ try{
-        if (a > 0) await new Promise(res => setTimeout(res, 600 * a));
+      for (let a=0;a<2;a++){
+        if (aborted) throw new Error("HTTP 429 Rate exceeded");
+        try{
+        if (a > 0) await new Promise(res => setTimeout(res, 1000 * a));
         const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),20000);
-        const r=await fetch(a?`${url}?v=52r${a}`:url,{signal:ctl.signal,cache:"force-cache"}); clearTimeout(t);
+        const r=await fetch(url,{signal:ctl.signal,cache:"force-cache"}); clearTimeout(t);
+        if (r.status === 429) { aborted = true; throw Object.assign(new Error("HTTP 429 Rate exceeded"), { rateLimited: true }); }
         if(!r.ok) throw new Error("雪凛分檔"+i+" HTTP "+r.status);
         parts[i]=await r.text(); done++;
         window.__aenoPlayerProgress=Math.round(done/XUELIN_B64_PARTS*100);
         window.dispatchEvent(new CustomEvent("aeno:player-progress"));
         return;
-      }catch(e){err=e;} }
+      }catch(e){ err=e; if (e && e.rateLimited) break; } }
       throw err;
     };
-    const workers = Array.from({length: 3}, async () => {
-      while (next < XUELIN_B64_PARTS) {
+    const workers = Array.from({length: 2}, async () => {
+      while (!aborted && next < XUELIN_B64_PARTS) {
         const idx = next++;
         await loadOne(idx);
       }
