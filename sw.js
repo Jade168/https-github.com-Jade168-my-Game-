@@ -5,7 +5,7 @@
 // 同主角載入搶頻寬，舊手機主角遲遲唔出；runtime cache-first 用過先存。
 // 舊版 cache-first 曾經令玩家長期停留喺舊版本（公仔/掣/動物更新睇唔到），所以改咗。
 const CACHE = "aeno-v3-151-hintsrc";
-const SW_REV = "v162-20270101";
+const SW_REV = "v163-20270101";
 const META_CACHE = "aeno-sw-meta";
 const IS_PREVIEW_HOST = /(^localhost$|^127\.0\.0\.1$|\.run\.app$)/i.test(self.location.hostname || "");
 const ASSETS = [
