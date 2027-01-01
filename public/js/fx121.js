@@ -23,6 +23,49 @@
     return true;
   }
   window.AenoFX121 = { pop, celebrate, hasGsap: () => typeof window.gsap !== "undefined" };
+  // v159 小遊戲特效分檔：唔經 composer（真機全黑P0），只用光暈/粒子/暗角；off/low/high，預設low
+  const FX_TIERS159 = ["off", "low", "high"];
+  function fxTier159() {
+    try {
+      const q = new URLSearchParams(location.search).get("minifx");
+      if (FX_TIERS159.includes(q)) return q;
+      const saved = localStorage.getItem("aeno.minifx");
+      if (FX_TIERS159.includes(saved)) return saved;
+    } catch (e) {}
+    return "low";
+  }
+  let hurtEl159 = null, hurtTimer159 = 0;
+  window.AenoMiniFX = {
+    tier: fxTier159,
+    label: () => ({ off: "關", low: "低", high: "高" })[fxTier159()],
+    cycle() {
+      const next = FX_TIERS159[(FX_TIERS159.indexOf(fxTier159()) + 1) % FX_TIERS159.length];
+      try { localStorage.setItem("aeno.minifx", next); } catch (e) {}
+      return next;
+    },
+    particleCount: (n) => fxTier159() === "off" ? 0 : fxTier159() === "high" ? n : Math.ceil(n / 2),
+    successFlash() {
+      if (fxTier159() === "off" || reduced()) return;
+      let el = document.getElementById("miniFxSuccess159");
+      if (!el) { el = document.createElement("div"); el.id = "miniFxSuccess159";
+        el.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at 50% 45%,rgba(255,220,120,.28) 0%,transparent 58%,rgba(255,180,60,.5) 100%)";
+        document.body.appendChild(el); }
+      el.style.opacity = "1"; setTimeout(() => { el.style.opacity = "0"; }, 260);
+    },
+    hurtFlash() {
+      const tier = fxTier159();
+      if (tier === "off" || reduced()) return;
+      if (!hurtEl159) {
+        hurtEl159 = document.createElement("div");
+        hurtEl159.id = "miniFxHurt159";
+        hurtEl159.style.cssText = "position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(200,20,40,.55) 100%)";
+        document.body.appendChild(hurtEl159);
+      }
+      hurtEl159.style.opacity = tier === "high" ? "1" : ".65";
+      clearTimeout(hurtTimer159);
+      hurtTimer159 = setTimeout(() => { if (hurtEl159) hurtEl159.style.opacity = "0"; }, 180);
+    }
+  };
   // 登入卡入場：卡通 overshoot，唔遮掣、唔改版面
   requestAnimationFrame(() => celebrate(document.querySelector(".login-card")));
 })();

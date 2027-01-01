@@ -381,6 +381,34 @@ function landBeast131(terrain,ctx){ const species131=["forest","mountain","snow"
     if(tint131) ctl131.material.color.setHex(tint131).lerp(new THREE.Color(0xffffff),0.55); }
   ctl131.play("walk",0);
   return ctl131; }
+// v159 小遊戲特效：選擇性光暈（sprite，唔經composer避真機全黑）+命中粒子，分檔跟AenoMiniFX
+let _glowTex159=null;
+function glowSprite159(colorHex,scale=1,opacity=.85){
+  if(!_glowTex159){ const c=document.createElement("canvas"); c.width=c.height=128;
+    const x=c.getContext("2d"), g=x.createRadialGradient(64,64,2,64,64,64);
+    g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,"rgba(255,255,255,.55)"); g.addColorStop(1,"rgba(255,255,255,0)");
+    x.fillStyle=g; x.fillRect(0,0,128,128);
+    _glowTex159=new THREE.CanvasTexture(c); }
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:_glowTex159,color:colorHex,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending}));
+  sp.scale.setScalar(scale); sp.name="miniFxGlow159"; return sp;
+}
+function burst159(scene,pos,colorHex,n=14){
+  const count=window.AenoMiniFX?window.AenoMiniFX.particleCount(n):Math.ceil(n/2);
+  if(!scene||!pos||count<=0) return;
+  const geo=new THREE.BufferGeometry(), arr=new Float32Array(count*3), vel=[];
+  for(let i=0;i<count;i++){ arr.set([pos.x,pos.y,pos.z],i*3);
+    const a=Math.random()*Math.PI*2, e=(Math.random()-.3)*2.4, s=1.2+Math.random()*2.2;
+    vel.push([Math.cos(a)*s,e,Math.sin(a)*s]); }
+  geo.setAttribute("position",new THREE.BufferAttribute(arr,3));
+  const mat=new THREE.PointsMaterial({color:colorHex,size:.13,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
+  const pts=new THREE.Points(geo,mat); pts.name="miniFxBurst159"; pts.frustumCulled=false; scene.add(pts);
+  const t0=performance.now();
+  const tick=()=>{ const age=(performance.now()-t0)/1000;
+    if(age>.38||!pts.parent){ pts.parent?.remove(pts); geo.dispose(); mat.dispose(); return; }
+    for(let i=0;i<count;i++){ arr[i*3]=pos.x+vel[i][0]*age; arr[i*3+1]=pos.y+vel[i][1]*age-2.2*age*age; arr[i*3+2]=pos.z+vel[i][2]*age; }
+    geo.attributes.position.needsUpdate=true; mat.opacity=.95*(1-age/.38); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
 function gun134(scale134=1){
   const root134=new THREE.Group();
   root134.name="gunRoot134";
@@ -410,6 +438,8 @@ function gun134(scale134=1){
   flash134.position.set(0,0.04,1.22);
   flash134.name="muzzleFlash134";
   flash134.visible=false;
+  const glow159=glowSprite159(0xffb020,1.15,.9); glow159.position.copy(flash134.position); glow159.visible=false;
+  root134.add(glow159); root134.userData.glow159=glow159;
   root134.add(flash134);
   root134.userData.flash134=flash134;
   root134.userData.muzzle134=flash134;
@@ -420,7 +450,9 @@ function flashGun134(root134){
   const flash134=root134?.userData?.flash134;
   if(!flash134) return;
   flash134.visible=true;
-  setTimeout(()=>{ flash134.visible=false; },90);
+  const glow159=root134?.userData?.glow159;
+  if(glow159) glow159.visible=window.AenoMiniFX?.tier()!=="off";
+  setTimeout(()=>{ flash134.visible=false; if(glow159) glow159.visible=false; },90);
 }
 function tracer134(scene134,from134,to134){
   if(!scene134||!from134||!to134) return;
@@ -432,9 +464,13 @@ function tracer134(scene134,from134,to134){
   spark134.position.copy(to134);
   spark134.name="hitSpark134";
   scene134.add(spark134);
+  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(0xff8c42,1.5,.85);
+  if(glow159){ glow159.position.copy(to134); scene134.add(glow159); }
+  burst159(scene134,to134,0xffb35c,16);
   setTimeout(()=>{
     line134.parent?.remove(line134);
     spark134.parent?.remove(spark134);
+    if(glow159){ glow159.parent?.remove(glow159); glow159.material.dispose(); }
     geo134.dispose();
     line134.material.dispose();
     spark134.geometry.dispose();
@@ -463,8 +499,12 @@ function helperBeam149(scene149,from149,to149,colorHex=0x6ed4ff){
   halo.position.copy(to149);
   halo.lookAt(from149);
   scene149.add(halo);
+  const glow159=window.AenoMiniFX?.tier()==="off"?null:glowSprite159(colorHex,1.3,.8);
+  if(glow159){ glow159.position.copy(to149); scene149.add(glow159); }
+  burst159(scene149,to149,colorHex,10);
   setTimeout(()=>{
     beam.parent?.remove(beam); spark.parent?.remove(spark); halo.parent?.remove(halo);
+    if(glow159){ glow159.parent?.remove(glow159); glow159.material.dispose(); }
     beamGeo.dispose(); beamMat.dispose();
     coreGeo.dispose(); coreMat.dispose();
     haloGeo.dispose(); haloMat.dispose();
@@ -2215,6 +2255,9 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
         const band135=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.14,10,1,true),gold135); crown135.add(band135);
         for(let ci135=0;ci135<5;ci135++){ const spike135=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),gold135); const ang135=ci135/5*Math.PI*2; spike135.position.set(Math.cos(ang135)*0.2,0.16,Math.sin(ang135)*0.2); crown135.add(spike135); }
         crown135.scale.setScalar(0.55); crown135.position.set(0,1.38,0.4); crown135.name="kingCrown135"; g.add(crown135); }
+        const aura159=new THREE.Mesh(new THREE.RingGeometry(0.85,1.12,36),new THREE.MeshBasicMaterial({color:0xff5f7e,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));
+        aura159.rotation.x=-Math.PI/2; aura159.position.y=0.06; aura159.name="kingAura159"; g.add(aura159);
+        const auraGlow159=glowSprite159(0xff5f7e,2.6,.5); auraGlow159.position.y=1.0; auraGlow159.name="kingAuraGlow159"; g.add(auraGlow159);
       }
       g.userData.ctl83=ctl131; g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
       g.userData.baseScale117=opt134?.bossProfile150?opt134.bossProfile150.scale:(opt134?.king134?BEAST_KING134.scale:1); g.userData.spawn117=Date.now();
@@ -2398,6 +2441,9 @@ function wildCapture108(how,note143=""){ const kind=HELPER_KINDS101[Math.floor(M
   const name=personNow132.name;
   st.helpers101.push({name,kind:kind.kind,lv:1,xp:0}); save94();
   const doneMsg=`🤝${how}成功！${personNow132.who}（${kind.label}）認你做主人 ${personNow132.line} ${STORY117.helper[kind.kind]||""} 而家${st.helpers101.length}個幫手${note143} · ${advXp(15,"神秘人物認主")}`;
+  if(wild104.beastMesh&&wild104.scene){ const rp159=wild104.beastMesh.position.clone(); rp159.y+=1.3;
+    burst159(wild104.scene,rp159,0xffd76a,26); burst159(wild104.scene,rp159,0x7effc6,16); }
+  window.AenoMiniFX?.successFlash();
   wildClearBeast105(); questAdvanceLive123(how==="招攬"?"personRecruit":"personCapture",doneMsg); }
 function wildRecruit108(){
   if(wild104.beast?.kind!=="mystery"){
@@ -2869,7 +2915,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   <div id="wildJoy104" style="position:fixed;left:80px;bottom:calc(152px + env(safe-area-inset-bottom,0px));z-index:72;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.16);border:2.5px solid rgba(255,255,255,.65);touch-action:none"><div id="wildKnob104" style="position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.72);transform:translate(-50%,-50%)"></div></div>
   <div id="wildActions112" style="position:fixed;right:10px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:73;display:grid;grid-template-columns:120px 120px;gap:8px">
   <button id="wildActShoot112">🔫開槍</button><button id="wildActCapture112">🤝捕捉</button>
-  <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button></div>
+  <button id="wildActRecruit112">🍖招攬</button><button id="wildActHome112">🏠返程</button>
+  <button id="wildActFx159" style="grid-column:span 2;min-height:40px">✨特效：${window.AenoMiniFX?window.AenoMiniFX.label():"低"}</button></div>
   <style>#wildActions112 button{background:#b33a3a;color:#fff;border:2px solid #ffd166;border-radius:14px;box-sizing:border-box;width:100%;min-height:52px;font-size:17px;line-height:1.35;font-weight:800;padding:10px 4px;white-space:nowrap;overflow:hidden}#wildActRecruit112{font-size:15px;letter-spacing:-.5px}#wildActions112 button:disabled{opacity:.42;filter:grayscale(.6)}@media (max-height:500px){#wildJoy104{width:96px!important;height:96px!important;left:64px!important;bottom:52px!important}#wildActions112{bottom:36px!important}#wildActions112 button{min-height:44px;padding:6px 4px}}#wildHud104 button{background:#b33a3a;color:#fff;border:1px solid #ffd166;border-radius:10px;padding:10px 14px;margin:4px;min-height:46px;font-size:clamp(16px,4.5vw,19px);line-height:1.4;font-weight:800}</style>`;
   document.body.appendChild(wrap); // 搖桿移向中間(left:80px,bottom:152px)，避開底掣同側邊
   const softGl137=isSoftwareGl141(); // v141軟件降級：關影/pixel1，唔換走天空水面
@@ -3121,6 +3168,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const act112=(id,fn)=>{const e=wrap.querySelector(id);if(e)e.onpointerdown=ev=>{ev.preventDefault();fn();};};
   act112("#wildActShoot112",wildShoot104); act112("#wildActCapture112",wildCaptureBtn112);
   act112("#wildActRecruit112",wildRecruit108); act112("#wildActHome112",wildReturn104);
+  act112("#wildActFx159",()=>{ window.AenoMiniFX?.cycle(); const b=document.getElementById("wildActFx159"); if(b) b.textContent="✨特效："+(window.AenoMiniFX?window.AenoMiniFX.label():"低"); });
   wild104.keyHandler=e=>{ wild104.keys[e.code]=e.type==="keydown";
     if(e.type==="keydown"&&e.code==="Space"){e.preventDefault();wildShoot104();}
     if(e.type==="keydown"&&e.code==="KeyE")wildCaptureBtn112(); };
@@ -3288,7 +3336,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         const sd=Math.hypot(hero.position.x-sw.x,hero.position.z-sw.z);
         if(sd<=sw.radius){
           adv.hp=Math.max(1,adv.hp-sw.dmg); st.advHp101=Math.round(adv.hp); save94();
-          heroPose117("hurt",320);
+          heroPose117("hurt",320); window.AenoMiniFX?.hurtFlash();
           wildFloatText149(wrap,camera,hero.position.clone().add(new THREE.Vector3(0,2.2,0)),`震盪波 -${sw.dmg}`,"#ff5566");
           wild104.msg=`💥中咗震盪波 -${sw.dmg}血！`;
           if(woundReturn101(adv.hp,100)){
@@ -3324,7 +3372,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
         if(woundReturn101(adv.hp,100)){ const healers=st.helpers101.filter(h=>h.kind==="healer").length;
           recoverMem115=null; st.recoverUntil101=0; st.recoverStart115=0; st.recoverFrom115=0; advRecoverBegin115();
           wild104.msg="🩹跌到10%血自動回城，要100%復原"; wildClearBeast105(); wildHud104(); wildReturn104(); return; }
-        heroPose117("hurt",260); wild104.msg=`${wild104.beast.label}咬你-${netDmg}血${heal?`（藥師減傷-${heal}）`:""}，開槍還擊！`; wildHud104(); }
+        heroPose117("hurt",260); window.AenoMiniFX?.hurtFlash(); wild104.msg=`${wild104.beast.label}咬你-${netDmg}血${heal?`（藥師減傷-${heal}）`:""}，開槍還擊！`; wildHud104(); }
       // v149 幫手自動瞄準射擊 + 藥師主動治療光環
       const nowMs149=Date.now();
       for(let hi=0;hi<helpers.length;hi++){
@@ -3381,6 +3429,10 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       sun.position.set(hero.position.x+SUN_DIR.x*34,SUN_DIR.y*34+8,hero.position.z-4+SUN_DIR.z*34);
     }
     (wild104.waves113||[]).forEach((w,i)=>{w.position.x+=Math.sin(now/900+i)*0.008; w.scale.setScalar(1+Math.sin(now/700+i*1.3)*0.08);});
+    { const aura159=wild104.beastMesh?.getObjectByName?.("kingAura159"), ag159=wild104.beastMesh?.getObjectByName?.("kingAuraGlow159");
+      const on159=window.AenoMiniFX?.tier()!=="off";
+      if(aura159){ aura159.visible=on159; const p159=1+Math.sin(now/240)*.14; aura159.scale.set(p159,p159,1); aura159.material.opacity=.55+Math.sin(now/240)*.25; }
+      if(ag159){ ag159.visible=on159; ag159.material.opacity=.38+Math.sin(now/300)*.16; } }
     renderer.render(scene,camera); };
   const loop=now=>{ if(!wild104.open) return; wild104.raf=requestAnimationFrame(loop);
     if(wild104.frozen148){ last=now; return; }

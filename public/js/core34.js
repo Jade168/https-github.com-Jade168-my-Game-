@@ -3127,7 +3127,7 @@ function buildAnimal78(role,hue,stage156=1){ const st=ANIMAL_STYLE78[role]||ANIM
     label.scale.set(3.6,0.78,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
   const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:th.ring,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.14); // v141真影後假AO減淡
-  g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83}; return g; }
+  g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83,ring159:ring82,role159:role}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
   let seed=78; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
@@ -3237,6 +3237,7 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
   wrap.innerHTML=`<canvas id="arenaCv63"></canvas><div id="arenaFx78"></div>
     <div id="arenaHud63"><span id="arenaInfo63"></span>
       <span id="arenaDir96" style="position:absolute;left:50%;top:68px;transform:translateX(-50%);background:rgba(10,16,36,.84);color:#ffd166;border:1.5px solid #ffd166;border-radius:12px;padding:5px 12px;font-size:16.5px;font-weight:800;pointer-events:none"></span><span id="arenaHudBtns78"><button id="arenaAuto63" title="自動走位（材料同AENO微諾減半）">🤖</button>
+      <button id="arenaFx159" title="小遊戲特效分檔">✨${window.AenoMiniFX?window.AenoMiniFX.label():"低"}</button>
       <button id="arenaQuit63">離開</button></span></div>
     <div id="arenaBar78"><div id="arenaHp78"></div><div id="arenaXp78"></div></div>
     <div id="arenaJoy63"><div id="arenaKnob63"></div></div>
@@ -3293,6 +3294,7 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
   wrap.querySelector("#arenaNova78").onclick=()=>castNova78();
   wrap.querySelector("#arenaShield78").onclick=()=>castShield78();
   wrap.querySelector("#arenaQuit63").onclick=()=>endArena63(false,"quit");
+  wrap.querySelector("#arenaFx159").onclick=e=>{ window.AenoMiniFX?.cycle(); e.currentTarget.textContent="✨"+(window.AenoMiniFX?window.AenoMiniFX.label():"低"); };
   const joy=wrap.querySelector("#arenaJoy63"), knob=wrap.querySelector("#arenaKnob63");
   const joyMove=e=>{ if(arena.joy.id!==e.pointerId) return; const r=joy.getBoundingClientRect();
     let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
@@ -3328,6 +3330,7 @@ function castShield78(){ if(!arena||arena.paused||!arena.unlockShield) return; c
   burst78(arena.hero.x,arena.hero.y,0x7ef0ff,22,260);
   fxText78(arena.hero.x,arena.hero.y-80,"🔷護盾+45","#7ef0ff",22); }
 function burst78(x,y,color,n=12,spd=260){ if(!arena) return;
+  n=window.AenoMiniFX?window.AenoMiniFX.particleCount(n):Math.ceil(n/2); // v159特效分檔:關0/低半/高全
   for(let i=0;i<n&&arena.particles.length<240;i++){ const a=Math.random()*Math.PI*2,v=spd*(0.35+Math.random()*0.85);
     arena.particles.push({x,y,z:0.8+Math.random()*0.9,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:1.6+Math.random()*2.6,
       t:performance.now(),life:420+Math.random()*320,color}); } }
@@ -3393,9 +3396,15 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
     const mesh=new THREE.Group();
     const core=new THREE.Mesh(new THREE.SphereGeometry(w.id==="heavy"?0.2:0.13,10,8),
       new THREE.MeshBasicMaterial({color:col})); mesh.add(core);
-    const trail=new THREE.Mesh(new THREE.BoxGeometry(1.15,0.07,0.07),
-      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.55}));
-    trail.position.x=-0.62; mesh.add(trail); mesh.rotation.y=-ang;
+    const fxTier159=window.AenoMiniFX?window.AenoMiniFX.tier():"low";
+    const trailLen159=fxTier159==="off"?0.5:fxTier159==="high"?2.1:1.4;
+    const trail=new THREE.Mesh(new THREE.BoxGeometry(trailLen159,0.07,0.07),
+      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:fxTier159==="off"?0.3:0.6}));
+    trail.position.x=-(trailLen159/2+0.05); trail.name="bulletTrail159"; mesh.add(trail);
+    if(fxTier159!=="off"){ const trail2=new THREE.Mesh(new THREE.BoxGeometry(trailLen159*0.65,0.16,0.16),
+      new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.18,depthWrite:false}));
+      trail2.position.x=-(trailLen159*0.32+0.05); mesh.add(trail2); }
+    mesh.rotation.y=-ang;
     arena.view.scene.add(mesh);
     arena.bullets.push({x:h.x+Math.cos(ang)*30,y:h.y+Math.sin(ang)*30,
       vx:Math.cos(ang)*w.spd*arena.bulletSpdMul,vy:Math.sin(ang)*w.spd*arena.bulletSpdMul,
@@ -3404,7 +3413,8 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
       splash:w.splash+arena.splashBonus+(arena.evolved.shotBurst&&w.id==="shotgun"?70:0),
       weapon:w.id,life:range/(w.spd*arena.bulletSpdMul),hit:new Set(),mesh});
     arena.shots++; }
-  burst78(h.x+Math.cos(h.face)*36,h.y+Math.sin(h.face)*36,0xffe9a8,2,120); }
+  burst78(h.x+Math.cos(h.face)*36,h.y+Math.sin(h.face)*36,0xffe9a8,7,170);
+  burst78(h.x+Math.cos(h.face)*42,h.y+Math.sin(h.face)*42,0xffb020,4,110); }
 function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=false;
   if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.45;
   const critCh=(weapon==="sniper"?0.35:0.08)+arena.critBonus;
@@ -3426,6 +3436,9 @@ function arenaDamage63(a,dmg,weapon,now){ if(a.dead) return; let mul=1,crit=fals
     arena.combo=(now-arena.comboAt<3000)?arena.combo+1:1; arena.comboAt=now;
     arena.hitStopUntil=now+(crit||a.role==="king"||a.role==="elite"?60:38);
     burst78(a.x,a.y,a.role==="king"?0xff5f7e:crit?0xffd76a:0x46e6a0,a.role==="king"?46:16,340);
+    burst78(a.x,a.y,0xffb35c,a.role==="king"?34:a.role==="elite"?20:9,460);
+    burst78(a.x,a.y,0xffffff,a.role==="king"?18:6,240);
+    if(a.role==="king"||a.role==="elite") arena.shake=Math.max(arena.shake,a.role==="king"?13:7);
     if(arena.lifesteal) arena.hero.hp=Math.min(arena.hero.maxhp,arena.hero.hp+arena.lifesteal);
     if(arena.combo>=5) fxText78(arena.hero.x,arena.hero.y-84,`🔥${arena.combo}連擊`,"#ffd76a",22);
     try{ const AC=window.__aenoAC69||(window.__aenoAC69=new (window.AudioContext||window.webkitAudioContext)());
@@ -3818,7 +3831,7 @@ function hurtHero78(rawDmg,now){ const h=arena.hero;
   if(arena.novice99&&arena.elapsed<60&&h.hp-dmg<1){ dmg=Math.max(0,Math.ceil(h.hp)-1); // v99新手保護60秒:血唔跌穿1,唔死;獎勵封頂不變唔刷
     if(dmg<=0){ fxText78(h.x,h.y-48,"🛡️新手保護","#7ef0ff",17); return; } }
   h.hp-=dmg; arena.heroFlashUntil=now+170; arena.invulnUntil=Math.max(arena.invulnUntil||0,now+450); arena.shake=Math.max(arena.shake,7);
-  fxText78(h.x,h.y-48,"-"+dmg,"#ff8fa3",18); burst78(h.x,h.y,0xff5f7e,8,220);
+  fxText78(h.x,h.y-48,"-"+dmg,"#ff8fa3",18); burst78(h.x,h.y,0xff5f7e,8,220); window.AenoMiniFX?.hurtFlash();
   if(navigator.vibrate) navigator.vibrate(28); }
 const _v78=new THREE.Vector3();
 function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
@@ -3860,6 +3873,10 @@ function renderArena78(now,dt){ const view=arena.view,h=arena.hero;
     a.obj.userData.bodyMat.emissive?.setHex(flash?0xaa2233:0x000000);
     a.obj.scale.setScalar(a.obj.userData.baseScale*(flash?1.07:1));
     const bar=a.obj.userData.bar; bar.quaternion.copy(view.camera.quaternion);
+    { const ring159=a.obj.userData.ring159;
+      if(ring159&&(a.role==="king"||a.role==="elite")){ const on159=window.AenoMiniFX?.tier()!=="off";
+        ring159.visible=on159; const p159=(a.role==="king"?1.55:1.25)+Math.sin(now/230)*.18;
+        ring159.scale.set(p159,p159,1); ring159.material.opacity=.55+Math.sin(now/230)*.3; } }
     const fg=a.obj.userData.fg, ratio=Math.max(0,a.hp/a.maxhp);
     fg.scale.x=Math.max(0.01,ratio); fg.position.x=-0.72*(1-ratio);
     bar.visible=ratio<0.999||a.role==="king"||a.role==="elite";
