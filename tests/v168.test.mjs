@@ -7,11 +7,11 @@ const css = fs.readFileSync("style.css", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
 
-test("v168 buildTag and SW rev bumped", () => {
-  assert.match(index, />v168</);
-  assert.match(index, /core34\.js\?v=168/);
-  assert.match(index, /style\.css\?v=168/);
-  assert.match(sw, /SW_REV = "v168-20270101"/);
+test("v168 buildTag and SW rev at least v168", () => {
+  assert.match(index, />v(?:16[89]|1[7-9]\d|[2-9]\d\d)</);
+  assert.match(index, /core34\.js\?v=(?:16[89]|1[7-9]\d|[2-9]\d\d)/);
+  assert.match(index, /style\.css\?v=(?:16[89]|1[7-9]\d|[2-9]\d\d)/);
+  assert.match(sw, /SW_REV = "v(?:16[89]|1[7-9]\d|[2-9]\d\d)-/);
 });
 
 test("v168 HUD fix and larger central beacon", () => {

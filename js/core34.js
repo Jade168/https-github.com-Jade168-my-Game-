@@ -306,7 +306,11 @@ const GAME_DAYS_PER_REAL_MIN=10*365/1440; // 2.535
 const gameDaysOf=realMins=>realMins*GAME_DAYS_PER_REAL_MIN;
 const gameTimeText62=realMins=>{ const d=gameDaysOf(realMins); return d>=365?`約${Math.round(d/365).toLocaleString("en-US")}遊戲年`:`約${Math.round(d)}遊戲日`; };
 // 倉容跟人口走：每人250單位存糧存料（約夠全體食/用一段遊戲時間），倉庫等級再放大；舊式1000係4人份，人口上200倉容自動上50000，唔再爆倉假象
-const cap=()=>{ const wl=effLv75("warehouse"); return Math.round(Math.max(1000,250*(S.workers||4))*(1+wl)*Math.pow(1.06,Math.max(0,wl-20))); }; // v75 倉容按每座倉庫等級合計，新倉Lv1唔繼承舊倉等級
+const cap=()=>{ const wl=effLv75("warehouse"), top=maxLv75("warehouse"), base=Math.max(1000,250*(S.workers||4));
+  const oldCap=base*(1+wl)*Math.pow(1.06,Math.max(0,wl-20));
+  const lvEff=Math.max(wl,top); // v170 單倉向高空擴容：用最高單倉真實等級計，1間升到Lv10勁過亂起4間（舊存檔只升唔跌）
+  const vertCap=base*(1+lvEff)*Math.pow(1.18,Math.min(Math.max(0,lvEff-1),19))*Math.pow(1.08,Math.max(0,lvEff-20));
+  return Math.round(Math.max(oldCap,vertCap)); }; // v75/v170 倉容隨單倉向高空大幅增加
 // v53 拆Lv52倉容死結：Lv≤20同舊式一樣，之後倉容1.06倍/級快過升級成本1.10倍嘅底數增長起點，
 // Lv52倉容約34萬>升級成本約5.7萬，Lv100倉容約1060萬>成本約554萬，唔再死結。
 function claimOverflow(silent){ let got=0; if(!S.overflow) return 0;
@@ -402,9 +406,9 @@ function processGoods67(mins){ // v67 加工鏈食過剩原料：只加工貼近
     const excess=Math.max(0,(S.res[raw]||0)+(S.overflow?.[raw]||0)-c*0.55);
     if(excess<=0) continue;
     const rawUse=Math.min(excess, c*0.35, mins*(6+3*Math.sqrt(builtCount(bld)))*labor*(gk==="plank"?sawProcessMul166():1)); // v166鋸木相鄰加工加速 // 每分鐘加工量有限，離線一次最多食倉容35%
-    if(rawUse<3) continue;
+    if(rawUse<=0) continue; // v169 修：舊 rawUse<3 會跳過晒在線每秒tick（0.1~0.3<3），搞到在線完全唔自動加工
     let left=rawUse; const fromRes=Math.min(left,S.res[raw]||0); S.res[raw]-=fromRes; left-=fromRes;
-    if(left>0&&S.overflow?.[raw]) S.overflow[raw]=Math.max(0,S.overflow[raw]-left);
+    if(left>0&&S.overflow?.[raw]){ S.overflow[raw]=Math.max(0,S.overflow[raw]-left); if(S.overflow[raw]<=0.001) delete S.overflow[raw]; }
     S.goods[gk]+=rawUse/3; } } // 3原料→1加工品
 function produce(mins){ claimOverflow(true); const r=rates(), c=cap(); processGoods67(mins);
   { const a=S.workerAlloc||{}; // v60 工人採集物種材料：採石出燧石黏土石英、農作出種子纖維、採礦出銅礦
@@ -499,7 +503,9 @@ function claimEraGift168(){
     if(g.era>eraIdx||m.claimed[g.era]) continue;
     m.claimed[g.era]=Date.now(); got++;
     for(const k of ["wood","stone","iron","food","gold"]) if(g[k]){
-      const lim=k==="gold"?999999:cap(); S.res[k]=Math.min(lim,(S.res[k]||0)+g[k]);
+      const c169=cap(), lim=k==="gold"?999999:c169, raw=(S.res[k]||0)+g[k];
+      if(raw>lim){ S.overflow[k]=Math.min(Math.max(S.overflow[k]||0,c169*0.5),(S.overflow[k]||0)+(raw-lim)); }
+      S.res[k]=Math.min(lim,raw);
       sum[k]=(sum[k]||0)+g[k];
     }
   }
@@ -640,9 +646,9 @@ function assistantResearch(){
     return `助手開始研究 ${t.icon}${t.name}（${researchDurText88(secs)}，解鎖${t.unlock}）`; }
   return null;
 }
-function assistantUpgrade(){ // v71 有目標升級：市集/生產/研究所優先，倉庫唔再胡亂升燒金；助手封頂Lv12，玩家手動無限升級照舊
-  const pri={market:100,factory:95,lab:90,farm:80,lumber:75,quarry:75,ironmine:75,sawmill:70,house:60,barracks:50,watchtower:45,arsenal:45,wall:40};
-  const cands=BUILDINGS.filter(b=>pri[b.id]&&buildingUnlocked(b)&&lowestInst75(b.id)&&!upgrading88(lowestInst75(b.id))&&instLv75(lowestInst75(b.id))<12)
+function assistantUpgrade(){ // v170 集中向高空升級（加入倉庫、封頂提到Lv20），減少亂起重複建築佔地
+  const pri={market:100,factory:95,lab:90,farm:80,lumber:75,quarry:75,ironmine:75,sawmill:70,warehouse:68,house:62,barracks:50,watchtower:45,arsenal:45,wall:40};
+  const cands=BUILDINGS.filter(b=>pri[b.id]&&buildingUnlocked(b)&&lowestInst75(b.id)&&!upgrading88(lowestInst75(b.id))&&instLv75(lowestInst75(b.id))<20)
     .map(b=>({b,pl:lowestInst75(b.id),c:costOf(b,instLv75(lowestInst75(b.id)))}))
     .filter(x=>canAfford(x.c)&&reserveOk(x.c)&&(x.c.gold||0)<=Math.max(60,S.res.gold*0.2))
     .sort((a,b2)=>(pri[b2.b.id]-instLv75(b2.pl)*4)-(pri[a.b.id]-instLv75(a.pl)*4));
@@ -691,16 +697,17 @@ function assistantSellSurplus66(){ // v71 爆倉先加工/賣換金，唔係升�
 // 後台計最需要乜就起乜、冇乜先升乜、人手缺乜分配去做、建築均勻建。
 // 舊邏輯每種最多1座（maxPlaced預設1），起齊就永遠升級，工廠11級就係咁嚟。
 function desiredCounts75(){ const w=S.workers||4, era=ERAS.indexOf(currentEra());
-  const core=Math.min(4,1+Math.floor(w/14)); // 人口大先生產建築加座，唔一開始亂起
+  // v170 向高空發展原則：同類主力起1座集中升級，留空地畀日後中後期新建築（例如建築公司）；已建舊建築絕不刪除
+  const core=w>=60?2:1;
   const stock=k=>(S.res[k]||0)+(S.overflow?.[k]||0), c=cap();
   return {
-    farm:core+(rates().food<0?1:0), lumber:core, quarry:core,
-    ironmine:hasTech("bronze")?Math.min(3,1+Math.floor(w/20)):0,
-    market:1+Math.floor(w/24), factory:buildingUnlocked(BUILDINGS.find(b=>b.id==="factory"))?1+Math.floor(w/28):0,
-    sawmill:stock("wood")>c*0.55||era>=5?1:0, // 木爆倉先加工，唔盲目起
-    warehouse:1+(Object.values(S.overflow||{}).reduce((a,b)=>a+b,0)>c*0.3?1:0),
-    lab:1+(w>=40?1:0), house:S.workers>=popCap47()?Math.min(8,builtCount("house")+1):builtCount("house"),
-    wall:hasTech("masonry")?Math.min(4,1+Math.floor(w/30)):0,
+    farm:core, lumber:core, quarry:core,
+    ironmine:hasTech("bronze")?1:0,
+    market:1, factory:buildingUnlocked(BUILDINGS.find(b=>b.id==="factory"))?1:0,
+    sawmill:stock("wood")>c*0.55||era>=5?1:0,
+    warehouse:1, // v170 單倉向高空大幅擴容，唔再起第2/3間分倉佔地
+    lab:1, house:S.workers>=popCap47()?Math.min(2,Math.max(builtCount("house"),1)+1):builtCount("house"),
+    wall:hasTech("masonry")?Math.min(2,1+Math.floor(w/50)):0,
     barracks:hasTech("masonry")?1:0, watchtower:hasTech("masonry")?1:0,
     arsenal:hasTech("bronze")?1:0 };
 }
@@ -876,8 +883,9 @@ function setAssistantMode(m){ const label=(ASSIST_MODES.find(x=>x[0]===m)||[])[1
   assistLog(m==="stop"?`助手停建造/升級（收集照舊；工作單保留已用${o2?Math.floor(o2.spent||0):0}/${o2?o2.budget:900}，再開唔重置）`
     :`主人工作單：${label}，預算${o2.budget}已用${Math.floor(o2.spent||0)}，到期${new Date(o2.expiresAt).toLocaleString()}，保留底線；收集永遠自動唔使單`);
   toast34(`🐾 工作單：${label}${o2?`（已用${Math.floor(o2.spent||0)}/${o2.budget}）`:""}`);
-  // 即時更新模式掣高亮，唔等面板重建
+  // 即時更新模式掣高亮（領地面板＋講嘢指揮對話框同步），唔等面板重建
   document.querySelectorAll("[data-amode]").forEach(el=>el.classList.toggle("on",el.dataset.amode===m));
+  refreshVoiceAssist170();
   render(); }
 
 // ---------- v35 真建造：揀建築 → 撳地面放位 → 3D 即刻起 ----------
@@ -916,7 +924,10 @@ function makeBuildingMesh(type,lv,forGhost83=false){
   bx(g,plat,0.1,0.34,cat82,0,0.29,plat/2-0.17); bx(g,0.34,0.1,plat,cat82,plat/2-0.17,0.29,0); // v82 地面分區邊線+功能色，屋頂/簷口同色系辨識
   if(type==="house"){ // v61 屋縮細佔地、向高樓發展：茅屋1層→摩天16層，底盤細、向上要人口
     const tier=houseTier61(lv||2), floors=tier[3], fh=floors<=2?1.35:0.92, W=floors<=2?1.9:1.65;
-    if(floors<=3&&bob83("cottage",2.9)){ /* v83 低層屋用Bob小屋，高樓保留向高發展外觀 */ }
+    if(floors<=3&&bob83("cottage",2.9)){
+      const sk169=activeEraSkin168();
+      if(sk169.roof){ bx(g,plat+0.08,0.09,plat+0.08,sk169.roof,0,0.28,0); } /* v169 時代皮膚亦會上到Bob小屋底框，主畫面一眼見變化 */
+    }
     else {
     const wallC=[0xfff1d6,0xf3d9ae,0xd8cfc0,0xc9d6e8,0xaebfd8,0x8fa8c8][HOUSE_TIERS61.indexOf(tier)]||0xfff1d6;
     for(let f=0;f<floors;f++){ bx(g,W,fh,W*0.92,wallC,0,0.24+fh/2+f*fh,0);
@@ -976,12 +987,56 @@ function makeBuildingMesh(type,lv,forGhost83=false){
   else if(type==="sawmill"){ bx(g,2.8,1.5,2.2,0xb08954,0,0.95,0); cone(g,2.2,0.9,0x6b4a2f,0,2.15,0);
     const blade=cyl(g,0.75,0.75,0.08,0xd7dde8,1.15,1.0,0.9,24); blade.rotation.x=Math.PI/2;
     for(let i=0;i<3;i++){ const log=cyl(g,0.24,0.24,1.6,0x8a5a3b,-1.15,0.38+i*0.4,0.85,9); log.rotation.z=Math.PI/2; } }
-  // v162 換皮檔：Lv4進階（功能色簷邊）→Lv8整齊（加一層簷＋燈）→Lv12高樓（金邊＋旗），升級睇得見
-  if((lv||1)>=4){ bx(g,plat+0.15,0.14,plat+0.15,cat82,0,0.42,0); }
-  if((lv||1)>=8){ bx(g,plat*0.72,0.5,plat*0.72,0xfff1d6,0,3.05,0); const lamp162=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),new THREE.MeshBasicMaterial({color:0xffd76a})); lamp162.position.set(plat*0.36,3.3,plat*0.36); g.add(lamp162); }
-  if((lv||1)>=12){ bx(g,plat+0.3,0.12,plat+0.3,0xf2c94c,0,3.38,0); bx(g,0.08,1.1,0.08,0x7a4a2b,0,3.95,0); bx(g,0.75,0.42,0.05,cat82,0.4,4.25,0); }
+  // v169 修浮空白色方板：舊v162喺y=3.05硬加一塊大白方塊懸空冚住屋頂/農田；改為貼地角柱＋暖燈＋金邊旗杆（唔浮空）
+  if((lv||1)>=4){ bx(g,plat+0.12,0.08,plat+0.12,cat82,0,0.25,0); }
+  if((lv||1)>=8){
+    const lpX=plat*0.44, lpZ=plat*0.44;
+    bx(g,0.12,1.25,0.12,0x3f4754,lpX,0.86,lpZ);
+    const lamp162=new THREE.Mesh(new THREE.SphereGeometry(0.18,12,10),new THREE.MeshBasicMaterial({color:0xffd76a}));
+    lamp162.position.set(lpX,1.56,lpZ); g.add(lamp162);
+  }
+  if((lv||1)>=12){
+    bx(g,plat+0.24,0.06,plat+0.24,0xf2c94c,0,0.3,0);
+    const fpX=-plat*0.44, fpZ=plat*0.44;
+    bx(g,0.09,1.85,0.09,0x7a4a2b,fpX,1.16,fpZ);
+    bx(g,0.72,0.4,0.05,activeEraSkin168().roof||cat82,fpX+0.36,1.88,fpZ);
+  }
+  // v170 全建築向高空發展：除咗房屋變高樓，其餘建築每升3級喺貼地角落／中後位長高一層（零懸空、唔遮農田作物）
+  const extra170=type!=="house"?Math.min(4,Math.floor((Math.max(1,lv||1)-1)/3)):0;
+  let towerTop170=0;
+  if(extra170>0){
+    const skRoof170=activeEraSkin168().roof||cat82;
+    if(type==="farm"){
+      // 農田唔遮小麥南瓜，喺後角起一座貼地穀倉高塔，越高代表等級越高
+      const sH=1.45+extra170*0.62, sx=-plat*0.34, sz=-plat*0.34;
+      cyl(g,0.46,0.52,sH,0xe8dcc2,sx,0.24+sH/2,sz,10);
+      cone(g,0.54,0.48,skRoof170,sx,0.24+sH+0.24,sz,10);
+      towerTop170=0.24+sH+0.48;
+    } else if(type==="wall"){
+      const wH=2.1+extra170*0.48;
+      bx(g,0.88,wH,0.92,0x7e8a9c,0,0.24+wH/2,0);
+      cone(g,0.68,0.55,skRoof170,0,0.24+wH+0.27,0);
+      towerTop170=0.24+wH+0.55;
+    } else {
+      // 倉庫／工廠／研究所／市集／兵營／鋸木等：貼地後角塔柱由地面0.24一路疊上去，每層有窗＋腰線
+      const tx=type==="warehouse"?0:-plat*0.24, tz=type==="warehouse"?-plat*0.18:-plat*0.24;
+      const baseW=type==="warehouse"?1.28:1.05, fh=0.72, startH=type==="warehouse"?1.55:1.45;
+      bx(g,baseW,startH,baseW*0.92,type==="warehouse"?0xcfa063:0xd9dee8,tx,0.24+startH/2,tz);
+      let yCur=0.24+startH;
+      for(let i=0;i<extra170;i++){
+        const fw=baseW*Math.pow(0.88,i+1);
+        bx(g,fw+0.12,0.08,fw*0.92+0.12,skRoof170,tx,yCur+0.04,tz);
+        bx(g,fw,fh,fw*0.92,i%2?0xd7e1ee:0xfff1d6,tx,yCur+0.08+fh/2,tz);
+        bx(g,0.26,0.3,0.06,0xffdf8e,tx,yCur+0.08+fh/2,tz+fw*0.46+0.03);
+        yCur+=0.08+fh;
+      }
+      cone(g,baseW*Math.pow(0.88,extra170)*0.68,0.55,skRoof170,tx,yCur+0.27,tz);
+      towerTop170=yCur+0.55;
+    }
+  }
   const b=BUILDINGS.find(x=>x.id===type);
-  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68"; lab.position.y=bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6; g.add(lab);
+  const lab=labelSprite(`${b.icon} ${b.name} Lv.${lv}`); lab.name="bLabel68";
+  lab.position.y=Math.max(bobH83?bobH83+0.45:type==="wall"||type==="factory"?3.0:type==="watchtower"?4.6:2.6, towerTop170?towerTop170+0.48:0); g.add(lab);
   // v87 清走浮動橙色光球：舊v55 DNA光球浮喺屋頂半空，同場景風格唔夾。
   // 變異色相仍然喺屋頂色/助手面板顯示，唔再用浮空圓點標記。
   const k=0.5*(1+Math.min(0.25,(lv-1)*0.02)); g.scale.setScalar(k); g.userData.baseScale=k; // v74 Peter真機：建築冇縮小主角好細。模型真縮至約五成（平台3.4→1.7闊，喺4單位格入面有空位），高樓靠層數向上唔靠底盤大
@@ -1284,7 +1339,9 @@ function claimHouseStory168(lv){
   const s=HOUSE_STORIES168.find(x=>x.lv===lv);
   if(!s||st.claimed[lv]||st.maxHouseLv<lv){ toast34("📖 仲未解鎖呢段居民故事"); return false; }
   st.claimed[lv]=Date.now();
-  for(const k in s.reward){ const lim=k==="gold"?999999:cap(); S.res[k]=Math.min(lim,(S.res[k]||0)+s.reward[k]); }
+  for(const k in s.reward){ const c169=cap(), lim=k==="gold"?999999:c169, raw=(S.res[k]||0)+s.reward[k];
+    if(raw>lim){ S.overflow[k]=Math.min(Math.max(S.overflow[k]||0,c169*0.5),(S.overflow[k]||0)+(raw-lim)); }
+    S.res[k]=Math.min(lim,raw); }
   save(); render(); renderList72();
   toast34(`📖 故事「${s.title}」：${s.text}（謝禮 ${costText(s.reward)}）`); flyReward57(`📖 ${s.title}`); return true;
 }
@@ -2133,9 +2190,29 @@ function nextReady47(){ const items=[];
   for(const i in S.robots.missions) items.push(["🤖機器人回報",S.robots.missions[i].doneAt]);
   items.push(["🐺獸潮周期",S.tideNextAt||0]);
   return items.filter(([,t])=>t>Date.now()).sort((a,b)=>a[1]-b[1])[0]||null; }
+function claimableOverflow169(){
+  if(!S.overflow) return false;
+  const c=cap();
+  return Object.entries(S.overflow).some(([k,v])=>{
+    if((+v||0)<1) return false;
+    const lim=k==="gold"?999999:c;
+    return Math.floor(Math.min(Math.max(0,lim-(S.res[k]||0)),+v||0))>=1;
+  });
+}
+function listBadge169(){
+  let n=0;
+  try{
+    const em=eraMilestoneEnsure168(), eraIdx=Math.max(0,ERAS.indexOf(currentEra()));
+    n+=ERA_GIFTS168.filter(g=>g.era<=eraIdx&&!em.claimed[g.era]).length;
+    const ss=storiesEnsure168(); syncHouseStories168();
+    n+=HOUSE_STORIES168.filter(x=>ss.maxHouseLv>=x.lv&&!ss.claimed[x.lv]).length;
+    const o=order162(); if(!o.claimed&&(S.goods[o.good]||0)>=o.need) n++;
+  }catch(e){}
+  return n;
+}
 function pendingClaims73(){ let n=0; const items=[];
   try{
-    if(Object.values(S.overflow||{}).some(v=>v>=1)){ n++; items.push("滿倉溢出"); }
+    if(claimableOverflow169()){ n++; items.push("滿倉溢出"); }
     if(questReady47()){ n++; items.push("新手任務獎勵"); }
     const d=dailyEnsure57();
     for(const id of d.ids){ const q=DAILY57.find(x=>x.id===id);
@@ -2500,6 +2577,8 @@ function refreshTaskRes68(){ if(!S) return; refreshMainBar68();
   const ov=overflow162(), nearFull=["wood","stone","food","iron"].filter(k=>(S.res[k]||0)>=cap()*0.95);
   if(ov.length||nearFull.length){ ovb.style.display=""; ovb.textContent=`📦 ${ov.length?"爆倉溢出":"就快爆倉"}，撳入交訂單／一鍵加工 ›`; }
   else ovb.style.display="none";
+  const mbList=document.getElementById("mbList72");
+  if(mbList){ const bn=listBadge169(); mbList.innerHTML=`<span>🏘️</span>清單升級${bn?`<em class="tabBadge169">${bn}</em>`:""}`; }
   refreshClaimBtn73(); } // 主畫面只顯示3樣，其餘入進階
 function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
   const h=document.createElement("div"); h.className="sheet-drag74";
@@ -2528,9 +2607,18 @@ function makeSheetDrag74(el){ if(!el||el.querySelector(".sheet-drag74")) return;
 // 助手有名字（跟星球助手名，預設Lupus），答案即時喺對話框彈出，建築問題同時開清單面板。
 let voiceBox74=null;
 const assistantName74=()=>document.getElementById("assistantName")?.textContent?.trim()||"Lupus";
+function refreshVoiceAssist170(){
+  if(!voiceBox74) return;
+  const bar=voiceBox74.querySelector("#voiceAssist170"); if(!bar) return;
+  const m=assistMode(), o=S?.assistant?.order;
+  const bud=o?`${o.mode==="stop"?"已暫停":"預算"+Math.floor(o.spent||0)+"/"+o.budget}`:"未開單（點下面即開）";
+  const meta=bar.querySelector("#voiceBudget170"); if(meta) meta.textContent=`助手：${(ASSIST_MODES.find(x=>x[0]===m)||[])[1]||m} · ${bud}`;
+  bar.querySelectorAll("[data-amode]").forEach(el=>el.classList.toggle("on",el.dataset.amode===m));
+}
 function voiceSay74(text,speak=true){ if(!voiceBox74) buildVoice74();
   voiceBox74.querySelector("#voiceWho74").textContent="🐺 "+assistantName74();
   voiceBox74.querySelector("#voiceText74").innerHTML=text;
+  refreshVoiceAssist170();
   voiceBox74.classList.add("open");
   const dlg=document.getElementById("assistantDialog");
   if(dlg) dlg.textContent=text.replace(/<[^>]+>/g," ").slice(0,90);
@@ -2612,6 +2700,10 @@ function voiceCmd74(raw,viaVoice){ const txt=String(raw||"").trim(); if(!txt) re
   if(ask(/擴土|擴大|領土/)){ needConfirm("擴土",()=>{ expandTerritory(); voiceSay74(`主人，領土半徑而家${S.territory.r}，半徑內空地全部起得。`); }); return "expand"; }
   if(ask(/招募|請人|加人/)){ needConfirm("招募",()=>{ recruitPop47(); voiceSay74(`主人，而家工人${S.workers}人，上限${popCap47()}。`); }); return "recruit"; }
   if(ask(/一鍵領取|領獎|領取/)){ collectAll47(); voiceSay74("好，未領獎勵一鍵領晒啦。"); return "collect"; }
+  if(ask(/全自動|自動建造|自動起/)){ setAssistantMode("auto"); voiceSay74("好，已開「🤖 全自動」，每20秒自動起新建築／向高空升級，跟住工作單預算行。"); return "assist-auto"; }
+  if(ask(/自動升級|淨升級|只升級/)){ setAssistantMode("upgrade"); voiceSay74("好，已轉「⬆️ 升級」模式，集中向高空升級現有建築。"); return "assist-upgrade"; }
+  if(ask(/只收集|淨收集/)){ setAssistantMode("collect"); voiceSay74("好，已轉「🧺 只收集」模式，只收資源唔使材料起嘢。"); return "assist-collect"; }
+  if(ask(/停建造|暫停建造|唔好起|停自動/)){ setAssistantMode("stop"); voiceSay74("好，助手已暫停建造同升級，收集照舊，預算保留。"); return "assist-stop"; }
   if(ask(/射擊|射擊場/)){ voiceSay74("好，入領地射擊場，邊走邊射練功，獸潮歸獸潮唔撈亂。"); startArena63(); return "arena"; }
   if(ask(/清單/)){ openList72(); voiceSay74("建築清單開咗，已建未起一頁睇晒，面板可以上下拖拉長拉短。"); return "list"; }
   const faq=faqSearch77(txt); if(faq){ voiceSay74("主人，"+faq); return "faq"; }
@@ -2687,7 +2779,10 @@ function buildVoice74(){ if(voiceBox74) return;
     <span><button id="voiceMic75" aria-label="講嘢">🎤</button>
     <button id="voiceType75" aria-label="打字">⌨️</button>
     <button id="voiceClose74" aria-label="收起">✕</button></span></div>
-    <div id="voiceText74">撳🎤直接講，或者撳⌨️打字：例如「有咩建築幾多級」</div>
+    <div id="voiceText74">撳🎤直接講，或者撳⌨️打字：例如「全自動」「升級倉庫」「有咩建築幾多級」</div>
+    <div id="voiceAssist170"><small id="voiceBudget170">助手模式</small>
+      <div class="voice-modes170">${[["auto","🤖全自動"],["build","🏗️建造"],["upgrade","⬆️升級"],["collect","🧺只收集"],["stop","⏸️停建造"]].map(([m,l])=>`<button type="button" data-amode="${m}" class="${assistMode()===m?"on":""}">${l}</button>`).join("")}</div>
+    </div>
     <div class="voice-row74"><input id="voiceInput74" placeholder="打字指揮助手…" autocomplete="off">
     <button id="voiceSend74">講</button></div>`;
   document.body.appendChild(voiceBox74);
@@ -2695,6 +2790,8 @@ function buildVoice74(){ if(voiceBox74) return;
   voiceBox74.querySelector("#voiceMic75").onclick=startVoice75;
   voiceBox74.querySelector("#voiceType75").onclick=()=>{ voiceBox74.classList.toggle("typing75");
     if(voiceBox74.classList.contains("typing75")) voiceBox74.querySelector("#voiceInput74").focus(); };
+  voiceBox74.querySelectorAll("#voiceAssist170 [data-amode]").forEach(el=>el.onclick=()=>{ setAssistantMode(el.dataset.amode); refreshVoiceAssist170(); });
+  refreshVoiceAssist170();
   const send=()=>{ const i=voiceBox74.querySelector("#voiceInput74");
     if(i.value.trim()){ voiceCmd74(i.value); i.value=""; } };
   voiceBox74.querySelector("#voiceSend74").onclick=send;
