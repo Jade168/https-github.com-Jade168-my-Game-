@@ -5,9 +5,9 @@ const core = fs.readFileSync("js/core34.js", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
 test("v171 buildTag and SW rev bumped", () => {
-  assert.match(index, />v171</);
+  assert.match(index, />v17[12]</);
   assert.match(index, /core34\.js\?v=171/);
-  assert.match(sw, /SW_REV = "v171-20270101"/);
+  assert.match(sw, /SW_REV = "v17[12]-/);
 });
 test("v171 beast king taming at 20% with shout then weak point", () => {
   assert.match(core, /function startTame171/);

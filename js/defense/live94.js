@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
 import { leafCardTexture, grassCardTexture, beastFurMaterial, painted } from "../paint.js"; // v125狩獵畫面手繪貼片
 import { makeSkinned83, makeInstanced83, whenModels83, modelReady83 } from "../models83.js";
+import { makeBeast28, makeTree28, preloadBeast28, whenModels28 } from "../models28.js"; // v172八物種/植物成精，失敗跌返舊外觀
 import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { createPlayer } from "../player3d.js";
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, markSharedEnv141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "../env.js"; // v146起伏地形 // v141共用明亮日間環境
@@ -361,6 +362,9 @@ function advMarkers(){ // 城外四個地標：光柱+光圈，玩家遠遠見�
           const kids131=[...g.children]; kids131.forEach(c=>g.remove(c));
           if(addPine131()){ g.userData.model131=true; kids131.forEach(c=>dispose131(c)); }
           else kids131.forEach(c=>g.add(c)); }); } }
+    if(d.id==="forest"){ const addTree28=()=>{ const t28=makeTree28("tree_demon",{h:6.2}); if(!t28) return false;
+        t28.position.set(7.5,0,-6.5); t28.rotation.y=0.6; g.add(t28); return true; };
+      if(!addTree28()) whenModels28(["spirit:tree_demon"],()=>{ if(g.parent) addTree28(); }); } // v172預置樹妖古樹，載唔到唔影響松樹
     g.traverse(o=>{o.castShadow=true;o.receiveShadow=true;}); adv.markers.add(g); }
   sc.scene.add(adv.markers);
 }
@@ -370,9 +374,9 @@ function dispose131(root){ if(!root) return;
   root.traverse(o=>{ if(o.userData?.sharedEnv) return; // v141 flora/env cache唔誤殺，二次入場照用
     if(o.userData?.ctl83) o.userData.ctl83.dispose();
     if(o.isInstancedMesh) o.dispose();
-    if(o.geometry&&!o.geometry.userData.shared83&&!o.geometry.userData.sharedEnv) o.geometry.dispose();
+    if(o.geometry&&!o.geometry.userData.shared83&&!o.geometry.userData.shared28&&!o.geometry.userData.sharedEnv) o.geometry.dispose();
     const ms131=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
-    ms131.forEach(m=>{ if(m&&!m.userData.shared83&&!m.userData.sharedEnv&&m!==OUTLINE112) m.dispose(); }); }); }
+    ms131.forEach(m=>{ if(m&&!m.userData.shared83&&!m.userData.shared28&&!m.userData.sharedEnv&&m!==OUTLINE112) m.dispose(); }); }); }
 function landBeast131(terrain,ctx){ const species131=["forest","mountain","snow","volcano"].includes(terrain)?"wolf":"fox";
   const h131=species131==="wolf"?1.45:1.25;
   const ctl131=makeSkinned83(species131,ctx?{h:h131,ctx}:{h:h131});
@@ -1491,6 +1495,25 @@ function seaBird133(kind,col){
 function advBeastMesh(kind){ // 真3D獸企喺主角面前：走獸/海獸/飛禽唔同形色
   advClearBeast();
   const sc=window.__aenoScene, av=avatar101(); if(!sc||!av) return;
+  { const ctl28=makeBeast28(kind,adv.dest?.id||"forest",{ctx:null}); // v172新物種優先，未載完跌返舊外觀
+    if(ctl28){ const g=new THREE.Group(); g.add(ctl28.object);
+      if(kind==="sea"||kind==="bird"){ beastPlate131(g,kind);
+        const plate28=g.children.find(x28=>x28.isSprite); if(plate28) plate28.position.y=ctl28.plateY; }
+      beastShadow131(g);
+      g.userData.ctl83=ctl28; g.userData.ctl28=ctl28;
+      g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
+      g.userData.baseScale117=1; g.userData.spawn117=Date.now();
+      const a28=av.rotation.y, bx28=av.position.x+Math.sin(a28)*4.2, bz28=av.position.z+Math.cos(a28)*4.2;
+      const w28=sc.getWorld?.(); g.position.set(bx28,(w28?.heightAt?w28.heightAt(bx28,bz28):av.position.y),bz28);
+      g.lookAt(av.position.x,g.position.y,av.position.z);
+      adv.mesh=g; sc.scene.add(g);
+      let last28=performance.now();
+      const tick28=now28=>{ if(adv.mesh!==g) return;
+        ctl28.play(adv.phase==="fight"?"run":"walk");
+        ctl28.update(Math.min(0.05,(now28-last28)/1000)); last28=now28;
+        g.userData.raf131=requestAnimationFrame(tick28); };
+      g.userData.raf131=requestAnimationFrame(tick28);
+      return; } }
   if(kind==="land"){ const ctl131=landBeast131(adv.dest?.id||"forest",null);
     if(ctl131){ const g=new THREE.Group(); g.add(ctl131.object); beastShadow131(g);
       g.userData.ctl83=ctl131; g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
@@ -1607,6 +1630,7 @@ function advStart(destId){ const d=DESTS101.find(x=>x.id===destId); if(!d) retur
     adv.msg=`🩹受傷未100%復原（血${Math.round(adv.hp)}/100），仲要休息約${waitS}秒先可以再出城冒險`;
     advHudRender(); setTimeout(()=>{adv.msg="";advHudRender();},5000); return; }
   adv.dest=d; adv.phase="going"; recordVisit125(d.id); adv.msg=""; window.__aenoAdvOutside103=true; spawnHelpers101(); // v103冒險期間唔自動佔領城外格
+  (d.beastKinds||[]).forEach(k28=>preloadBeast28(k28,d.id)); // v172預載物種模型
   adv.stuckAt=Date.now(); const av=avatar101(); if(av){adv.lastX=av.position.x;adv.lastZ=av.position.z;}
   panel.style.display="none"; advMarkers(); window.__aenoNav74?.cancel();
   adv.msg=deliverMsg110(delivered110)+(st.advCarry101>=CARRY_CAP101?"🎒倉庫同今日池都滿，今次採集唔入負重，打獸/遇人照玩。":"")+"🧭冒險開始：左下搖桿帶主角自己行，跟箭頭去目的地 "+destLine125(d.id); // v107 Peter:玩家帶主角到處去,唔自動導航唔數字面板
@@ -2236,6 +2260,34 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
   const terrain=wild104.node?.terrain||"forest";
   const tint={forest:0x7a5230,mountain:0xb06a35,river:0x3f8f7a,sea:0x3a7bd5,desert:0xc9a15a,volcano:0x3a2f33,snow:0xe8f2ff,grass:0x8a6a3a}[terrain];
   const col=kind==="sea"?0x3a7bd5:kind==="bird"?0x9b59d0:tint;
+  { const king28=!!(opt134?.king134||opt134?.bossProfile150?.type==="boss");
+    const ctl28=makeBeast28(kind,terrain,{ctx:"wild"}); // v172新物種優先，未載完跌返舊外觀
+    if(ctl28){ const g=new THREE.Group(); g.add(ctl28.object);
+      beastPlate131(g,kind,opt134?.king134?"👑獸王":null); beastShadow131(g);
+      if(kind==="land") applyWildStageVar156(g,terrain,ctl28.material);
+      if(opt134?.bossProfile150){
+        g.scale.setScalar(opt134.bossProfile150.scale);
+        if(opt134.bossProfile150.type==="boss") ctl28.material.color.setHex(0xc8cede);
+        else if(opt134.bossProfile150.type==="elite") ctl28.material.color.setHex(0xd4c298);
+      } else if(opt134?.king134){
+        g.scale.setScalar(BEAST_KING134.scale);
+        ctl28.material.color.setHex(0xcfd6e4);
+      }
+      const plate28=g.children.find(x28=>x28.isSprite);
+      if(king28){ if(plate28){ plate28.position.y=1.55; plate28.scale.set(1.15,0.29,1); }
+        { const crown135=new THREE.Group(); const gold135=toonMaterial(0xffd166);
+          const band135=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.14,10,1,true),gold135); crown135.add(band135);
+          for(let ci135=0;ci135<5;ci135++){ const spike135=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.22,6),gold135); const ang135=ci135/5*Math.PI*2; spike135.position.set(Math.cos(ang135)*0.2,0.16,Math.sin(ang135)*0.2); crown135.add(spike135); }
+          crown135.scale.setScalar(0.55); crown135.position.set(0,ctl28.crownY,ctl28.crownZ); crown135.name="kingCrown135"; g.add(crown135); }
+        const aura159=new THREE.Mesh(new THREE.RingGeometry(1.05,1.45,36),new THREE.MeshBasicMaterial({color:0xff5f7e,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));
+        aura159.rotation.x=-Math.PI/2; aura159.position.y=0.06; aura159.name="kingAura159"; g.add(aura159);
+        const auraGlow159=glowSprite159(0xff5f7e,3.8,.55); auraGlow159.position.y=1.0; auraGlow159.name="kingAuraGlow159"; g.add(auraGlow159);
+      } else if(plate28) plate28.position.y=ctl28.plateY;
+      g.userData.ctl83=ctl28; g.userData.ctl28=ctl28;
+      g.userData.parts112={body:null,head:null,baseY:0.85,legs:[],wings:[],tail:null};
+      g.userData.baseScale117=opt134?.bossProfile150?opt134.bossProfile150.scale:(opt134?.king134?BEAST_KING134.scale:1); g.userData.spawn117=Date.now();
+      g.position.set(at?at.x:hero.position.x+2.5,(wild104.h146?wild104.h146(at?at.x:hero.position.x+2.5,at?at.z:hero.position.z-4.5):0),at?at.z:hero.position.z-4.5);
+      g.name="wildBeast104"; sc.add(g); wild104.beastMesh=g; return g; } }
   if(kind==="land"){ const ctl131=landBeast131(terrain,"wild");
     if(ctl131){ const g=new THREE.Group(); g.add(ctl131.object);
       beastPlate131(g,kind,opt134?.king134?"👑獸王":null); beastShadow131(g);
