@@ -5,10 +5,10 @@ const live = fs.readFileSync("js/defense/live94.js", "utf8");
 const m28 = fs.readFileSync("js/models28.js", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
-test("v173 buildTag, live94 query and SW rev bumped", () => {
-  assert.match(index, />v173</);
-  assert.match(index, /live94\.js\?v=173/);
-  assert.match(sw, /SW_REV = "v173-/);
+test("v174 buildTag, live94 query and SW rev bumped", () => {
+  assert.match(index, />v174</);
+  assert.match(index, /live94\.js\?v=174/);
+  assert.match(sw, /SW_REV = "v174-/);
   assert.match(sw, /models28\.js/);
   assert.doesNotMatch(sw, /species28|spirit28/);
 });

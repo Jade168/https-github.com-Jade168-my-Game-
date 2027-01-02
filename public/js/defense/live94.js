@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { toonMaterial } from "../toon.js"; // v112野外同主場共用toon ramp
 import { leafCardTexture, grassCardTexture, beastFurMaterial, painted } from "../paint.js"; // v125狩獵畫面手繪貼片
 import { makeSkinned83, makeInstanced83, whenModels83, modelReady83 } from "../models83.js";
-import { makeBeast28, makeTree28, preloadBeast28, whenModels28 } from "../models28.js"; // v172八物種/植物成精，失敗跌返舊外觀
+import { makeBeast28, makeBeastArch28, makeTree28, preloadBeast28, preloadPlant28, whenModels28 } from "../models28.js"; // v172八物種/植物成精，失敗跌返舊外觀
 import { makeSkyColors136, PALETTE, SUN_DIR } from "../world3d.js"; // v136狩獵場接返主城光影 // v131狩獵用返主城Bob狼狐松樹
 import { createPlayer } from "../player3d.js";
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, markSharedEnv141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "../env.js"; // v146起伏地形 // v141共用明亮日間環境
@@ -25,6 +25,11 @@ try { st = JSON.parse(localStorage.getItem(KEY)) || null; } catch { st = null; }
 if (!st || typeof st !== "object") st = { eco: newEcoState(dayKey()), materials: 0, wave: 1, wins: 0, ore: null, gen: 0, socketed: false, expSeed: 1, gatherN: 0, lastMutateAt: 0 };
 st.eco = cleanEco98(st.eco || newEcoState(dayKey()), dayKey());
 const save94 = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+// v174 獸王隨從橋：野外認主寫入主存檔guardian171，主城core34跟身+野外跟隨共用同一隻
+function guardian174(){ try{ const c=JSON.parse(localStorage.getItem("aeno_v3_core34")||"null"); if(c&&c.guardian171) return c.guardian171; }catch{} return st.guardian174||null; }
+function setGuardian174(g){ st.guardian174=g; save94();
+  try{ if(window.__aenoSetGuardian174) window.__aenoSetGuardian174(g);
+    else { const c=JSON.parse(localStorage.getItem("aeno_v3_core34")||"null"); if(c&&typeof c==="object"){ if(c.guardian171) c.guardianGate171=c.guardian171; c.guardian171=g; c._rev=(+c._rev||0)+1; localStorage.setItem("aeno_v3_core34",JSON.stringify(c)); } } }catch{} }
 // v98 grant前守衛:清洗+rollDay+20h(撥鐘切日唔重置)+舊射擊場got同日合併封頂120防重複
 function preGrant98(){ let changed=false;
   const r=rollEco98(st.eco, dayKey(), Date.now(), st.ecoResetAt98||0);
@@ -1833,6 +1838,9 @@ if (!Number.isFinite(st.wild104.stage) || st.wild104.stage<1) st.wild104.stage=1
 if (!Number.isFinite(st.wild104.curStage) || st.wild104.curStage<1) st.wild104.curStage=st.wild104.stage;
 if (!Number.isFinite(st.wild104.orePity) || st.wild104.orePity<0) st.wild104.orePity=0;
 if (!Number.isFinite(st.wild104.gunRangeLv) || st.wild104.gunRangeLv<0) st.wild104.gunRangeLv=0;
+// v174 修復舊檔：已過第10關獸王但冇隨從（舊版只計擊殺唔入檔），補認主跟身，唔重打
+try{ const stages174=st.wild104.stages||{}; const max174=Math.max(1,...Object.values(stages174).map(r=>Math.floor(r&&r.max)||1),Math.floor(st.wild104.stage)||1);
+  if(max174>10&&!guardian174()) setGuardian174({name:"獸王·灰毛大狼",hue:280,gen:0,rarity:"獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0}); }catch{}
 function getTerrainStage150(terrain){
   const key = terrain || wild104.node?.terrain || st.story125?.lastDest || "forest";
   if (!st.wild104.stages || typeof st.wild104.stages !== "object") {
@@ -2405,6 +2413,17 @@ function resolveWildHit149(dmg,sourceLabel=""){
     if(wild104.beastMesh) triggerShockwave150(wild104.beastMesh.position, 4.8, b.shockwaveDmg150||6);
     setNpc133(`⚡ 精英獸狂怒！半血後咬得更快！`,"story");
   }
+  if((b.king134||b.bossType150==="boss") && !b.tameOffered174 && wild104.beastHp>0 && wild104.beastHp<=wild104.beastMax*0.2){
+    b.tameOffered174=true; wild104.beastHp=Math.max(1,Math.ceil(wild104.beastMax*0.2));
+    let el=document.getElementById("tame174"); if(!el){ el=document.createElement("div"); el.id="tame174";
+      el.style.cssText="position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:95;width:min(92vw,420px);background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:16px;text-align:center"; document.body.appendChild(el); }
+    el.style.display="block";
+    el.innerHTML=`<div style="font-size:23px;font-weight:900">👑 ${b.label} 瀕死認主</div><div style="margin:8px 0">認主後跟返主城、再入野外都跟住你，唔佔助手位。</div><button id="tameKeep174" style="min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid #46e6a0;background:#173d2c;color:#fff;font-size:18px;font-weight:900;margin:6px">👑 認主跟身</button><button id="tameKill174" style="min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid #ffd166;background:#2a1a4a;color:#fff;font-size:18px;font-weight:900;margin:6px">⚔️ 繼續擊殺</button>`;
+    el.querySelector("#tameKeep174").onclick=()=>{ el.style.display="none";
+      setGuardian174({name:b.label.replace(/^👑/,""),hue:280,gen:0,rarity:"獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0});
+      wild104.msg=`👑 ${b.label} 認主！跟返主城，再入野外都跟住你`; wildClearBeast105(); questAdvanceLive123("beastKill",wild104.msg); };
+    el.querySelector("#tameKill174").onclick=()=>{ el.style.display="none"; wild104.msg="⚔️ 繼續擊殺獸王"; wildHud104(); };
+    wild104.msg=`👑 ${b.label} 瀕死！揀認主跟身定繼續擊殺`; wildHud104(); return true; }
   if(b.kind==="mystery" && captureReady101(wild104.beastHp,wild104.beastMax)){
     wildCapture108("俘虜"); return true;
   }
@@ -2517,7 +2536,7 @@ function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫�
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
     wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠狩獵返城結算：${questDone123?"完整劇情完成（線索→資源→守護獸→特別人物→寶藏）":"中途返城，進度唔懲罰"}，自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · 補給返城即補滿100份 · ${advXp(6,"遠征返城")}`); }); }
-function wildStart104(index, continueStage=false){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; preloadBeast28("land",n.terrain); preloadBeast28("bird",n.terrain); preloadBeast28("sea",n.terrain); // v173入場前預載，唔好第一隻永遠舊獸 recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
+function wildStart104(index, continueStage=false){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; preloadBeast28("land",n.terrain); preloadBeast28("bird",n.terrain); preloadBeast28("sea",n.terrain); preloadPlant28(); // v174植物成精預載 // v173入場前預載，唔好第一隻永遠舊獸 recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
   if(continueStage){ adv.hp=100; st.advHp101=100; save94(); }
   const waitS=continueStage?0:advRecoverCheck();
@@ -3144,6 +3163,17 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   wild104.waves113=waves113;
   const hero=buildSculptedHero137();
   hero.position.set(0,h146(0,14),14); hero.rotation.y=0.35; scene.add(hero); // v141正面/三分面入場
+  // v174 植物成精園：普通樹→靈樹→樹精→樹妖→化形→精靈＋花仙子，入場前方兩側真顯示，載完即換入
+  { const grove174=[["tree_normal",-13,4,4.6],["tree_century",-9.5,1,5.2],["tree_spirit",-6,-2,5.6],["tree_demon",6,-2,6.2],["tree_transform",9.5,1,4.8],["tree_elf",13,4,4.6],["flower_fairy",-4.5,7,2.6],["flower_spirit",4.5,7,2.2]];
+    for(const [stage174,x174,z174,h174] of grove174){ const add174=()=>{ const t174=makeTree28(stage174,{h:h174}); if(!t174) return false;
+        t174.position.set(x174,h146(x174,z174),z174); t174.rotation.y=x174<0?0.5:-0.5; scene.add(t174); return true; };
+      if(!add174()) whenModels28(["spirit:"+stage174],()=>{ if(wild104.open) add174(); }); } }
+  // v174 獸王隨從野外跟隨（主城跟身喺core34，同一guardian171存檔）
+  wild104.guardian174=null;
+  if(guardian174()){ const addG174=()=>{ const ctl174=makeBeastArch28("dragon",{king:true}); if(!ctl174) return false;
+      ctl174.object.scale.setScalar(0.8); ctl174.object.position.set(2.6,h146(2.6,16.5),16.5); scene.add(ctl174.object);
+      wild104.guardian174=ctl174; return true; };
+    if(!addG174()) whenModels28(["species:dragon"],()=>{ if(wild104.open&&!wild104.guardian174) addG174(); }); }
   // Step 2: 非同步換入真・雪凛 VRM（重用主城快取 buffer，零額外網絡請求）
   createPlayer().then(ctl=>{
     if(!wild104.open || wild104.hero!==hero){ ctl?.dispose?.(); return; }
@@ -3248,6 +3278,12 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       hero.rotation.y=Math.atan2(fx,fz);
       hero.position.y=h146(hero.position.x,hero.position.z)+(wild104.vrmCtl?0:Math.abs(Math.sin(now/140))*0.07); }
     if(L<=0.08) hero.position.y=h146(hero.position.x,hero.position.z);
+    if(wild104.guardian174){ const go174=wild104.guardian174.object;
+      go174.position.x+=(hero.position.x+2.4-go174.position.x)*0.05;
+      go174.position.z+=(hero.position.z+2.2-go174.position.z)*0.05;
+      go174.position.y=h146(go174.position.x,go174.position.z);
+      go174.rotation.y=Math.atan2(hero.position.x-go174.position.x,hero.position.z-go174.position.z);
+      wild104.guardian174.play(L>0.08?"walk":"idle"); wild104.guardian174.update(dt); }
     if(wild104.vrmCtl){
       try{ wild104.vrmCtl.setLocomotion?.(L>0.08?0.9:0); wild104.vrmCtl.update?.(dt); }catch{}
     }

@@ -10,7 +10,8 @@ import { TOON_RAMP } from "./toon.js";
 const _q28 = new URLSearchParams(location.search);
 export const MODELS28_OFF = _q28.get("models28") === "off" || _q28.get("models") === "off";
 export const ARCH28 = ["predator", "herbivore", "burrower", "dragon", "insect", "primate", "bird", "aquatic"];
-export const TREE28 = ["tree_spirit", "tree_demon", "tree_transform", "tree_elf"];
+export const TREE28 = ["tree_normal","tree_century","tree_spirit", "tree_demon", "tree_transform", "tree_elf","flower_normal","flower_century","flower_spirit","flower_fairy"];
+export const PLANT28 = TREE28;
 const LAND_BY_TERRAIN28 = {
   forest: "primate", mountain: "dragon", river: "herbivore", sea: "burrower",
   desert: "burrower", volcano: "predator", snow: "predator", grass: "insect"
@@ -204,6 +205,8 @@ export function makeBeastArch28(arch, opts = {}) {
     dispose() { built.material.dispose(); } };
 }
 // 植物成精靜態顯示（第一期唔綁骨唔郁）
+export function preloadPlant28(){ TREE28.forEach(s=>loadModel28("spirit:"+s)); }
+export function makePlant28(stage, opts = {}) { return makeTree28(stage, opts); }
 export function makeTree28(stage, opts = {}) {
   if (MODELS28_OFF || !TREE28.includes(stage)) return null;
   const built = build28("spirit:" + stage, opts.ctx, opts.h || 5.2, 4.2, 0);

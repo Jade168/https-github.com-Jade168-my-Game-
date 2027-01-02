@@ -291,6 +291,8 @@ function save(){ if(S.readOnly||sessionStorage.getItem("aeno_resetting")) return
         &&stored.assistant.collectDay.day===S.assistant.collectDay.day)
         S.assistant.collectDay.total=Math.max(+S.assistant.collectDay.total||0,+stored.assistant.collectDay.total||0);
       S.lastSettledAt=Math.max(+S.lastSettledAt||0,+stored.lastSettledAt||0);
+      if(stored.guardian171&&!S.guardian171) S.guardian171=stored.guardian171; // v174野外認主唔俾主城save沖走
+      if(stored.guardianGate171&&!S.guardianGate171) S.guardianGate171=stored.guardianGate171;
     }
     S._rev=Math.max(+S._rev||0,stored?(+stored._rev||0):0)+1;
   }catch{ S._rev=(+S._rev||0)+1; }
@@ -3567,6 +3569,7 @@ function rebuildWorkerVisuals60(force=false){
     w.fig.visible=!hide83;
   } })();
 
+window.__aenoSetGuardian174=g174=>{ if(S.guardian171&&S.guardian171.name!==g174.name) S.guardianGate171=S.guardian171; S.guardian171=g174; save(); }; // v174野外認主橋
 // v171 守護獸王主城跟身：跟主角同步行，唔佔助手位
 let guardianFig171=null, guardianSig171="";
 (function guardianLoop171(){ requestAnimationFrame(guardianLoop171);

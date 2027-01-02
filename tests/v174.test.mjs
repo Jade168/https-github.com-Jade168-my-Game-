@@ -1,0 +1,4 @@
+import test from "node:test"; import assert from "node:assert"; import fs from "node:fs";
+const m28=fs.readFileSync("js/models28.js","utf8"), live=fs.readFileSync("js/defense/live94.js","utf8"), core=fs.readFileSync("js/core34.js","utf8"), idx=fs.readFileSync("index.html","utf8");
+test("v174 plant stages + fairy assets",()=>{ for(const s of ["tree_normal","tree_century","tree_spirit","tree_demon","tree_transform","tree_elf","flower_fairy"]) { assert.ok(m28.includes(s),s); assert.ok(fs.existsSync(`assets/models/spirit28/${s}.glb.b64`),s); assert.ok(fs.existsSync(`public/assets/models/spirit28/${s}.glb.b64`),s); } assert.match(idx,/>v174</); assert.match(live,/grove174/); });
+test("v174 wild king tame guardian bridge",()=>{ assert.match(live,/tameKeep174/); assert.match(live,/setGuardian174/); assert.match(live,/wild104\.guardian174/); assert.match(core,/__aenoSetGuardian174/); assert.match(core,/stored\.guardian171&&!S\.guardian171/); });
