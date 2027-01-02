@@ -10,6 +10,7 @@ import { toast as uiToast } from "./ui.js";
 import { cleanTimedBase98, cleanTimedWin98, timedDelta98, timedClaimed98, timedCanClaim98 } from "./defense/shared98.js"; // v98
 import { DESTS101, inWild103 } from "./defense/adventure101.js"; // v103野外保護圈
 import { makeStatic83, makeInstanced83, makeSkinned83, whenModels83, modelReady83 } from "./models83.js";
+import { makeBeastArch28, preloadAllBeast28, modelReady28 } from "./models28.js"; // v173小遊戲八物種，失敗跌返wolf83
 import { envPreset141, makeSkyDome141, applyRenderer141, makeSun141, isSoftwareGl141, terrainHeight146, makeUndulatingGround146, makeRidge146 } from "./env.js"; // v146起伏+獸潮真場景
 import { createPlayer } from "./player3d.js"; // v146獸潮真VRM企城牆 // v141射擊場明亮日間 // v83 Bob模型（載入失敗/未載完自動用返舊外觀） // v55 統一toast排隊，唔再互相冚走 // v53 測試分單一真相（同main同一module實例）
 const KEY = "aeno_v3_core34";
@@ -3246,7 +3247,7 @@ function showCoach164(title,sub,tips){ document.getElementById("coach164")?.remo
   el.querySelectorAll("[data-coach164]").forEach(b=>b.onclick=()=>{ el.remove(); tips[+b.dataset.coach164].go(); });
   el.querySelector("#coachClose164").onclick=()=>el.remove(); }
 function startTidePractice(){ if(tide) return; startTide(false,true); } // v55 新玩家提早入口：練習唔派獎唔損牆唔食周期
-function startTide(auto,practice=false){ if(tide) return;
+function startTide(auto,practice=false){ if(tide) return; preloadAllBeast28(); // v173獸潮預載
   if(document.getElementById("arenaWrap63")||document.getElementById("wildWrap104")||document.getElementById("battlePrep112")){ toast34("🐺 而家玩緊其他小遊戲，獸潮喺主城待命，返城先迎戰。"); return; }
   if(!practice&&(S.wallPct<100||Date.now()<S.tideCooldownUntil)) return;
   const early=!practice&&Date.now()<(S.tideNextAt||0);
@@ -3355,6 +3356,13 @@ function tideLoopBody148(now){ if(!tide) return; const dt=Math.min(0.05,(now-tid
   if(Date.now()>=(tide.overheatUntil164||0)&&Date.now()-(tide.lastShot||0)>180) tide.heat164=Math.max(0,(tide.heat164||0)-0.35*dt);
   const W=innerWidth,H=innerHeight, wallY=H*0.78, S146=tide.scene146;
   if(tide.spawned<tide.total && now-(tide.lastSpawn||0)>900 && tide.beasts.length<7){ spawnBeast(); tide.lastSpawn=now; }
+  if(now>(tide.swap28At173||0)){ tide.swap28At173=now+1000; // v173獸潮載完換新獸
+    for(const b of tide.beasts){ const u=b.mesh?.userData;
+      if(u&&!u.ctl83?.arch&&modelReady28("species:"+u.arch173)){
+        const ng=buildAnimal78(u.role159,b.hue,Math.max(1,tide.wave||1));
+        ng.position.copy(b.mesh.position); ng.rotation.copy(b.mesh.rotation); ng.scale.copy(b.mesh.scale);
+        if(ng.userData.label) ng.userData.label.scale.set(1.7,0.37,1);
+        S146.scene.remove(b.mesh); u.ctl83?.dispose?.(); b.mesh=ng; S146.scene.add(ng); } } }
   // v171 守護獸王助戰：每2.5秒咬最近非獸王，輸出主角60%唔搶風頭
   if(S.guardian171&&!tide.tame171&&now-(tide.guardAt171||0)>2500){ const tgt171=tide.beasts.filter(b=>!b.king).sort((a,b)=>b.y-a.y)[0];
     if(tgt171){ tide.guardAt171=now; tgt171.hp-=guardianSync171().atk; tgt171.flash=Date.now();
@@ -3896,9 +3904,20 @@ const STAGE_THEME156=[
  {prefix:"毒棘",tint:0x5ce08d,accent:0xc8ff57,ring:0x46e6a0,kind:"venom"},
  {prefix:"雷甲",tint:0xffcf59,accent:0xfff1a8,ring:0xffb830,kind:"armor"},
  {prefix:"星夜",tint:0xb282ff,accent:0x8ce8ff,ring:0xa855f7,kind:"wings"}];
+// v173 role/波次(stage)/季節 -> 八物種；精英跟波次輪換包aquatic，獸王dragon大版靈光
+function archForRole173(role,stage156=1){ const season=arenaSeason78();
+  const base={fast:"predator",tank:"herbivore",dash:"primate",armor:"burrower",
+    spitter:(season==="autumn"||season==="winter")?"aquatic":"insect",
+    healer:(season==="spring"||season==="summer")?"bird":"aquatic"}[role];
+  if(base) return base;
+  if(role==="king") return "dragon";
+  const rot=["dragon","predator","primate","aquatic","bird","insect","herbivore","burrower"];
+  return rot[Math.max(0,(Math.floor(+stage156)||1)-1)%rot.length]; }
 function buildAnimal78(role,hue,stage156=1){ const st=ANIMAL_STYLE78[role]||ANIMAL_STYLE78.fast, g=new THREE.Group();
   const th=STAGE_THEME156[Math.max(0,(Math.floor(+stage156)||1)-1)%STAGE_THEME156.length];
-  const ctl83=modelReady83("wolf")?makeSkinned83("wolf",{h:1.5,ctx:"arena"}):null; // v146模型未載完用程序獸,唔好得血條冇身 // v83 Bob狼骨骼入射擊（自己context幾何，唔同主場景共用）
+  const arch173=archForRole173(role,stage156);
+  const ctl83=makeBeastArch28(arch173,{ctx:"arena",king:role==="king"})
+    || (modelReady83("wolf")?makeSkinned83("wolf",{h:1.5,ctx:"arena"}):null); // v173新物種優先，未載完/失敗跌返wolf83，再唔得程序獸
   let legs83=[], bodyMat;
   if(ctl83){ ctl83.object.rotation.y=Math.PI/2; g.add(ctl83.object); // GLB面向+z，轉到舊動物面向+x
     ctl83.play(["fast","dash","elite","king"].includes(role)?"run":"walk",0);
@@ -3966,7 +3985,7 @@ function buildAnimal78(role,hue,stage156=1){ const st=ANIMAL_STYLE78[role]||ANIM
     label.scale.set(3.6,0.78,1); label.position.y=2.75; label.renderOrder=6; g.add(label); }
   const ring82=new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,24),new THREE.MeshBasicMaterial({color:role==="king"?0xff5f7e:th.ring,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
   ring82.rotation.x=-Math.PI/2; ring82.position.y=0.05; g.add(ring82); ao82(g,1.7,1.7,0.04,0.14); // v141真影後假AO減淡
-  g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83,ring159:ring82,role159:role}; return g; }
+  g.scale.setScalar(st.scale); g.userData={legs:legs83,bodyMat,bar,fg,label,baseScale:st.scale,ctl83,ring159:ring82,role159:role,arch173,stage173:stage156,hue173:hue}; return g; }
 function arenaGroundTex78(pal){ const cv=document.createElement("canvas"); cv.width=cv.height=1024;
   const c=cv.getContext("2d"); c.fillStyle=pal.ground; c.fillRect(0,0,1024,1024);
   let seed=78; const rnd=()=>((seed=(seed*1103515245+12345)>>>0)/4294967296);
@@ -4048,7 +4067,7 @@ function buildArenaScene78(wrap){ const season=arenaSeason78(), pal=ARENA_PAL78[
     ridge146.position.set(Math.cos(a)*rr,h146/2-2,Math.sin(a)*rr); ridge146.rotation.y=rnd()*3; scene.add(ridge146); }
   const heroObj=buildHero78(); heroObj.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(heroObj);
   return {renderer,scene,camera,heroObj,snow,season,pal,sun,sky141,soft141}; }
-function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return;
+function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePrep112")) return; preloadAllBeast28(); // v173準備畫面先預載八物種
   const st=arenaEnsure63(); let pickStage=st.stage||1;
   const el=document.createElement("div"); el.id="battlePrep112";
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;background:rgba(10,16,36,.97);color:#fff;border:2px solid #ffd166;border-radius:16px;padding:14px;text-align:center";
@@ -4067,7 +4086,7 @@ function openBattlePrep112(){ if(arena||tide||document.getElementById("battlePre
     el.querySelector("#battleCancel112").onclick=()=>el.remove();
     el.querySelector("#battleStart112").onclick=()=>{ st.stage=pickStage; save(); el.remove(); startArena63(pickStage); }; };
   document.body.appendChild(el); renderPrep(); }
-function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); document.body.classList.add("arena-open82");
+function startArena63(forceStage){ if(arena||tide) return; preloadAllBeast28(); // v173射擊場預載（直入都載） closeAllSheets50(); document.body.classList.add("arena-open82");
   document.getElementById("tutorial47")?.remove(); document.getElementById("offline47")?.remove(); // v82 入射擊關建造面板同彈窗，唔同HUD重疊
   const st=arenaEnsure63(); const novice99=(st.plays||0)<3; // v99新手保護:頭3局頭60秒唔死
   const stage=Math.max(1,Math.min(st.maxStage||1,Math.floor(forceStage||st.stage||1)));
@@ -4099,7 +4118,7 @@ function startArena63(forceStage){ if(arena||tide) return; closeAllSheets50(); d
     dmgMul:1+weaponAtk91(),gemMul158:gem158.mul,gemPower158:gem158.power,gemSocketed158:gem158.socketed,
     rateMul:1,slow:0,pierceBonus:0,extraPellets:0,critBonus:0,critDmgMul:1.9,splashBonus:0, // v96修註解食初始化NaN
     rangeMul:1,bulletSpdMul:1,knock:0,defMul:1,regen:0,dashCdMul:1,thorns:0,magnetMul:1,xpMul:1,
-    dropMul:1,lifesteal:0,comboBonus:0,petDps:S.guardian171?Math.max(4,Math.round(guardianSync171().atk*0.7)):0, // v171守護獸王主動助清射擊場markBonus:0,roarLv:0,skills:{},evolved:{},
+    dropMul:1,lifesteal:0,comboBonus:0,petDps:S.guardian171?Math.max(4,Math.round(guardianSync171().atk*0.7)):0,markBonus:0,roarLv:0,skills:{},evolved:{}, // v173修v171註解食初始化（markBonus未定義令傷害NaN獸永遠唔死）
     unlockNova:false,unlockShield:false,novaCdUntil:0,shieldCdUntil:0,petAt:0,roarAt:0,
     particles:[],combo:0,comboAt:0,hitStopUntil:0,dashCdUntil:0,dashUntil:0,invulnUntil:0,heroFlashUntil:0,
     lastMoveAng:-Math.PI/2,paused:false,over:false,settled:false,t0:Date.now(),elapsed:0,clockMs98:0,shake:0,
@@ -4188,7 +4207,7 @@ function spawnArenaAnimal63(forceRole,isSummon,nearFront){
   const base={fast:BEASTS[0],tank:BEASTS[1],dash:BEASTS[2],armor:BEASTS[3],healer:BEASTS[0],
     spitter:BEASTS[2],elite:BEASTS[3],king:BEASTS[4]}[role];
   const agg=dnaParamsAgg();
-  const hpMul=(arena.stageHpScale||1)*agg.hpMul*(boss?4.5:elite?2.6:1.0);
+  const hpMul=(arena.stageHpScale||1)*agg.hpMul*(boss?1.8:elite?1.6:1.0); // v173獸王1544->617、精英241->148（第2/3關），唔再打唔死
   let x=600,y=200,tries=0,ok96=false;
   const front=nearFront||boss||isSummon;
   while(tries<40&&!ok96){
@@ -4260,20 +4279,21 @@ function arenaFire63(now){ const w=WEAPONS63[arena.weapon], h=arena.hero;
 function arenaDamage63(a,dmg,weapon,now,hitY164){ if(a.dead) return; let mul=1,crit=false;
   const weak164=hitY164!=null&&hitY164<a.y-a.r*0.25; // v164打中上半弱點帶
   if(weak164){ mul*=2.2; arena.weak164=(arena.weak164||0)+1; arena.hitStopUntil=Math.max(arena.hitStopUntil||0,now+70);
-    arena.shake=Math.max(arena.shake||0,6); fxText78(a.x,a.y-a.r-34,"🎯弱點!","#ff4d6d",26); if(navigator.vibrate) navigator.vibrate(22); }
-  if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.45;
+    arena.shake=Math.max(arena.shake||0,6); if(navigator.vibrate) navigator.vibrate(22); } // v173弱點字合併落下面傷害一行，唔再兩行疊字
+  if(a.role==="armor"&&weapon!=="heavy"&&weapon!=="sniper") mul=0.6; // v173甲獸唔好得7傷
   const critCh=(weapon==="sniper"?0.35:0.08)+arena.critBonus+(weak164?0.15:0);
   if(Math.random()<critCh){ mul*=arena.critDmgMul*(arena.evolved.meteor&&weapon==="heavy"?1.6:1); crit=true; }
   if(weapon==="shotgun"&&Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y)<160) mul*=1.35;
-  mul*=1+arena.markBonus;
-  const real=Math.max(1,Math.round(dmg*mul)); a.hp-=real; a.flash=now;
+  mul*=1+(Number.isFinite(arena.markBonus)?arena.markBonus:0);
+  if(!Number.isFinite(a.hp)) a.hp=a.maxhp||1; // v173 NaN守衛：舊局已污染嘅血量救返
+  const real=Math.max(1,Math.round((Number.isFinite(dmg)?dmg:0)*(Number.isFinite(mul)?mul:1))); a.hp-=real; a.flash=now;
   // 被打中即警戒反擊，並驚動150像素內嘅同伴
   if(!a.alerted){ a.alerted=true; fxText78(a.x,a.y-a.r-24,"!","#ffd166",20); }
   a.lastSeenAt=now;
   if(arena){ for(const o of arena.animals){ if(o!==a&&!o.dead&&!o.alerted&&Math.hypot(o.x-a.x,o.y-a.y)<150){ o.alerted=true; o.lastSeenAt=now; } } }
   if(arena.knock){ const d=Math.max(1,Math.hypot(a.x-arena.hero.x,a.y-arena.hero.y));
     a.vx+=(a.x-arena.hero.x)/d*arena.knock; a.vy+=(a.y-arena.hero.y)/d*arena.knock; }
-  fxText78(a.x,a.y-a.r-10,(weak164?"弱點 ":"")+(crit?"暴擊 ":"")+real,weak164?"#ff4d6d":crit?"#ffd76a":"#ffffff",weak164?30:crit?26:16);
+  fxText78(a.x,a.y-a.r-18,(weak164?"🎯弱點 ":"")+(crit?"暴擊 ":"")+real,weak164?"#ff4d6d":crit?"#ffd76a":"#ffffff",weak164?30:crit?26:16);
   if(a.role==="armor"&&mul<1) fxText78(a.x+16,a.y-12,"✦火花·換重型","#ffb35c",13);
   if(crit&&navigator.vibrate) navigator.vibrate(16);
   if(a.hp<=0&&!a.dead){ a.dead=true; arena.kills++;
@@ -4412,6 +4432,12 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       if(arena.regularSpawned>=arena.regularQuota&&arena.elitesSpawned>=arena.eliteQuota&&arena.animals.length<=2) spawnArenaAnimal63("king");
     }
     arena.animals=arena.animals.filter(a=>Number.isFinite(a.x)&&Number.isFinite(a.y));
+    if(now>(arena.swap28At173||0)){ arena.swap28At173=now+1000; // v173載完換返新獸，唔使等下一隻
+      for(const a of arena.animals){ const u=a.obj?.userData;
+        if(u&&!u.ctl83?.arch&&modelReady28("species:"+u.arch173)){
+          const ng=buildAnimal78(a.role,a.hue,arena.stage); ng.position.copy(a.obj.position);
+          ng.rotation.copy(a.obj.rotation); view.scene.remove(a.obj); u.ctl83?.dispose?.();
+          a.obj=ng; view.scene.add(ng); } } }
     { if(arena.animals.length<3&&arena.regularSpawned<arena.regularQuota){ if(!arena.emptySince95)arena.emptySince95=now;
         if(now-arena.emptySince95>900){ for(let i=arena.animals.length;i<3&&arena.regularSpawned<arena.regularQuota;i++)spawnArenaAnimal63(); arena.emptySince95=0; } }
       else arena.emptySince95=0;
@@ -4419,9 +4445,9 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       for(const a of arena.animals){ const d=Math.hypot(a.x-h.x,a.y-h.y);
         const vis=d<260||arenaLos63(a.x,a.y,h.x,h.y);
         if(vis) a.unseenMs158=0; else a.unseenMs158=(a.unseenMs158||0)+dt*1000;
-        if(d>720||(a.unseenMs158||0)>warpLimit){
-          const wp=arenaSafeNearHero158(h,260,380,true);
-          if(wp){ a.x=wp.x; a.y=wp.y; a.vx=0; a.vy=0; a.alerted=true; a.lastSeenAt=now; a.unseenMs158=0; arenaCollide63(a); } } }
+        if(d>900){ // v173只救真係走失嘅獸，唔再未見14秒就傳送去主角前面追人
+          const wp=arenaSafeNearHero158(h,340,460,true);
+          if(wp){ a.x=wp.x; a.y=wp.y; a.vx=0; a.vy=0; a.alerted=false; a.unseenMs158=0; arenaCollide63(a); } } }
       }
     if(now>arena.spawnAt&&arena.animals.length<aliveCap&&arena.regularSpawned<arena.regularQuota){
       const burstN=arena.stage>=4?2:1;
@@ -4547,7 +4573,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       if(hasLos){
         if(!a.alerted){ a.alerted=true; fxText78(a.x,a.y-a.r-24,"!","#ffd166",20); }
         a.lastSeenAt=now;
-      } else if(a.alerted&&d>loseR&&now-(a.lastSeenAt||0)>3500){
+      } else if(a.alerted&&now-(a.lastSeenAt||0)>3500){ // v173睇唔到3.5秒就唔追，唔再隔牆追到底
         a.alerted=false;
         a.wanderAng=Math.random()*Math.PI*2;
         a.wanderUntil=now+2000;
@@ -4592,7 +4618,7 @@ function arenaLoopBody148(now){ if(!arena||arena.over) return;
       // v83 繞牆：只喺警戒追擊時先繞牆搵主角
       if(a.role!=="spitter"&&a.role!=="healer"){
         const fd=arenaFlowDir83(a,h,now);
-        if(fd){ tx=fd.tx; ty=fd.ty; sp=Math.max(sp,a.spd*1.12); } }
+        if(fd){ tx=fd.tx; ty=fd.ty; } } // v173繞牆唔再加速12%
       a.vx=(a.vx||0)*0.82+tx*sp*0.18; a.vy=(a.vy||0)*0.82+ty*sp*0.18;
       // v83 防停滯：想行但實際郁得慢（頂牆/俾獸群擠），切線推一把+短暫加速
       const spdNow83=Math.hypot(a.vx,a.vy);

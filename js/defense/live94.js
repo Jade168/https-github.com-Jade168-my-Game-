@@ -2517,7 +2517,7 @@ function wildReturn104(){ if(wild104.busy){ wild104.msg="🏠返程中，已脫�
     const delivered110=autoDeliver110("wild104"); const granted=delivered110.granted;
     wildDispose104(); panel.style.display="block"; tab94="adv"; advRecoverBegin115(); advRecoverTick115();
     render(`🏠狩獵返城結算：${questDone123?"完整劇情完成（線索→資源→守護獸→特別人物→寶藏）":"中途返城，進度唔懲罰"}，自動交貨材料+${granted}${delivered110.movedToWarehouse?`，今日池滿，${delivered110.movedToWarehouse}卸入倉庫待交（明日自動入池）`:""} · 補給返城即補滿100份 · ${advXp(6,"遠征返城")}`); }); }
-function wildStart104(index, continueStage=false){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
+function wildStart104(index, continueStage=false){ const n=wildNodesNow104()[index]; if(!n||wild104.open||wild104.busy) return; preloadBeast28("land",n.terrain); preloadBeast28("bird",n.terrain); preloadBeast28("sea",n.terrain); // v173入場前預載，唔好第一隻永遠舊獸 recordVisit125(n.terrain); wild104.busy=true; // v119出發淡入都算忙,連撳唔扣兩次補給唔開兩個場
   const delivered110=autoDeliver110("wild110"); // v111受傷/補給唔夠都先卸貨
   if(continueStage){ adv.hp=100; st.advHp101=100; save94(); }
   const waitS=continueStage?0:advRecoverCheck();

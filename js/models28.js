@@ -94,6 +94,9 @@ export function preloadBeast28(kind, terrain) {
   if (MODELS28_OFF) return;
   loadModel28("species:" + archetypeFor28(kind, terrain));
 }
+export function modelReady28(key) { return _ready28.has(key); }
+export function preloadArch28(arch) { if (!MODELS28_OFF && ARCH28.includes(arch)) loadModel28("species:" + arch); }
+export function preloadAllBeast28() { ARCH28.forEach(preloadArch28); } // 併發2排隊，唔搶開局頻寬
 const _outlineMats28 = new Map();
 function outlineMat28(width) {
   const k = width.toFixed(4);
@@ -178,6 +181,27 @@ export function makeBeast28(kind, terrain, opts = {}) {
     },
     dispose() { built.material.dispose(); }
   };
+}
+// v173小遊戲直指原型（role映射唔經kind/terrain）；king=大版+靈光（spirit28資產係植物，唔好攞樹扮獸王）
+export function makeBeastArch28(arch, opts = {}) {
+  if (MODELS28_OFF || !ARCH28.includes(arch)) return null;
+  const built = build28("species:" + arch, opts.ctx, HEIGHT28[arch], MAXLEN28[arch], HOVER28[arch] || 0);
+  if (!built) return null;
+  if (opts.king) { built.material.transparent = true; built.material.opacity = 0.88;
+    if (built.material.emissive) { built.material.emissive.setHex(0x334488); built.material.emissiveIntensity = 0.55; } }
+  const bob = new THREE.Group(); bob.name = "species28_bob_" + arch; bob.add(built.model);
+  const root = new THREE.Group(); root.name = (opts.king ? "spiritKing28_" : "species28_") + arch; root.add(bob);
+  root.userData.model28 = arch;
+  const hover = HOVER28[arch] || 0;
+  let mode = "idle", t28 = Math.random() * 6.28;
+  const amp28 = arch === "bird" ? 0.14 : arch === "aquatic" ? 0.09 : 0.05;
+  return { object: root, material: built.material, arch, king28: !!opts.king, height: built.height,
+    plateY: hover + built.height + 0.55, crownY: hover + built.height * 0.94, crownZ: built.length * 0.32,
+    play(clip) { mode = clip; },
+    update(dt) { const sp = mode === "run" ? 9 : mode === "walk" ? 6 : 2.2; t28 += dt * sp;
+      bob.position.y = Math.abs(Math.sin(t28)) * amp28 * (mode === "idle" ? 0.4 : 1);
+      bob.rotation.z = Math.sin(t28) * (arch === "aquatic" ? 0.07 : 0.03); },
+    dispose() { built.material.dispose(); } };
 }
 // 植物成精靜態顯示（第一期唔綁骨唔郁）
 export function makeTree28(stage, opts = {}) {
