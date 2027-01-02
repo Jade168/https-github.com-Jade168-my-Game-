@@ -38,13 +38,15 @@ function gate28() {
 let _inflight28 = 0, _rateLimited28Until = 0;
 const _queue28 = [];
 function acquire28() {
-  if (_inflight28 < 2) { _inflight28++; return Promise.resolve(); }
+  if (_inflight28 < 1) { _inflight28++; return Promise.resolve(); }
   return new Promise(res => _queue28.push(res));
 }
 function release28() {
-  _inflight28 = Math.max(0, _inflight28 - 1);
-  const next = _queue28.shift();
-  if (next) { _inflight28++; next(); }
+  setTimeout(() => {
+    _inflight28 = Math.max(0, _inflight28 - 1);
+    const next = _queue28.shift();
+    if (next) { _inflight28++; next(); }
+  }, 140);
 }
 function glbJson28(buf) {
   const v = new DataView(buf);
@@ -61,7 +63,7 @@ export function loadModel28(key) { // "species:predator" | "spirit:tree_demon"
         if (Date.now() < _rateLimited28Until) { release28(); throw new Error("HTTP 429 cooldown"); }
         return fetch(`./assets/models/${set}28/${arch}.glb.b64`, { cache: "force-cache" }).finally(release28);
       }).then(r => {
-        if (r.status === 429) { _rateLimited28Until = Date.now() + 15000; throw new Error("HTTP 429"); }
+        if (r.status === 429) { _rateLimited28Until = Date.now() + 30000; throw new Error("HTTP 429"); }
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
       }).then(t => {
@@ -77,7 +79,7 @@ export function loadModel28(key) { // "species:predator" | "spirit:tree_demon"
         _failed28.add(key);
         console.warn("v172模型載入失敗，用返舊外觀：", key, e);
         if (String(e && e.message).includes("429"))
-          setTimeout(() => { _cache28.delete(key); _failed28.delete(key); }, 16000);
+          setTimeout(() => { _cache28.delete(key); _failed28.delete(key); }, 31000);
         return null;
       }));
   }
@@ -120,32 +122,92 @@ function geoFor28(geo, ctx) {
   if (!_ctxGeo28.has(k)) { const g = geo.clone(); g.userData.shared28 = true; _ctxGeo28.set(k, g); }
   return _ctxGeo28.get(k);
 }
+function fixWinding28(geo) {
+  if (!geo || geo.userData.windingFixed28) return;
+  const pos = geo.attributes.position;
+  if (!pos) return;
+  const idx = geo.index;
+  const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+  if (!triCount) return;
+  let vol = 0;
+  for (let t = 0; t < triCount; t++) {
+    const i0 = idx ? idx.getX(t * 3) : t * 3;
+    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    const x0 = pos.getX(i0), y0 = pos.getY(i0), z0 = pos.getZ(i0);
+    const x1 = pos.getX(i1), y1 = pos.getY(i1), z1 = pos.getZ(i1);
+    const x2 = pos.getX(i2), y2 = pos.getY(i2), z2 = pos.getZ(i2);
+    vol += (x0 * (y1 * z2 - z1 * y2) + y0 * (z1 * x2 - x1 * z2) + z0 * (x1 * y2 - y1 * x2)) / 6;
+  }
+  if (vol < 0) {
+    if (idx) {
+      for (let t = 0; t < triCount; t++) {
+        const b = idx.getX(t * 3 + 1), c = idx.getX(t * 3 + 2);
+        idx.setX(t * 3 + 1, c);
+        idx.setX(t * 3 + 2, b);
+      }
+      idx.needsUpdate = true;
+    } else {
+      for (const attr of Object.values(geo.attributes)) {
+        const sz = attr.itemSize;
+        for (let t = 0; t < triCount; t++) {
+          const i1 = t * 3 + 1, i2 = t * 3 + 2;
+          for (let k = 0; k < sz; k++) {
+            const v1 = attr.array[i1 * sz + k];
+            attr.array[i1 * sz + k] = attr.array[i2 * sz + k];
+            attr.array[i2 * sz + k] = v1;
+          }
+        }
+        attr.needsUpdate = true;
+      }
+    }
+    const nor = geo.attributes.normal;
+    if (nor) {
+      for (let i = 0; i < nor.count; i++) {
+        nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
+      }
+      nor.needsUpdate = true;
+    } else {
+      geo.computeVertexNormals();
+    }
+  }
+  geo.userData.windingFixed28 = true;
+}
 function build28(key, ctx, targetH, maxLen, hover) {
   const gltf = _ready28.get(key);
   if (!gltf) { loadModel28(key); return null; }
+  const isSpirit = key.startsWith("spirit:");
   const model = cloneSkinned(gltf.scene);
   const meshes = [];
   model.traverse(o => { if (o.isMesh) meshes.push(o); if (o.isLight || o.isCamera) o.visible = false; });
   if (!meshes.length) return null;
   const allVC = meshes.every(o => !!o.geometry.attributes.color);
-  let material = new THREE.MeshToonMaterial({ vertexColors: allVC, gradientMap: TOON_RAMP });
+  const matSide = isSpirit ? THREE.DoubleSide : THREE.FrontSide;
+  let material = new THREE.MeshToonMaterial({ vertexColors: allVC, gradientMap: TOON_RAMP, side: matSide });
   for (const o of meshes) {
     o.geometry = geoFor28(o.geometry, ctx);
+    fixWinding28(o.geometry);
     o.material = allVC ? material : new THREE.MeshToonMaterial({
       color: o.material && o.material.color ? o.material.color.clone() : new THREE.Color(0xffffff),
-      map: (o.material && o.material.map) || null, gradientMap: TOON_RAMP });
+      map: (o.material && o.material.map) || null, gradientMap: TOON_RAMP, side: matSide });
     o.castShadow = true; o.frustumCulled = false;
   }
   if (!allVC) material = meshes[0].material;
-  for (const o of meshes) {
-    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    const sz = new THREE.Vector3(); o.geometry.boundingBox.getSize(sz);
-    const om = o.isSkinnedMesh
-      ? new THREE.SkinnedMesh(o.geometry, outlineMat28(Math.max(sz.x, sz.y, sz.z) * 0.02))
-      : new THREE.Mesh(o.geometry, outlineMat28(Math.max(sz.x, sz.y, sz.z) * 0.02));
-    if (o.isSkinnedMesh) om.bind(o.skeleton, o.bindMatrix);
-    om.frustumCulled = false; om.name = "v172_outline";
-    o.parent.add(om);
+  if (!isSpirit) {
+    for (const o of meshes) {
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const sz = new THREE.Vector3(); o.geometry.boundingBox.getSize(sz);
+      const ow = Math.max(sz.x, sz.y, sz.z) * 0.011;
+      const om = o.isSkinnedMesh
+        ? new THREE.SkinnedMesh(o.geometry, outlineMat28(ow))
+        : new THREE.Mesh(o.geometry, outlineMat28(ow));
+      om.position.copy(o.position);
+      om.quaternion.copy(o.quaternion);
+      om.scale.copy(o.scale);
+      if (o.isSkinnedMesh) om.bind(o.skeleton, o.bindMatrix);
+      om.frustumCulled = false; om.name = "v172_outline";
+      o.parent.add(om);
+    }
   }
   const box = new THREE.Box3().setFromObject(model);
   const size = new THREE.Vector3(); box.getSize(size);

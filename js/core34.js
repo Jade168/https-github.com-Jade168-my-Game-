@@ -1787,17 +1787,24 @@ function updateShadow3D(){ const br=bridge(); if(!br||!S) return;
   for(let gx=-11;gx<=11;gx++) for(let gz=-11;gz<=11;gz++){ const k=gx+","+gz;
     // v73 Peter：雪地已佔領/未佔領要分清楚，未佔領黑色暗影、已佔領光亮，半徑內未佔領都照樣起得（v65唔卡建造）
     const inR=Math.hypot(gx*4,gz*4)<=S.territory.r;
-    // v99 黑影封頂0.35+羽化邊（外圈淡、內圈實），唔再0.55死黑冚雪地；已佔金面+金邊拉開對比
-    x.fillStyle=owned.has(k)?"rgba(255,190,60,0.07)":seen.has(k)?"rgba(8,12,28,0.16)":inR?"rgba(8,12,28,0.11)":"rgba(8,12,28,0.20)"; // v142領地覆蓋淡啲，地面唔再黃藍大色塊
-    // v74 病根修正：舊式(gx+11.5)令黑影格偏移半格(2單位)，同佔領金框永遠對唔上。
-    // 格gx邊界x=gx*4±2，平面-46..46映射460px：px=(gx+11)*20，中心正好喺格中間。
+    // v142 淡化領地陰影，唔再一格格深灰遮住雪地
     const cs=460/23, px=(gx+11)*cs, py=(gz+11)*cs;
-    if(owned.has(k)){ x.fillRect(px,py,cs,cs);
-      x.strokeStyle="rgba(255,190,60,0.45)"; x.lineWidth=1; x.strokeRect(px+1,py+1,cs-2,cs-2); } // v99 已佔金邊常駐，唔使入建造模式先分到
-    else { const baseA=seen.has(k)?0.16:inR?0.11:0.20; // 羽化：外框1.6px用35%濃度，內圈全濃（封頂0.35）
-      x.fillStyle=`rgba(8,12,28,${(baseA*0.35).toFixed(3)})`; x.fillRect(px,py,cs,cs);
-      x.fillStyle=`rgba(8,12,28,${baseA})`; x.fillRect(px+1.6,py+1.6,cs-3.2,cs-3.2); }
-    if(grid87&&!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(0,0,0,0.85)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
+    if(owned.has(k)){
+      x.fillStyle="rgba(255,220,110,0.05)"; x.fillRect(px,py,cs,cs);
+      x.strokeStyle="rgba(255,209,82,0.92)"; x.lineWidth=2.4;
+      if(!owned.has((gx-1)+","+gz)){ x.beginPath(); x.moveTo(px+1,py); x.lineTo(px+1,py+cs); x.stroke(); }
+      if(!owned.has((gx+1)+","+gz)){ x.beginPath(); x.moveTo(px+cs-1,py); x.lineTo(px+cs-1,py+cs); x.stroke(); }
+      if(!owned.has(gx+","+(gz-1))){ x.beginPath(); x.moveTo(px,py+1); x.lineTo(px+cs,py+1); x.stroke(); }
+      if(!owned.has(gx+","+(gz+1))){ x.beginPath(); x.moveTo(px,py+cs-1); x.lineTo(px+cs,py+cs-1); x.stroke(); }
+    } else if(seen.has(k)){
+      x.fillStyle="rgba(16,22,36,0.34)"; x.fillRect(px,py,cs,cs);
+      x.fillStyle="rgba(16,22,36,0.44)"; x.fillRect(px+1.2,py+1.2,cs-2.4,cs-2.4);
+    } else {
+      const baseA=inR?0.60:0.72;
+      x.fillStyle=`rgba(10,14,24,${(baseA*0.78).toFixed(3)})`; x.fillRect(px,py,cs,cs);
+      x.fillStyle=`rgba(10,14,24,${baseA})`; x.fillRect(px+1.4,py+1.4,cs-2.8,cs-2.8);
+    }
+    if(grid87&&!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(255,235,160,0.45)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
   const tex=new THREE.CanvasTexture(cv); tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; // v99 線性濾波羽化黑影邊，唔再硬邊死黑格
   // 跟地形：平面切88x88格，每頂點貼 heightAt+0.18，唔再係 y=0.35 平面穿山/浮空
   const geo=new THREE.PlaneGeometry(TILE74*23,TILE74*23,92,92); geo.rotateX(-Math.PI/2); // 23格×4=92
@@ -3216,7 +3223,7 @@ function buildTideScene146(wrap){
   const hero=buildHero78(); hero.rotation.y=Math.PI/2; hero.position.set(0,3.4,16.2); hero.scale.setScalar(1.25);
   hero.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(hero);
   if(S.guardian171){ try{ const g171=buildAnimal78("king",S.guardian171.hue,1);
-    g171.scale.setScalar(0.85); g171.position.set(2.6,3.4,16.2); g171.rotation.y=-Math.PI/2; scene.add(g171); }catch{} } // v171守護獸王企主角旁助戰
+    g171.scale.setScalar(0.85); g171.position.set(2.6,3.4,16.2); g171.rotation.y=Math.PI/2; scene.add(g171); }catch{} } // v171守護獸王企主角旁助戰
   const tideRef={hero,vrmCtl:null};
   createPlayer().then(ctl=>{ if(!tide||tide.scene146!==scene){ ctl?.dispose?.(); return; }
     const vObj=ctl?.object; if(!vObj) return;
@@ -3589,7 +3596,8 @@ let guardianFig171=null, guardianSig171="";
   guardianFig171.position.x+=(tx171-guardianFig171.position.x)*0.06;
   guardianFig171.position.z+=(tz171-guardianFig171.position.z)*0.06;
   guardianFig171.position.y=groundY(guardianFig171.position.x,guardianFig171.position.z)+Math.abs(Math.sin(t171*5))*0.05;
-  guardianFig171.rotation.y=Math.atan2(av171.position.x-guardianFig171.position.x,av171.position.z-guardianFig171.position.z)-Math.PI/2;
+  const dx171=tx171-guardianFig171.position.x, dz171=tz171-guardianFig171.position.z;
+  guardianFig171.rotation.y=(Math.hypot(dx171,dz171)>0.25?Math.atan2(dx171,dz171):av171.rotation.y)-Math.PI/2;
   const u171=guardianFig171.userData; if(u171.ctl83){ u171.ctl83.play("walk"); u171.ctl83.update(0.016); }
 })();
 

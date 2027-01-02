@@ -2942,14 +2942,29 @@ function groundDetail142(scene,terrain,rnd,h146=null){
     g.add(shells);
   } else {
     const pathCol=terrain==="snow"?0xaec6de:terrain==="mountain"?0x9a8a72:0xc9a96a;
-    const path=new THREE.InstancedMesh(new THREE.CircleGeometry(1,16),
-      new THREE.MeshBasicMaterial({color:pathCol,transparent:true,opacity:0.26,depthWrite:false}),30);
-    for(let i=0;i<30;i++){ const t=i/29, z=17-t*38;
-      const x=Math.sin(t*5.2+(terrain.length))*2.6*(1-t*0.4);
-      dummy.position.set(x,(h146?h146(x,z):0)+0.05,z);
-      dummy.rotation.set(-Math.PI/2,0,Math.cos(t*5.2)*0.4);
-      const w=0.80-t*0.38; dummy.scale.set(w,w*2.3,1);
-      dummy.updateMatrix(); path.setMatrixAt(i,dummy.matrix); }
+    const segs=40, pPos=[], pIdx=[], pUv=[];
+    for(let i=0;i<=segs;i++){
+      const t=i/segs, z=17-t*38, x=Math.sin(t*5.2+terrain.length)*2.6*(1-t*0.4);
+      const tx=Math.cos(t*5.2+terrain.length)*5.2*2.6*(1-t*0.4), tz=-38;
+      const len=Math.hypot(tx,tz)||1, nx=-tz/len, nz=tx/len;
+      const hw=0.92-t*0.36;
+      const xl=x-nx*hw, zl=z-nz*hw, xr=x+nx*hw, zr=z+nz*hw;
+      pPos.push(xl,(h146?h146(xl,zl):0)+0.04,zl, xr,(h146?h146(xr,zr):0)+0.04,zr);
+      pUv.push(0,t, 1,t);
+      if(i<segs){ const b=i*2; pIdx.push(b,b+1,b+2, b+1,b+3,b+2); }
+    }
+    const pGeo=new THREE.BufferGeometry();
+    pGeo.setAttribute("position",new THREE.Float32BufferAttribute(pPos,3));
+    pGeo.setAttribute("uv",new THREE.Float32BufferAttribute(pUv,2));
+    pGeo.setIndex(pIdx);
+    const pCv=document.createElement("canvas"); pCv.width=64; pCv.height=4;
+    const pCtx=pCv.getContext("2d");
+    const pGrad=pCtx.createLinearGradient(0,0,64,0);
+    const pHex="#"+pathCol.toString(16).padStart(6,"0");
+    pGrad.addColorStop(0,"rgba(0,0,0,0)"); pGrad.addColorStop(0.28,pHex); pGrad.addColorStop(0.72,pHex); pGrad.addColorStop(1,"rgba(0,0,0,0)");
+    pCtx.fillStyle=pGrad; pCtx.fillRect(0,0,64,4);
+    const pTex=new THREE.CanvasTexture(pCv); pTex.colorSpace=THREE.SRGBColorSpace;
+    const path=new THREE.Mesh(pGeo,new THREE.MeshBasicMaterial({map:pTex,transparent:true,opacity:0.32,depthWrite:false,side:THREE.DoubleSide}));
     path.renderOrder=1; g.add(path);
   }
   scene.add(g); return g;
@@ -3165,13 +3180,18 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   hero.position.set(0,h146(0,14),14); hero.rotation.y=0.35; scene.add(hero); // v141正面/三分面入場
   // v174 植物成精園：普通樹→靈樹→樹精→樹妖→化形→精靈＋花仙子，入場前方兩側真顯示，載完即換入
   { const grove174=[["tree_normal",-13,4,4.6],["tree_century",-9.5,1,5.2],["tree_spirit",-6,-2,5.6],["tree_demon",6,-2,6.2],["tree_transform",9.5,1,4.8],["tree_elf",13,4,4.6],["flower_fairy",-4.5,7,2.6],["flower_spirit",4.5,7,2.2]];
-    for(const [stage174,x174,z174,h174] of grove174){ const add174=()=>{ const t174=makeTree28(stage174,{h:h174}); if(!t174) return false;
-        t174.position.set(x174,h146(x174,z174),z174); t174.rotation.y=x174<0?0.5:-0.5; scene.add(t174); return true; };
+    for(const [stage174,x174,z0174,h174] of grove174){
+      let z174=z0174;
+      if(n.terrain==="sea") z174=stage174.startsWith("flower_")?Math.max(8.2,z0174+1.5):Math.max(7.2,z0174+9.2);
+      else if(n.terrain==="river") z174=Math.max(z0174,4.5+Math.abs(x174)*0.28);
+      const add174=()=>{ const t174=makeTree28(stage174,{h:h174}); if(!t174) return false;
+        t174.position.set(x174,h146(x174,z174)-0.08,z174); t174.rotation.y=x174<0?0.5:-0.5; scene.add(t174); return true; };
       if(!add174()) whenModels28(["spirit:"+stage174],()=>{ if(wild104.open) add174(); }); } }
   // v174 獸王隨從野外跟隨（主城跟身喺core34，同一guardian171存檔）
   wild104.guardian174=null;
   if(guardian174()){ const addG174=()=>{ const ctl174=makeBeastArch28("dragon",{king:true}); if(!ctl174) return false;
-      ctl174.object.scale.setScalar(0.8); ctl174.object.position.set(0,h146(0,10.6),10.6) /* v175入場企主角前面 */; scene.add(ctl174.object);
+      ctl174.object.scale.setScalar(0.8); ctl174.object.position.set(0,h146(0,10.6),10.6) /* v175入場企主角前面 */;
+      ctl174.object.rotation.y=hero.rotation.y; scene.add(ctl174.object);
       wild104.guardian174=ctl174; return true; };
     if(!addG174()) whenModels28(["species:dragon"],()=>{ if(wild104.open&&!wild104.guardian174) addG174(); }); }
   // Step 2: 非同步換入真・雪凛 VRM（重用主城快取 buffer，零額外網絡請求）
@@ -3285,7 +3305,9 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       go174.position.x+=(hero.position.x+f175x*3.4-go174.position.x)*0.07;
       go174.position.z+=(hero.position.z+f175z*3.4-go174.position.z)*0.07;
       go174.position.y=h146(go174.position.x,go174.position.z);
-      go174.rotation.y=Math.atan2(hero.position.x-go174.position.x,hero.position.z-go174.position.z);
+      go174.rotation.y=(wild104.beastMesh&&wild104.beastHp>0)
+        ? Math.atan2(wild104.beastMesh.position.x-go174.position.x,wild104.beastMesh.position.z-go174.position.z)
+        : hero.rotation.y;
       wild104.guardian174.play(L>0.08?"walk":"idle"); wild104.guardian174.update(dt); }
     if(wild104.vrmCtl){
       try{ wild104.vrmCtl.setLocomotion?.(L>0.08?0.9:0); wild104.vrmCtl.update?.(dt); }catch{}

@@ -386,7 +386,10 @@ function decorateIsland(group, rawPlanet) {
   group.add(island);
   // v148 白色倒錐底面刪走:冇玩法用途,鏡頭拉低就佔半版(Peter問白色有乜用)
   // 改海面填地平線以下:領地係海中島,鏡頭極限都唔見天空包住領地
-  const sea148 = new THREE.Mesh(new THREE.CircleGeometry(430, 64), new THREE.MeshBasicMaterial({ color: 0x1e609e, fog: true }));
+  const sea148 = new THREE.Mesh(
+    new THREE.CircleGeometry(430, 64),
+    new THREE.MeshBasicMaterial({ color: season.id === "winter" ? 0x2c6fa6 : 0x1e7ab8, fog: true })
+  );
   sea148.rotation.x = -Math.PI / 2;
   sea148.position.y = -2.2;
   sea148.name = "sea148";
@@ -889,7 +892,7 @@ function decorateIsland(group, rawPlanet) {
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
   const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
-    color: pcfg.color, size: pcfg.size, transparent: true, opacity: 0.92,
+    color: pcfg.color, size: pcfg.size, transparent: true, opacity: 0.85,
     depthWrite: false, sizeAttenuation: true
   }));
   particles.frustumCulled = false;

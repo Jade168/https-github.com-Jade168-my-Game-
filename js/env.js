@@ -209,7 +209,7 @@ export function makeRidge146(w,h,d,seed=1,snow=true,palette=null){
   }
   geo.setAttribute("color",new THREE.BufferAttribute(cols,3));
   geo.computeVertexNormals();
-  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:0.94,metalness:0.0,side:THREE.DoubleSide}));
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:0.94,metalness:0.02,side:THREE.DoubleSide}));
   mesh.castShadow=true; mesh.receiveShadow=true; mesh.name="ridge146";
   return mesh;
 }

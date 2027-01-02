@@ -111,7 +111,9 @@ key.shadow.camera.right = 18;
 key.shadow.camera.top = 18;
 key.shadow.camera.bottom = -18;
 key.shadow.camera.far = 90;
-key.shadow.bias = -0.0006;
+key.shadow.bias = -0.0005;
+key.shadow.normalBias = 0.02;
+key.shadow.radius = 2.5;
 scene.add(key); scene.add(key.target); // v99 影盒目標跟主角要入場景先更新
 const rim = new THREE.DirectionalLight(PALETTE.rim, PALETTE.rimIntensity);
 rim.position.set(-14, 8, -10);
@@ -188,7 +190,8 @@ function applyLighting() {
   if (!world || !world.lighting) return;
   const L = world.lighting;
   scene.fog.color.set(world.horizon);
-  scene.fog.near = L.fogNear; scene.fog.far = L.fogFar;
+  scene.fog.near = L.fogNear || 90;
+  scene.fog.far = L.fogFar || 280;
   key.color.set(L.sun); key.intensity = L.sunI;
   key.position.copy(world.sunDir).multiplyScalar(40);
   hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemiI;

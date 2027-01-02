@@ -62,10 +62,13 @@ async function fetchXuelin() {
       }catch(e){ err=e; if (e && e.rateLimited) break; } }
       throw err;
     };
-    const workers = Array.from({length: 2}, async () => {
+    const workers = Array.from({length: 1}, async () => {
       while (!aborted && next < XUELIN_B64_PARTS) {
         const idx = next++;
         await loadOne(idx);
+        if (!aborted && next < XUELIN_B64_PARTS) {
+          await new Promise(res => setTimeout(res, 120));
+        }
       }
     });
     await Promise.all(workers);
@@ -436,7 +439,11 @@ export async function createPlayer() {
   let err;
   for (let i = 0; i < 2; i++) {
     try { const ctl = await createVrmPlayer("xuelin"); window.__aenoPlayerKind = "xuelin-vrm"; return ctl; }
-    catch (e) { err = e; console.warn("雪凛載入第" + (i + 1) + "次失敗，重試：", e); }
+    catch (e) {
+      err = e;
+      console.warn("雪凛載入第" + (i + 1) + "次失敗：", e);
+      if (e && (e.rateLimited || /429|Rate exceeded/i.test(String(e.message || e)))) break;
+    }
   }
   try {
     const ctl = await createVrmPlayer("file");

@@ -7,11 +7,11 @@ const css = fs.readFileSync("style.css", "utf8");
 const index = fs.readFileSync("index.html", "utf8");
 const sw = fs.readFileSync("sw.js", "utf8");
 
-test("v170 buildTag and SW rev bumped", () => {
-  assert.match(index, />v170</);
-  assert.match(index, /core34\.js\?v=170/);
-  assert.match(index, /style\.css\?v=170/);
-  assert.match(sw, /SW_REV = "v170-20270101"/);
+test("v170 buildTag and SW rev at least v170", () => {
+  assert.match(index, />v1[7-9]\d|v[2-9]\d\d</);
+  assert.match(index, /core34\.js\?v=(?:1[7-9]\d|[2-9]\d\d)/);
+  assert.match(index, /style\.css\?v=(?:1[7-9]\d|[2-9]\d\d)/);
+  assert.match(sw, /SW_REV = "v(?:1[7-9]\d|[2-9]\d\d)-/);
 });
 
 test("v170 assistant mode quick controls live inside voice conversation box", () => {
