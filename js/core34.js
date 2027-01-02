@@ -3585,7 +3585,7 @@ let guardianFig171=null, guardianSig171="";
   if(!guardianFig171) return;
   const av171=br171.getAvatar&&br171.getAvatar(); if(!av171) return;
   const t171=performance.now()/1000;
-  const tx171=av171.position.x+1.7, tz171=av171.position.z+1.1;
+  const f175x=Math.sin(av171.rotation.y), f175z=Math.cos(av171.rotation.y); const tx171=av171.position.x+f175x*2.6, tz171=av171.position.z+f175z*2.6; // v175全部認主單位前排擋，主城獸王行主角前面
   guardianFig171.position.x+=(tx171-guardianFig171.position.x)*0.06;
   guardianFig171.position.z+=(tz171-guardianFig171.position.z)*0.06;
   guardianFig171.position.y=groundY(guardianFig171.position.x,guardianFig171.position.z)+Math.abs(Math.sin(t171*5))*0.05;
