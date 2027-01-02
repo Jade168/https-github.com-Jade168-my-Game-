@@ -1797,12 +1797,10 @@ function updateShadow3D(){ const br=bridge(); if(!br||!S) return;
       if(!owned.has(gx+","+(gz-1))){ x.beginPath(); x.moveTo(px,py+1); x.lineTo(px+cs,py+1); x.stroke(); }
       if(!owned.has(gx+","+(gz+1))){ x.beginPath(); x.moveTo(px,py+cs-1); x.lineTo(px+cs,py+cs-1); x.stroke(); }
     } else if(seen.has(k)){
-      x.fillStyle="rgba(16,22,36,0.34)"; x.fillRect(px,py,cs,cs);
-      x.fillStyle="rgba(16,22,36,0.44)"; x.fillRect(px+1.2,py+1.2,cs-2.4,cs-2.4);
+      x.fillStyle="rgba(16,22,36,0.40)"; x.fillRect(px,py,cs+0.6,cs+0.6);
     } else {
       const baseA=inR?0.60:0.72;
-      x.fillStyle=`rgba(10,14,24,${(baseA*0.78).toFixed(3)})`; x.fillRect(px,py,cs,cs);
-      x.fillStyle=`rgba(10,14,24,${baseA})`; x.fillRect(px+1.4,py+1.4,cs-2.8,cs-2.8);
+      x.fillStyle=`rgba(10,14,24,${baseA})`; x.fillRect(px,py,cs+0.6,cs+0.6);
     }
     if(grid87&&!owned.has(k)&&(seen.has(k)||inR)){ x.strokeStyle="rgba(255,235,160,0.45)"; x.lineWidth=1; x.strokeRect(px+0.5,py+0.5,cs-1,cs-1); } }
   const tex=new THREE.CanvasTexture(cv); tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; // v99 線性濾波羽化黑影邊，唔再硬邊死黑格

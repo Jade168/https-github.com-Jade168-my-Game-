@@ -209,7 +209,7 @@ export function makeInstanced83(name, transforms, opts = {}) {
   const grp = new THREE.Group(); grp.name = "bob83_instgrp_" + name;
   // 射擊場52棵雪松唔加外框（外框會令嗰度三角面翻倍，Toon+貼圖已夠分層）
   if (!(opts.ctx && name === "pine")) {
-    const oInst = new THREE.InstancedMesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.016), transforms.length); // v87
+    const oInst = new THREE.InstancedMesh(geo, outlineMat83(Math.max(size.x, size.y, size.z) * 0.009), transforms.length); // v176收幼松樹外框
     oInst.instanceMatrix.array.set(inst.instanceMatrix.array);
     oInst.instanceMatrix.needsUpdate = true;
     oInst.name = "bob83_inst_outline_" + name;

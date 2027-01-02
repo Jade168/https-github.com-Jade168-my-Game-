@@ -392,13 +392,16 @@ function landBeast131(terrain,ctx){ const species131=["forest","mountain","snow"
   return ctl131; }
 // v159 小遊戲特效：選擇性光暈（sprite，唔經composer避真機全黑）+命中粒子，分檔跟AenoMiniFX
 let _glowTex159=null;
-function glowSprite159(colorHex,scale=1,opacity=.85){
+function glowTex159(){
   if(!_glowTex159){ const c=document.createElement("canvas"); c.width=c.height=128;
     const x=c.getContext("2d"), g=x.createRadialGradient(64,64,2,64,64,64);
     g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(.35,"rgba(255,255,255,.55)"); g.addColorStop(1,"rgba(255,255,255,0)");
     x.fillStyle=g; x.fillRect(0,0,128,128);
     _glowTex159=new THREE.CanvasTexture(c); }
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:_glowTex159,color:colorHex,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending}));
+  return _glowTex159;
+}
+function glowSprite159(colorHex,scale=1,opacity=.85){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex159(),color:colorHex,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending}));
   sp.scale.setScalar(scale); sp.name="miniFxGlow159"; return sp;
 }
 function burst159(scene,pos,colorHex,n=14){
@@ -409,7 +412,7 @@ function burst159(scene,pos,colorHex,n=14){
     const a=Math.random()*Math.PI*2, e=(Math.random()-.3)*2.4, s=1.7+Math.random()*3.0;
     vel.push([Math.cos(a)*s,e,Math.sin(a)*s]); }
   geo.setAttribute("position",new THREE.BufferAttribute(arr,3));
-  const mat=new THREE.PointsMaterial({color:colorHex,size:.2,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
+  const mat=new THREE.PointsMaterial({map:glowTex159(),color:colorHex,size:.42,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending});
   const pts=new THREE.Points(geo,mat); pts.name="miniFxBurst159"; pts.frustumCulled=false; scene.add(pts);
   const t0=performance.now();
   const tick=()=>{ const age=(performance.now()-t0)/1000;
@@ -834,11 +837,12 @@ function animateHelper3D149(g,now,moving=false,combat=false){
     u.healGlow.scale.setScalar(0.92+Math.sin(t*3.8)*0.12);
   }
 }
+const ARCH_LABEL176={predator:"🐺掠食獸",herbivore:"🦌草食獸",burrower:"🦡穴居獸",dragon:"🐉異龍",insect:"🪲異蟲",primate:"🦍猿獸",bird:"🦅飛禽",aquatic:"🦈海獸"};
 function beastPlate131(g,kind,label134){ const cv131=document.createElement("canvas"); cv131.width=256; cv131.height=64;
   const cx131=cv131.getContext("2d"); cx131.fillStyle="rgba(10,16,36,.82)"; cx131.fillRect(28,8,200,44);
   cx131.strokeStyle="#ffd166"; cx131.lineWidth=4; cx131.strokeRect(28,8,200,44);
   cx131.fillStyle="#fff"; cx131.font="bold 30px sans-serif"; cx131.textAlign="center";
-  cx131.fillText(label134||(kind==="bird"?"🦅飛禽":kind==="sea"?"🦈海獸":"🐺走獸"),128,42);
+  cx131.fillText(label134||ARCH_LABEL176[kind]||(kind==="bird"?"🦅飛禽":kind==="sea"?"🦈海獸":"🐺走獸"),128,42);
   const plate131=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv131),transparent:true,depthTest:false}));
   plate131.scale.set(2.0,0.5,1); plate131.position.y=kind==="bird"?4.1:2.35; g.add(plate131); }
 let _softShadowTex137 = null;
@@ -2179,7 +2183,7 @@ function wildHud104(){
   el.innerHTML=`<span id="wildHudTop109">${top109}</span>`+
     `<div id="wildHudMsg109" style="color:#ffd166;font-size:16.5px;font-weight:700;margin-top:3px">${wild104.msg||""}</div>`+
     `<div id="wildNpc133" style="display:${wild104.npc133?"block":"none"};background:rgba(255,248,230,.96);color:#26324a;border:2px solid #ffd166;border-radius:12px;padding:8px 11px;margin:4px 0;font-size:17.5px;line-height:1.45;font-weight:700;text-align:left">${wild104.npc133?wild104.npc133+"  ▶":""}</div>`+
-    (wild104.beast?`${bossBarHtml}<span id="wildHudBeast109" style="display:none">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104">🔫開槍</button>`+
+    (wild104.beast?`${bossBarHtml}<span id="wildHudBeast109" style="display:none">${wild104.beast.label}血${wild104.beastHp}/${wild104.beastMax} </span><button id="wildShoot104" style="display:none">🔫開槍</button>`+
       (wild104.beast.kind==="mystery"?`<button id="wildRecruit108">🍖請食${recruitLabel143(st.advCarry101,st.materials).slice(2)}</button><button id="wildFlee104">放佢走</button>`:`<button id="wildFlee104">🏃逃走(跌一半負重)</button>`)
       : (summonBtn || (near?`<div style="font-size:16px;color:#b8ffe0">行到目標點自動處理緊…</div>`:`<div style="font-size:15.5px;color:#d6e6ff">搖桿跟🎯行，隨時可返城</div>`)));
   const on=(id,fn)=>{const e=el.querySelector(id); if(e)e.onpointerdown=ev=>{ev.preventDefault();fn();};};
@@ -2271,7 +2275,7 @@ function wildBeastMesh104(kind,at,opt134){ const sc=wild104.scene, hero=wild104.
   { const king28=!!(opt134?.king134||opt134?.bossProfile150?.type==="boss");
     const ctl28=makeBeast28(kind,terrain,{ctx:"wild"}); // v172新物種優先，未載完跌返舊外觀
     if(ctl28){ const g=new THREE.Group(); g.add(ctl28.object);
-      beastPlate131(g,kind,opt134?.king134?"👑獸王":null); beastShadow131(g);
+      beastPlate131(g,ctl28.arch||kind,opt134?.king134?"👑獸王":null); beastShadow131(g);
       if(kind==="land") applyWildStageVar156(g,terrain,ctl28.material);
       if(opt134?.bossProfile150){
         g.scale.setScalar(opt134.bossProfile150.scale);
@@ -3332,8 +3336,8 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       let fx175=Math.sin(hero.rotation.y), fz175=Math.cos(hero.rotation.y);
       if(inCombat149){ const dx175=wild104.beastMesh.position.x-hero.position.x, dz175=wild104.beastMesh.position.z-hero.position.z, d175=Math.hypot(dx175,dz175)||1; fx175=dx175/d175; fz175=dz175/d175; }
       const px175=fz175, pz175=-fx175;
-      const tx=hero.position.x+fx175*(3.0+rank*1.1)+px175*side*(1.7+rank*0.9);
-      const tz=hero.position.z+fz175*(3.0+rank*1.1)+pz175*side*(1.7+rank*0.9);
+      const tx=hero.position.x+fx175*(2.4+rank*0.8)+px175*side*(1.25+rank*0.55);
+      const tz=hero.position.z+fz175*(2.4+rank*0.8)+pz175*side*(1.25+rank*0.55);
       const dx=tx-g.position.x, dz=tz-g.position.z, dist=Math.hypot(dx,dz);
       g.position.x+=dx*0.07; g.position.z+=dz*0.07;
       g.position.y=h146(g.position.x,g.position.z);
