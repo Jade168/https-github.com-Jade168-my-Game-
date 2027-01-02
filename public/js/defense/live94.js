@@ -1840,7 +1840,7 @@ if (!Number.isFinite(st.wild104.orePity) || st.wild104.orePity<0) st.wild104.ore
 if (!Number.isFinite(st.wild104.gunRangeLv) || st.wild104.gunRangeLv<0) st.wild104.gunRangeLv=0;
 // v174 修復舊檔：已過第10關獸王但冇隨從（舊版只計擊殺唔入檔），補認主跟身，唔重打
 try{ const stages174=st.wild104.stages||{}; const max174=Math.max(1,...Object.values(stages174).map(r=>Math.floor(r&&r.max)||1),Math.floor(st.wild104.stage)||1);
-  if(max174>10&&!guardian174()) setGuardian174({name:"獸王·灰毛大狼",hue:280,gen:0,rarity:"獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0}); }catch{}
+  if(max174>10&&!guardian174()) setGuardian174({name:"獸王·灰毛大狼",hue:280,gen:0,rarity:"大佬獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0}); }catch{}
 function getTerrainStage150(terrain){
   const key = terrain || wild104.node?.terrain || st.story125?.lastDest || "forest";
   if (!st.wild104.stages || typeof st.wild104.stages !== "object") {
@@ -2413,14 +2413,14 @@ function resolveWildHit149(dmg,sourceLabel=""){
     if(wild104.beastMesh) triggerShockwave150(wild104.beastMesh.position, 4.8, b.shockwaveDmg150||6);
     setNpc133(`⚡ 精英獸狂怒！半血後咬得更快！`,"story");
   }
-  if((b.king134||b.bossType150==="boss") && !b.tameOffered174 && wild104.beastHp>0 && wild104.beastHp<=wild104.beastMax*0.2){
+  if(b.bossType150==="boss" && getTerrainStage150(wild104.node?.terrain).cur%10===0 && !b.tameOffered174 /* v175只有大佬獸王(每10關)先認主，普通關獸王唔認主 */ && wild104.beastHp>0 && wild104.beastHp<=wild104.beastMax*0.2){
     b.tameOffered174=true; wild104.beastHp=Math.max(1,Math.ceil(wild104.beastMax*0.2));
     let el=document.getElementById("tame174"); if(!el){ el=document.createElement("div"); el.id="tame174";
       el.style.cssText="position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:95;width:min(92vw,420px);background:rgba(10,16,36,.97);color:#fff;border:3px solid #ffd166;border-radius:18px;padding:16px;text-align:center"; document.body.appendChild(el); }
     el.style.display="block";
     el.innerHTML=`<div style="font-size:23px;font-weight:900">👑 ${b.label} 瀕死認主</div><div style="margin:8px 0">認主後跟返主城、再入野外都跟住你，唔佔助手位。</div><button id="tameKeep174" style="min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid #46e6a0;background:#173d2c;color:#fff;font-size:18px;font-weight:900;margin:6px">👑 認主跟身</button><button id="tameKill174" style="min-height:56px;padding:12px 16px;border-radius:14px;border:2px solid #ffd166;background:#2a1a4a;color:#fff;font-size:18px;font-weight:900;margin:6px">⚔️ 繼續擊殺</button>`;
     el.querySelector("#tameKeep174").onclick=()=>{ el.style.display="none";
-      setGuardian174({name:b.label.replace(/^👑/,""),hue:280,gen:0,rarity:"獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0});
+      setGuardian174({name:b.label.replace(/^👑/,""),hue:280,gen:0,rarity:"大佬獸王",at:Date.now(),blood171:0,mut171:0,mutStage171:0,flesh171:0});
       wild104.msg=`👑 ${b.label} 認主！跟返主城，再入野外都跟住你`; wildClearBeast105(); questAdvanceLive123("beastKill",wild104.msg); };
     el.querySelector("#tameKill174").onclick=()=>{ el.style.display="none"; wild104.msg="⚔️ 繼續擊殺獸王"; wildHud104(); };
     wild104.msg=`👑 ${b.label} 瀕死！揀認主跟身定繼續擊殺`; wildHud104(); return true; }
@@ -3171,7 +3171,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   // v174 獸王隨從野外跟隨（主城跟身喺core34，同一guardian171存檔）
   wild104.guardian174=null;
   if(guardian174()){ const addG174=()=>{ const ctl174=makeBeastArch28("dragon",{king:true}); if(!ctl174) return false;
-      ctl174.object.scale.setScalar(0.8); ctl174.object.position.set(2.6,h146(2.6,16.5),16.5); scene.add(ctl174.object);
+      ctl174.object.scale.setScalar(0.8); ctl174.object.position.set(0,h146(0,10.6),10.6) /* v175入場企主角前面 */; scene.add(ctl174.object);
       wild104.guardian174=ctl174; return true; };
     if(!addG174()) whenModels28(["species:dragon"],()=>{ if(wild104.open&&!wild104.guardian174) addG174(); }); }
   // Step 2: 非同步換入真・雪凛 VRM（重用主城快取 buffer，零額外網絡請求）
@@ -3201,7 +3201,7 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
   const helpers=st.helpers101.map((h,i)=>{
     const g=buildHelper3D149(h.kind,i,"wild");
     const side=i%2?-1:1, rank=Math.floor(i/2);
-    const hx=side*(2.3+rank*1.15), hz=15.6+rank*1.2;
+    const hx=side*(1.7+rank*0.9), hz=11.0-rank*1.1; /* v175助手入場企主角前面 */
     g.position.set(hx,h146(hx,hz),hz);
     g.userData.helperData149=h;
     scene.add(g); return g; });
@@ -3279,8 +3279,11 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
       hero.position.y=h146(hero.position.x,hero.position.z)+(wild104.vrmCtl?0:Math.abs(Math.sin(now/140))*0.07); }
     if(L<=0.08) hero.position.y=h146(hero.position.x,hero.position.z);
     if(wild104.guardian174){ const go174=wild104.guardian174.object;
-      go174.position.x+=(hero.position.x+2.4-go174.position.x)*0.05;
-      go174.position.z+=(hero.position.z+2.2-go174.position.z)*0.05;
+      // v175獸王行主角前面擋：戰鬥企主角同獸之間，非戰鬥行主角前方
+      let f175x=Math.sin(hero.rotation.y), f175z=Math.cos(hero.rotation.y);
+      if(wild104.beastMesh&&wild104.beastHp>0){ const dx175=wild104.beastMesh.position.x-hero.position.x, dz175=wild104.beastMesh.position.z-hero.position.z, d175=Math.hypot(dx175,dz175)||1; f175x=dx175/d175; f175z=dz175/d175; }
+      go174.position.x+=(hero.position.x+f175x*3.4-go174.position.x)*0.07;
+      go174.position.z+=(hero.position.z+f175z*3.4-go174.position.z)*0.07;
       go174.position.y=h146(go174.position.x,go174.position.z);
       go174.rotation.y=Math.atan2(hero.position.x-go174.position.x,hero.position.z-go174.position.z);
       wild104.guardian174.play(L>0.08?"walk":"idle"); wild104.guardian174.update(dt); }
@@ -3303,8 +3306,12 @@ function wildScene104(n){ // W2實例化野外場景:半徑60,InstancedMesh樹/�
     const inCombat149=!!(wild104.beast&&wild104.beastMesh&&wild104.beastHp>0);
     helpers.forEach((g,i)=>{
       const side=i%2?-1:1, rank=Math.floor(i/2);
-      const tx=inCombat149?hero.position.x+side*(2.45+rank*1.05):hero.position.x+side*(1.85+rank*0.95);
-      const tz=inCombat149?hero.position.z-0.35+rank*1.1:hero.position.z+1.8+rank*1.15;
+      // v175助手行主角前面擋，唔跟尾：前方扇形，戰鬥向獸方向排
+      let fx175=Math.sin(hero.rotation.y), fz175=Math.cos(hero.rotation.y);
+      if(inCombat149){ const dx175=wild104.beastMesh.position.x-hero.position.x, dz175=wild104.beastMesh.position.z-hero.position.z, d175=Math.hypot(dx175,dz175)||1; fx175=dx175/d175; fz175=dz175/d175; }
+      const px175=fz175, pz175=-fx175;
+      const tx=hero.position.x+fx175*(3.0+rank*1.1)+px175*side*(1.7+rank*0.9);
+      const tz=hero.position.z+fz175*(3.0+rank*1.1)+pz175*side*(1.7+rank*0.9);
       const dx=tx-g.position.x, dz=tz-g.position.z, dist=Math.hypot(dx,dz);
       g.position.x+=dx*0.07; g.position.z+=dz*0.07;
       g.position.y=h146(g.position.x,g.position.z);
